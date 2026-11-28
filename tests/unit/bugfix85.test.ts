@@ -74,6 +74,17 @@ describe("the open country (moss-mere-318, small)", () => {
     }
   });
 
+  it("every locked place has a wagon, the world clears the ground for it where there is none (bug_fix_86)", () => {
+    const tight = new World("moss-mere-318", "small", "default");
+    for (const id of ["p:3:0:170", "p:3:0:575"]) {
+      const place = tight.poiById(id)!;
+      const wagon = caravansIn(tight, 0, 0, tight.width - 1, tight.height - 1, true).find((w) => w.id === `hint:${id}`);
+      expect(wagon, id).toBeDefined();
+      expect(tight.tile(wagon!.x, wagon!.y), id).toMatchObject({ ground: 0, deco: 0 });
+      expect(place.kind).toBe("dungeon");
+    }
+  });
+
   it("nothing stands within two tiles of a pyramid", () => {
     expect(wagons.length).toBeGreaterThan(0);
     for (const w of wagons) expect(world.nearPyramid(w.x, w.y), `${w.id} at ${w.x}/${w.y}`).toBe(false);

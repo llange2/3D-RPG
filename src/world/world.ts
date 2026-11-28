@@ -1070,26 +1070,35 @@ export class World {
       const ring = room + 1;
       const front = poiEntrances(p)[0]!;
       const rng = rngFor(this.seed, LAYER.POI, "wagon-lane", p.id);
-      const candidates: Pt[] = [];
+      // each candidate is the lane of tiles from the cleared ground outwards, the wagon at its end. On a lava island the first ring beyond the lava ring is two tiles from the footprint, too close to a pyramid
+      // (`World.nearPyramid`), so the lane there is two tiles long like the lanes of `hintAlleys` (the party walks over the first to reach the second); elsewhere the one tile beyond the cleared ground is enough
+      const lava = isl.biome === BIOME.LAVA;
+      const candidates: Pt[][] = [];
+      const lane = (x: number, y: number, dx: number, dy: number): Pt[] => (lava ? [{ x, y }, { x: x + dx, y: y + dy }] : [{ x, y }]);
       // the tiles of each side, as far along as the cleared ground reaches (not the corners of the ring): the first ring beyond the cleared ground touches it there
-      for (let x = b.x0 - room; x <= b.x1 + room; x++) candidates.push({ x, y: b.y0 - ring }, { x, y: b.y1 + ring });
-      for (let y = b.y0 - room; y <= b.y1 + room; y++) candidates.push({ x: b.x0 - ring, y }, { x: b.x1 + ring, y });
-      for (const t of rng.shuffle(candidates)) {
-        const x = this.wrapX(t.x);
-        const y = this.wrapY(t.y);
-        const base = this.baseTile(x, y);
-        if (base.ground !== GROUND.LAND && base.ground !== GROUND.MOUNTAIN) continue;
-        if (this.islandAt(x, y)?.index !== isl.index) continue;
-        if (Math.max(Math.abs(t.x - front.x), Math.abs(t.y - front.y)) < 2) continue;
-        if (others.some((r) => r.distance(t.x, t.y) <= 0) || out.some((r) => r.distance(t.x, t.y) <= 1)) continue;
-        const clear = pois.every((q) => {
-          if (q === p) return true;
-          const qb = poiBounds(q);
-          return t.x < qb.x0 - 2 || t.x > qb.x1 + 2 || t.y < qb.y0 - 2 || t.y > qb.y1 + 2;
+      for (let x = b.x0 - room; x <= b.x1 + room; x++) candidates.push(lane(x, b.y0 - ring, 0, -1), lane(x, b.y1 + ring, 0, 1));
+      for (let y = b.y0 - room; y <= b.y1 + room; y++) candidates.push(lane(b.x0 - ring, y, -1, 0), lane(b.x1 + ring, y, 1, 0));
+      for (const tiles of rng.shuffle(candidates)) {
+        const end = tiles[tiles.length - 1]!;
+        const usable = tiles.every((t) => {
+          const x = this.wrapX(t.x);
+          const y = this.wrapY(t.y);
+          const base = this.baseTile(x, y);
+          if (base.ground !== GROUND.LAND && base.ground !== GROUND.MOUNTAIN) return false;
+          if (this.islandAt(x, y)?.index !== isl.index) return false;
+          if (Math.max(Math.abs(t.x - front.x), Math.abs(t.y - front.y)) < 2) return false;
+          if (others.some((r) => r.distance(t.x, t.y) <= 0) || out.some((r) => r.distance(t.x, t.y) <= 1)) return false;
+          return pois.every((q) => {
+            if (q === p) return true;
+            const qb = poiBounds(q);
+            return t.x < qb.x0 - 2 || t.x > qb.x1 + 2 || t.y < qb.y0 - 2 || t.y > qb.y1 + 2;
+          });
         });
-        if (!clear) continue;
-        this.wagonSites.set(p.id, { x, y });
-        out.push(new RoadSeg(t, t, 1, false, false, true));
+        if (!usable) continue;
+        const placed = tiles.map((t) => ({ x: this.wrapX(t.x), y: this.wrapY(t.y) }));
+        if (lava) this.alleys.set(p.id, placed);
+        else this.wagonSites.set(p.id, placed[0]!);
+        out.push(new RoadSeg(tiles[0]!, end, 1, false, false, true));
         break;
       }
     }

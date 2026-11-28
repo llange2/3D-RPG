@@ -98,7 +98,7 @@ interface Mote {
   cell?: number;
 }
 interface Puff {
-  kind: "smoke" | "steam" | "flash" | "ring";
+  kind: "smoke" | "steam" | "flash" | "ring" | "mist";
   x: number;
   y: number;
   vx: number;
@@ -107,15 +107,19 @@ interface Puff {
   life: number;
   r0: number;
   r1: number;
+  /** Mist: its colour. */
+  colour?: Rgb;
 }
 
 /** Starts the animation on `host` (the title element); `box` says where the picture is on the screen. `level` "low" draws half as many particles. */
-export function startTitleFx(host: HTMLElement, box: () => TitleFxBox, level: "low" | "full"): TitleFx {
+export function startTitleFx(host: HTMLElement, box: () => TitleFxBox, level: "off" | "low" | "full"): TitleFx {
   const canvas = document.createElement("canvas");
   canvas.className = "title-fx";
   host.prepend(canvas);
   const ctx = canvas.getContext("2d");
   if (!ctx) return { stop: () => canvas.remove() };
+  // "off": no animation, but the soft edge of the picture stays
+  const still = level === "off";
   const rate = level === "low" ? 0.5 : 1;
 
   // the particle sheet: tinted copies of the cells it draws are made once
@@ -149,6 +153,7 @@ export function startTitleFx(host: HTMLElement, box: () => TitleFxBox, level: "l
   let smokeIn = 0.4;
   let sparkleIn = 0.3;
   let eruptionIn = 3.5;
+  let mistIn = 0;
   const bubbleIn = SWAMPS.map(() => rand(0, 1));
 
   const startCloud = (channel: Channel): void => {
@@ -173,6 +178,13 @@ export function startTitleFx(host: HTMLElement, box: () => TitleFxBox, level: "l
     }
     for (let i = 0; i < 4; i++) puffs.push({ kind: "smoke", x: CRATER.x + rand(-10, 10), y: CRATER.y - 6, vx: rand(-14, 22), vy: rand(-46, -26), t: 0, life: rand(3.5, 5), r0: 12, r1: 46 });
   };
+
+  const newMist = (age: number): Puff => {
+    const life = rand(5, 8);
+    return { kind: "mist", x: rand(690, 980), y: rand(745, 805), vx: rand(-9, 9), vy: rand(-9, -3), t: age * life, life, r0: rand(26, 40), r1: rand(60, 95), colour: Math.random() < 0.5 ? [238, 230, 250] : [168, 120, 214] };
+  };
+  // the mist is there from the first picture on
+  for (let i = 0; i < (still ? 0 : Math.round(18 * rate)); i++) puffs.push(newMist(Math.random() * 0.8));
 
   const update = (dt: number): void => {
     // the clouds of the four islands come and go
@@ -223,6 +235,12 @@ export function startTitleFx(host: HTMLElement, box: () => TitleFxBox, level: "l
     if (smokeIn <= 0) {
       smokeIn = rand(0.4, 0.8) / rate;
       puffs.push({ kind: "smoke", x: CRATER.x + rand(-6, 6), y: CRATER.y - 4, vx: rand(8, 20), vy: rand(-26, -14), t: 0, life: rand(4, 6), r0: 9, r1: 36 });
+    }
+    // the mist at the feet of the scarecrow (bug_fix_86): white and lilac puffs roll out of the purple haze of the picture all the time, swell as they rise a little and thin out again
+    mistIn -= dt;
+    if (mistIn <= 0) {
+      mistIn = rand(0.18, 0.4) / rate;
+      puffs.push(newMist(0));
     }
     eruptionIn -= dt;
     if (eruptionIn <= 0) {
@@ -307,6 +325,7 @@ export function startTitleFx(host: HTMLElement, box: () => TitleFxBox, level: "l
     for (const p of puffs) {
       const k = p.t / p.life;
       if (p.kind === "smoke") blob(p.x, p.y, p.r0 + (p.r1 - p.r0) * k, [64, 58, 60], 0.34 * envelope(k, 0.25), 0.1);
+      else if (p.kind === "mist") blob(p.x, p.y, p.r0 + (p.r1 - p.r0) * k, p.colour ?? [238, 230, 250], 0.3 * envelope(k, 0.3), 0.05);
       else if (p.kind === "steam") blob(p.x, p.y, p.r0 + (p.r1 - p.r0) * k, [246, 249, 252], 0.62 * envelope(k, 0.25), 0.1);
     }
     for (const p of puffs) {
@@ -380,6 +399,41 @@ export function startTitleFx(host: HTMLElement, box: () => TitleFxBox, level: "l
     }
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = 1;
+
+    // nothing reaches the edge of the picture: the picture has a dark edge of its own, and a cloud that ends in a hard line at the border of the picture stood there as a white strip on a wide window
+    // (bug_fix_86). Everything fades out over the outer tenth at the sides and the outer twentieth at top and bottom.
+    ctx.globalCompositeOperation = "destination-in";
+    const across = ctx.createLinearGradient(0, 0, W, 0);
+    across.addColorStop(0, "rgba(0,0,0,0)");
+    across.addColorStop(0.1, "rgba(0,0,0,1)");
+    across.addColorStop(0.9, "rgba(0,0,0,1)");
+    across.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = across;
+    ctx.fillRect(0, 0, W, H);
+    const down = ctx.createLinearGradient(0, 0, 0, H);
+    down.addColorStop(0, "rgba(0,0,0,0)");
+    down.addColorStop(0.05, "rgba(0,0,0,1)");
+    down.addColorStop(0.95, "rgba(0,0,0,1)");
+    down.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = down;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = "source-over";
+
+    // the edge of the picture itself: its border is nearly black but not quite, and next to the pure black of a wide window it showed as a thin pale line down the sides (bug_fix_86, streifen2.png);
+    // the outer 3 % fade to black, which the dark vignette of the picture hides
+    const edge = (x0: number, y0: number, x1: number, y1: number, x: number, y: number, w: number, h: number): void => {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, "rgba(0,0,0,1)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x, y, w, h);
+    };
+    const side = W * 0.03;
+    const cap = H * 0.03;
+    edge(0, 0, side, 0, -1, -1, side + 1, H + 2);
+    edge(W, 0, W - side, 0, W - side, -1, side + 1, H + 2);
+    edge(0, 0, 0, cap, -1, -1, W + 2, cap + 1);
+    edge(0, H, 0, H - cap, -1, H - cap, W + 2, cap + 1);
   };
 
   const fit = (): void => {
@@ -398,7 +452,7 @@ export function startTitleFx(host: HTMLElement, box: () => TitleFxBox, level: "l
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     fit();
-    update(dt);
+    if (!still) update(dt);
     draw();
     raf = requestAnimationFrame(frame);
   };

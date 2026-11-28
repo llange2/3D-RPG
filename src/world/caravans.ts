@@ -156,7 +156,7 @@ function hintWagonOf(world: World, place: Poi): CaravanSpot[] {
     });
     // (and the tiles the world cleared for the wagons of the other places: they are theirs, `World.wagonLanes`)
     for (const q of all) {
-      const reserved = q.id === place.id ? undefined : world.wagonSiteOf(q.id);
+      const reserved = q.id === place.id ? undefined : world.wagonSiteOf(q.id) ?? world.hintAlleyEnd(q.id);
       if (reserved) taken.push(reserved);
     }
     const front = world.frontOf(place);

@@ -940,7 +940,7 @@ export class UI {
       show("main");
       this.root.append(el);
       // the life on the picture of Fantastic Islands (`ui/titleFx.ts`): off with the effects, half as much on "Low"; it stops when the title goes (`dismissTitle`)
-      if (TITLE_LAYOUTS[activePackId()].animated && options.effects !== "off") this.titleFx = startTitleFx(el, pictureBox, options.effects === "low" ? "low" : "full");
+      if (TITLE_LAYOUTS[activePackId()].animated) this.titleFx = startTitleFx(el, pictureBox, options.effects === "off" ? "off" : options.effects === "low" ? "low" : "full");
     });
   }
 

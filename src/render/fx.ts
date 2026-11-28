@@ -1074,6 +1074,22 @@ export class Effects implements PropWatcher {
         }
         break;
       }
+      case "hellcloud": {
+        // the Major Devil's cloud of fire (bug_fix_86): `l.y` is the height of his body, the foot of the model about 0.85 below it. Red and orange puffs roll off the rim of the cloud and swell as they
+        // rise, a few sparks fly up with them, so that the picture of a cloud that stands still looks like one that burns
+        const foot = l.y - 0.85;
+        if (roll(5)) {
+          const [ox, oz] = around(0.8);
+          const cell = [PARTICLE_CELLS.flame_cloud_a, PARTICLE_CELLS.flame_cloud_b, PARTICLE_CELLS.fire_puff_a][Math.floor(r() * 3)]!;
+          const tint: readonly [number, number, number] = r() < 0.5 ? [1, 0.25, 0.08] : [1, 0.55, 0.14];
+          add(cell, l.x + ox, foot + 0.1 + r() * 0.35, l.z + oz, ox * 0.25, 0.28 + r() * 0.3, oz * 0.25, 1.3 + r() * 0.9, 0.55, 1.2 + r() * 0.5, 0.6, tint);
+        }
+        if (roll(2)) {
+          const [ox, oz] = around(0.7);
+          add(PARTICLE_CELLS.spark, l.x + ox, foot + 0.3, l.z + oz, (r() - 0.5) * 0.3, 0.7 + r() * 0.7, (r() - 0.5) * 0.3, 0.9 + r() * 0.7, 0.12, 0.03, 0.95, [1, 0.6, 0.2]);
+        }
+        break;
+      }
       case "lava": {
         if (roll(1.6)) {
           const [ox, oz] = around(0.5);

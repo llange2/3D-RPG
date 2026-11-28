@@ -8,7 +8,7 @@ import { TORCH_FLAME_Y, TORCH_TIP_Y, shownItem, torchFlameSpot } from "./interio
 import { TRAP_OBJECT, elementOf } from "./interiorTraps";
 
 /** The little things that rise round a lamp (`LampKind.fx`). */
-export type LampFx = "torch" | "lava" | "acid" | "magic" | "crystal" | "portal" | "gold" | "pool" | "lantern" | "rune" | "campfire";
+export type LampFx = "torch" | "lava" | "acid" | "magic" | "crystal" | "portal" | "gold" | "pool" | "lantern" | "rune" | "campfire" | "hellcloud";
 
 /** A kind of map object that gives light. `y` is the height of the light; `range` and `intensity` replace the usual ones for a lamp that shines further or stronger. */
 export interface LampKind {
@@ -150,6 +150,8 @@ export const MONSTER_LAMPS: Readonly<Record<string, MonsterLamp>> = {
   "Candle Creep": { color: [1, 0.7, 0.3], range: 5, intensity: 2.2 },
   "Fire Lizard": { color: [1, 0.45, 0.15], range: 5, intensity: 2.2 },
   "Fire Stalker": { color: [1, 0.4, 0.12], range: 5.5, intensity: 2.6 },
+  // bug_fix_86: the Major Devil rises out of a cloud of fire that is part of its (still) model: red and orange puffs roll off the foot of it (`fx.ts` "hellcloud") so that the cloud looks alive
+  "Major Devil": { color: [1, 0.32, 0.1], range: 5.5, intensity: 2.4, fx: "hellcloud" },
   Ghost: { color: [0.7, 0.85, 1], range: 5, intensity: 1.8 },
   Phantom: { color: [0.65, 0.8, 1], range: 5, intensity: 1.8 },
   "Cryo Spore": { color: [0.4, 0.8, 1], range: 5, intensity: 2.2 },
