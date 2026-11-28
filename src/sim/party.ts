@@ -260,6 +260,8 @@ export function bankInterest(vault: number, weeks: number): number {
 export interface TimePassed {
   /** Gold the bank paid into the vault in the weeks that turned (0 if none did, or the vault was empty). */
   interest: number;
+  /** Turns of the week the interest covers. A stretch of ten days crosses one or two of them, so the payout alternates; the log says how many. */
+  interestWeeks: number;
   daysPassed: number;
   /** Spells that ran out. */
   expired: TimedEffect[];
@@ -294,7 +296,7 @@ export function advanceTime(party: Party, minutes: number): TimePassed {
     if (e.kind === "boon" && e.character !== undefined) endBoon(party, e.character, e.stat);
   }
   // the conditions first (a hero who dies of poison on the day of the birthday does not roll), then the birthdays of the years that turned (old age, 13. 11. 2026)
-  return { interest, daysPassed, expired, conditions: [...tickConditions(party), ...birthdays(party, before)] };
+  return { interest, interestWeeks: interest > 0 ? weeksPassed : 0, daysPassed, expired, conditions: [...tickConditions(party), ...birthdays(party, before)] };
 }
 
 export function clockText(party: Party): { day: number; hour: number; minute: number } {
