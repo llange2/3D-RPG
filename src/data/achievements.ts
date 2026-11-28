@@ -66,4 +66,4 @@ export const UNSTOPPABLE_LEVEL = 100;
 export const TAVERN_PASSWORDS = 3;
 /** The mascot that "Cuteness over Function" asks for, and the lowest place level (of caves and dungeons) where it counts. */
 export const CUTE_MASCOT = "Capybara";
-export const CUTE_FROM_TIER = 2;
+export const CUTE_FROM_TIER = 3;

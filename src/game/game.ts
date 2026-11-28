@@ -1056,7 +1056,7 @@ export class Game {
 
   /** Builds and shows the interior of a POI. `at` and `ret` are used when a save is restored. */
   private async openInterior(poi: Poi, at?: { x: number; y: number; facing: Facing }, ret?: { x: number; y: number; facing: Facing }): Promise<void> {
-    // "Cuteness over Function": a cave or dungeon of level 2 and more entered without the Capybara loses it for this game (a town, a castle and level 1 are free)
+    // "Cuteness over Function": a cave or dungeon of level 3 and more entered without the Capybara loses it for this game (a town, a castle, level 1 and level 2 are free: the Capybara sits in the start town, and a first level 2 place is easily entered before it is found)
     if ((poi.kind === "cave" || poi.kind === "dungeon") && poi.tier >= CUTE_FROM_TIER && this.state.party.mascot !== CUTE_MASCOT) achOf(this.state.party).mascotBroken = true;
     // the step counts of an earlier game (a load) would keep traps reloading for good
     this.trapFired.clear();
@@ -3241,7 +3241,7 @@ export class Game {
 
   /**
    * What the end of a game drops: "Up, up and away", and the two that ask for a whole game. "For the king!": no king's chest (`<map>#kingchest:<n>` in the saved set once it is open) was robbed; read from
-   * the save itself, so a reload cannot undo it. "Cuteness over Function": no cave or dungeon of level 2 and more was entered without the Capybara, which is with the party now.
+   * the save itself, so a reload cannot undo it. "Cuteness over Function": no cave or dungeon of level 3 and more was entered without the Capybara, which is with the party now.
    */
   private awardEnding(): void {
     const party = this.state.party;

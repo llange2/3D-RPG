@@ -8,7 +8,7 @@
 
 | Name | Description | Details | Image |
 | --- | --- | --- | --- |
-| Cuteness over Function | Have the Capybara mascot throughout the game | Start=true<br>If the player enters any dungeon >1 with a mascot other than the Capybara, set this achievement to false. | Capybara |
+| Cuteness over Function | Have the Capybara mascot throughout the game | Start=true<br>If the player enters any dungeon >2 with a mascot other than the Capybara, set this achievement to false. | Capybara |
 | Drunk blabbermouth | Get 3 passwords from taverns in a single game | Start=false<br>Count every tavern answer, which is a real password, rather than filler. Once  player has at least collected 3, achievement is fulfilled | 2 beer mugs |
 | For the king! | Finish a game without robbing any chests in the throne room | Start=true<br>If a player opens any of the high value chests (located close to each king) set to false. | crown |
 | Rich like a dragon | Collect a billion gold over any number of games | Start = 0<br>Any gold income (loot, sales, bank interest) is added to the counter. The counter does not reset for new games, but is a total. Once it reaches 1 billion gold, the achievement drops. Show progress bar. Important: if an item is "bought back" the counter is reduced to prevent loophole | pile of treasure (mainly gold) |
