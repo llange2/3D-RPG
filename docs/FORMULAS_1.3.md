@@ -229,7 +229,7 @@ Erzielt ein Monster keinen Schaden, hat es trotzdem eine 10% Chance die Sonderwi
 
 ### 5.4 Bank
 
-- Einzahlen/Abheben ohne Gebühr; **Zinsen**: 0,5 % je Woche (jeden siebten Tag der Spielzeit, auf den Tresor inklusive der Wochen davor, abgerundet; `bankInterest`).
+- Einzahlen/Abheben ohne Gebühr; **Zinsen**: 0,5 % je Woche (jeden siebten Tag der Spielzeit, auf den Tresor inklusive der Wochen davor, abgerundet; `bankInterest`). Das Log zeigt je Wochenwechsel eine eigene Zeile (`bankInterestPayments`); zehn Tage Arbeit überschreiten eine oder zwei Wochengrenzen, eine Summenzeile sah nach wechselndem Zinssatz aus.
 - **Schieber**: linear, `Betrag = round(Maximum × Position / 1000)`, mindestens 1 sobald der Schieber den Anfang verlassen hat (`bankSliderAmount`).
 
 ### 5.5 Training

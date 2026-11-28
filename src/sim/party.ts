@@ -257,11 +257,23 @@ export function bankInterest(vault: number, weeks: number): number {
   return total - Math.max(0, vault);
 }
 
+/** The payout of each of `weeks` turns of the week, one entry per turn (the sum is `bankInterest`). The log shows one line per turn: ten days of work cross one or two of them, and one line holding both looked like a changing rate. */
+export function bankInterestPayments(vault: number, weeks: number): number[] {
+  const payments: number[] = [];
+  let total = Math.max(0, vault);
+  for (let w = 0; w < weeks && total > 0; w++) {
+    const pay = Math.floor(total * BANK_INTEREST_PER_WEEK);
+    payments.push(pay);
+    total += pay;
+  }
+  return payments;
+}
+
 export interface TimePassed {
   /** Gold the bank paid into the vault in the weeks that turned (0 if none did, or the vault was empty). */
   interest: number;
-  /** Turns of the week the interest covers. A stretch of ten days crosses one or two of them, so the payout alternates; the log says how many. */
-  interestWeeks: number;
+  /** The same gold, one payout per turn of the week; empty if none turned or the vault was empty. */
+  interestPayments: number[];
   daysPassed: number;
   /** Spells that ran out. */
   expired: TimedEffect[];
@@ -277,7 +289,8 @@ export function advanceTime(party: Party, minutes: number): TimePassed {
   for (let d = 0; d < daysPassed; d++) if (party.food > 0) party.food--;
   // the week turns at every multiple of seven days of game time (saves from before the interest simply start paying from their next turn)
   const weeksPassed = Math.floor(party.minutes / MINUTES_PER_WEEK) - Math.floor(before / MINUTES_PER_WEEK);
-  const interest = weeksPassed > 0 ? bankInterest(party.bankGold, weeksPassed) : 0;
+  const interestPayments = weeksPassed > 0 ? bankInterestPayments(party.bankGold, weeksPassed) : [];
+  const interest = interestPayments.reduce((sum, p) => sum + p, 0);
   party.bankGold += interest;
   // the interest is income for the gold achievement (it lands in the vault, so not through `gainGold`); `Game.passTime` is not the only caller of this function
   if (interest > 0) achOf(party).ledger.goldIn += interest;
@@ -296,7 +309,7 @@ export function advanceTime(party: Party, minutes: number): TimePassed {
     if (e.kind === "boon" && e.character !== undefined) endBoon(party, e.character, e.stat);
   }
   // the conditions first (a hero who dies of poison on the day of the birthday does not roll), then the birthdays of the years that turned (old age, 13. 11. 2026)
-  return { interest, interestWeeks: interest > 0 ? weeksPassed : 0, daysPassed, expired, conditions: [...tickConditions(party), ...birthdays(party, before)] };
+  return { interest, interestPayments, daysPassed, expired, conditions: [...tickConditions(party), ...birthdays(party, before)] };
 }
 
 export function clockText(party: Party): { day: number; hour: number; minute: number } {
