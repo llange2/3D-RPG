@@ -1005,6 +1005,8 @@ export class World {
       connectors.push(...stream(this.lavaEntry(isl, pois), edges.length));
       connectors.push(...this.hintAlleys(pois, connectors));
     }
+    // (a locked place that found no lane on a lava island gets its tile here as well)
+    connectors.push(...this.wagonLanes(isl, pois, connectors));
     return { pois, connectors };
   }
 
@@ -1048,6 +1050,56 @@ export class World {
       }
     }
     return out;
+  }
+
+  /** The tile cleared for the wagon of a locked place (`wagonLanes`), by place id. */
+  private readonly wagonSites = new Map<string, Pt>();
+
+  /**
+   * bug_fix_86: where the open ground round a locked place holds no wagon (a place squeezed between mountains and trees, moss-mere-318/small 38/59), the ground is made: one tile on the first ring
+   * beyond the cleared ground round the place, in the middle of one of its sides (so that it touches the cleared ground and the party can walk up to it), is plain land, whatever stood there (rock, a tree).
+   * `caravans.ts` takes it when the usual search finds nothing. Never beside the entrance, on a road, in the sea or within the cleared ground of another place; the same sides are tried in the same order for the
+   * same world. On lava islands the lanes of `hintAlleys` come first, this is for the places that found none.
+   */
+  private wagonLanes(isl: Island, pois: readonly Poi[], others: readonly RoadSeg[]): RoadSeg[] {
+    const out: RoadSeg[] = [];
+    for (const p of pois) {
+      if (!this.dungeonRefs.get(p.id)?.requires || this.alleys.has(p.id)) continue;
+      const b = poiBounds(p);
+      const room = isl.biome === BIOME.LAVA ? LAVA_RING : p.tight ? TIGHT_FLATTEN : FLATTEN;
+      const ring = room + 1;
+      const front = poiEntrances(p)[0]!;
+      const rng = rngFor(this.seed, LAYER.POI, "wagon-lane", p.id);
+      const candidates: Pt[] = [];
+      // the tiles of each side, as far along as the cleared ground reaches (not the corners of the ring): the first ring beyond the cleared ground touches it there
+      for (let x = b.x0 - room; x <= b.x1 + room; x++) candidates.push({ x, y: b.y0 - ring }, { x, y: b.y1 + ring });
+      for (let y = b.y0 - room; y <= b.y1 + room; y++) candidates.push({ x: b.x0 - ring, y }, { x: b.x1 + ring, y });
+      for (const t of rng.shuffle(candidates)) {
+        const x = this.wrapX(t.x);
+        const y = this.wrapY(t.y);
+        const base = this.baseTile(x, y);
+        if (base.ground !== GROUND.LAND && base.ground !== GROUND.MOUNTAIN) continue;
+        if (this.islandAt(x, y)?.index !== isl.index) continue;
+        if (Math.max(Math.abs(t.x - front.x), Math.abs(t.y - front.y)) < 2) continue;
+        if (others.some((r) => r.distance(t.x, t.y) <= 0) || out.some((r) => r.distance(t.x, t.y) <= 1)) continue;
+        const clear = pois.every((q) => {
+          if (q === p) return true;
+          const qb = poiBounds(q);
+          return t.x < qb.x0 - 2 || t.x > qb.x1 + 2 || t.y < qb.y0 - 2 || t.y > qb.y1 + 2;
+        });
+        if (!clear) continue;
+        this.wagonSites.set(p.id, { x, y });
+        out.push(new RoadSeg(t, t, 1, false, false, true));
+        break;
+      }
+    }
+    return out;
+  }
+
+  /** The tile `wagonLanes` cleared for the wagon of a locked place, or undefined (a place with ground enough, a lava island, a free place). */
+  wagonSiteOf(poiId: string): Pt | undefined {
+    this.plan();
+    return this.wagonSites.get(poiId);
   }
 
   /** The end of the lane for the wagon at a locked place on a lava island, or undefined (any other place). */
@@ -1376,7 +1428,8 @@ export class World {
       ground = GROUND.LAND;
       biome = base.landBiome;
       deco = DECO.NONE;
-      elevation = base.elevation;
+      // (a lane of a lava island keeps its height; the tile cleared for a wagon in the mountains of any other island is lowered to the foot of the range, like the ground round a place)
+      elevation = base.landBiome === BIOME.LAVA ? base.elevation : Math.min(MOUNTAIN_LEVEL - 600, Math.max(SEA_LEVEL + 600, base.elevation));
     }
 
     // 2b. in front of a castle lie two cobblestone tiles, whatever roads there are (56th playtest, point 2): its two entrance tiles side by side

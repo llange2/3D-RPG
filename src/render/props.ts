@@ -265,7 +265,7 @@ export class PropRenderer {
         // The cottage (53rd playtest, point 9: "black spots" on the one at 142/88; not reproduced in four views by day and at night, so this is a precaution) is a double sided glTF as well:
         // a face that is drawn from behind is lit from behind
         // bug_fix_85: pyramids and castles had black patches at night, so every glTF model of the open country (`poi_*`: places, `obj_*`: cottage and the other models of the view) is lit from both sides
-        if (!info.fromObj && (std.bumpTexture || key.startsWith("poi_") || key.startsWith("obj_"))) std.twoSidedLighting = true;
+        if (!info.fromObj && (std.bumpTexture || key.startsWith("poi_") || key.startsWith("obj_") || (key.startsWith("blk_") && key.includes("broken")))) std.twoSidedLighting = true;
         // attack effects glow: the old game drew them with an unlit shader, and in a torch-lit dungeon they would fade out
         // a few tiles away from the party otherwise
         if (key.startsWith("proj_")) {

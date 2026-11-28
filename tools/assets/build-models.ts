@@ -130,6 +130,25 @@ export interface ModelInfo {
   mean?: number;
 }
 
+/**
+ * The mean colour of the brighter half of the pixels of a picture (the faces of the stones, not the mortar between them: a wall texture is full of dark joints and the broken pieces are
+ * nearly all stone, so the plain mean of the wall is too dark and too grey a target, bug_fix_86).
+ */
+async function brightMean(input: string | Buffer): Promise<[number, number, number]> {
+  const { data, info } = await sharp(input).removeAlpha().resize(256, 256, { fit: "inside" }).raw().toBuffer({ resolveWithObject: true });
+  const luma: number[] = [];
+  for (let i = 0; i < data.length; i += info.channels) luma.push(0.299 * data[i]! + 0.587 * data[i + 1]! + 0.114 * data[i + 2]!);
+  const threshold = [...luma].sort((a, b) => a - b)[Math.floor(luma.length / 2)]!;
+  const sum: [number, number, number] = [0, 0, 0];
+  let n = 0;
+  luma.forEach((l, k) => {
+    if (l < threshold) return;
+    for (let c = 0; c < 3; c++) sum[c]! += data[k * info.channels + c]!;
+    n++;
+  });
+  return [sum[0] / n, sum[1] / n, sum[2] / n];
+}
+
 /** Mean luma (0 to 1) of the colour textures of a document, or undefined when it has none. */
 async function meanBrightness(doc: Document, fromColour = false): Promise<number | undefined> {
   const means: number[] = [];
@@ -311,13 +330,13 @@ async function processDoc(doc: Document, spec: ModelSpec, profile: ModelProfile)
   await doc.transform(prune());
 
   // scale every base colour texture to the budget and convert to WebP
-  const reference = spec.matchColour ? (await sharp(join(ROOT, "public", "assets", "tex", spec.matchColour)).removeAlpha().stats()).channels.map((c) => c.mean) : null;
+  const reference = spec.matchColour ? await brightMean(join(ROOT, "public", "assets", "tex", spec.matchColour)) : null;
   for (const tex of doc.getRoot().listTextures()) {
     const image = tex.getImage();
     if (!image) continue;
     let pipeline = sharp(Buffer.from(image)).resize(spec.texSize, spec.texSize, { fit: "inside", withoutEnlargement: true }).removeAlpha();
     if (reference) {
-      const own = (await sharp(Buffer.from(image)).removeAlpha().stats()).channels.map((c) => c.mean);
+      const own = await brightMean(Buffer.from(image));
       pipeline = pipeline.linear([0, 1, 2].map((i) => reference[i]! / Math.max(1, own[i]!)), [0, 0, 0]);
     }
     if (spec.modulate) pipeline = pipeline.modulate(spec.modulate);
@@ -936,7 +955,7 @@ export const STATIC_MODELS: ModelSpec[] = [
   // reduction tears black cracks into it (it did in the castle's), so they keep what the source has, 2300 to 3200 triangles
   { ...S("blk_city_wall", "new:City wall (tex_city_wall).glb", 2400, 1024), capped: true, keepNormalMap: true },
   { ...S("blk_dungeon_wall", "new:Dungeon wall (tex_dungeon_wall).glb", 3000, 1024), capped: true },
-  { ...S("blk_dungeon_wall_broken", "new:Dungeon wall broken.glb", 3200, 1024), capped: true, matchColour: "tex_dungeon_wall.webp" },
+  { ...S("blk_dungeon_wall_broken", "new:Dungeon wall broken.glb", 3200, 1024), capped: true, matchColour: "tex_dungeon_wall.webp", modulate: { brightness: 0.85 } },
   // the castle's and the tower's broken wall (56th playtest, point 11): a hole in the fortress wall with its rubble, 1.4 x 1.9 and 0.9 deep at the foot, upright like the others
   { ...S("blk_fort_wall_broken", "new:Broken_Fort_wall.glb", 3200, 1024), capped: true, matchColour: "tex_fortress_wall.webp" },
   // the cave's walls and the way out (blocks 44 and 45): one rock model per wall cell, 10 000 triangles each in the original; a view holds
