@@ -195,8 +195,10 @@
  * 82 = bug_fix_83: the streets of every town are lit at regular distances (`townTorches`: the user's Torchlight, item 334, on the wall of every fourth street cell along a straight stretch of house wall, looking into the street), as the walls of a castle are.
  * 83 = bug_fix_85: nothing stands within two tiles of a pyramid (`World.nearPyramid`: Monster Huts and wagons keep out of the first two rings, the stepped base of the model is wider than its footprint), two locked places no longer put their wagons on one tile, and the rooms of a
  * spaceship keep three cells from the border of their section so that every airlock stands in a straight corridor (the walls round their corners and left gaps at the frame).
+ * 84 = bug_fix_86: where a locked place has no room for its wagon (moss-mere-318/small, the pyramid and the cave between the mountains of the lava island), the world clears a tile for it (`World.wagonLanes`: one tile on the first ring
+ * beyond the cleared ground round the place becomes plain land, whatever stood on it).
  */
-export const GEN_VERSION = 83;
+export const GEN_VERSION = 84;
 
 /**
  * Version of what only Fantastic Islands generates: the monsters of its table and where they stand (`Ruleset` "fantastic", `docs/PLAN_FANTASTIC_ISLANDS.md` 4.6). It counts apart from `GEN_VERSION`

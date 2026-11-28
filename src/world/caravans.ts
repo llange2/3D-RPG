@@ -154,6 +154,11 @@ function hintWagonOf(world: World, place: Poi): CaravanSpot[] {
       if (p.id === place.id || (p.kind === "dungeon" && i > mine)) return;
       taken.push(...caravansOf(world, p));
     });
+    // (and the tiles the world cleared for the wagons of the other places: they are theirs, `World.wagonLanes`)
+    for (const q of all) {
+      const reserved = q.id === place.id ? undefined : world.wagonSiteOf(q.id) ?? world.hintAlleyEnd(q.id);
+      if (reserved) taken.push(reserved);
+    }
     const front = world.frontOf(place);
     const b = poiBounds(place);
     const rng = rngFor(world.rootSeed, LAYER.POI, "hint-wagon-spot", place.id);
@@ -180,6 +185,13 @@ function hintWagonOf(world: World, place: Poi): CaravanSpot[] {
         }
       }
       if (spot) break;
+    }
+    // bug_fix_86: no room anywhere near (rock and trees all round): the tile the world cleared for it (`World.wagonLanes`)
+    if (!spot) {
+      const site = world.wagonSiteOf(place.id);
+      if (site && !taken.some((o) => Math.max(Math.abs(o.x - site.x), Math.abs(o.y - site.y)) < 2)) {
+        spot = { id: `hint:${place.id}`, town: place.id, talent: null, x: site.x, y: site.y, faceX: front.x, faceY: front.y, cottage: rngFor(world.rootSeed, LAYER.POI, "hint-cottage", place.id).int(2) === 0, hint: { place: place.id, need, holder: holder.id } };
+      }
     }
     if (spot) out.push(spot);
   }

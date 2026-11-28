@@ -73,6 +73,7 @@ export const EYES_AT: Readonly<Record<number, number>> = {
   23: 0.59, // Evil Eye
   28: 0.84, // Ghost
   34: 0.66, // Guardian
+  42: 0.68, // Major Devil (on a cloud of fire, bug_fix_86: his eyes in the party's eyes, he stood on the floor)
   43: 0.58, // Medusa
   48: 0.57, // Mystic cloud
   52: 0.88, // Oh No Bug
