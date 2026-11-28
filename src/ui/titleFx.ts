@@ -312,6 +312,7 @@ export function startTitleFx(host: HTMLElement, box: () => TitleFxBox, level: "o
     // the picture's pixels: the corner of the picture at (left, top), one picture pixel `s` screen pixels, and nothing outside the picture
     const s = (b.width / W) * dpr;
     ctx.setTransform(s, 0, 0, s, b.left * dpr, b.top * dpr);
+    ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, W, H);
     ctx.clip();
@@ -418,6 +419,9 @@ export function startTitleFx(host: HTMLElement, box: () => TitleFxBox, level: "o
     ctx.fillStyle = down;
     ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = "source-over";
+    // (the soft edge below is drawn without the clip: the picture ends at a fraction of a screen pixel, and the one pixel at its edge, half picture and half margin, showed through a black that stopped
+    // exactly at the clip as a hairline down the sides, Streifen3.jpg; the black reaches a few pixels beyond the picture)
+    ctx.restore();
 
     // the edge of the picture itself: its border is nearly black but not quite, and next to the pure black of a wide window it showed as a thin pale line down the sides (bug_fix_86, streifen2.png);
     // the outer 3 % fade to black, which the dark vignette of the picture hides
@@ -430,10 +434,11 @@ export function startTitleFx(host: HTMLElement, box: () => TitleFxBox, level: "o
     };
     const side = W * 0.03;
     const cap = H * 0.03;
-    edge(0, 0, side, 0, -1, -1, side + 1, H + 2);
-    edge(W, 0, W - side, 0, W - side, -1, side + 1, H + 2);
-    edge(0, 0, 0, cap, -1, -1, W + 2, cap + 1);
-    edge(0, H, 0, H - cap, -1, H - cap, W + 2, cap + 1);
+    const out = 6 / s;
+    edge(0, 0, side, 0, -out, -out, side + out, H + 2 * out);
+    edge(W, 0, W - side, 0, W - side, -out, side + out, H + 2 * out);
+    edge(0, 0, 0, cap, -out, -out, W + 2 * out, cap + out);
+    edge(0, H, 0, H - cap, -out, H - cap, W + 2 * out, cap + out);
   };
 
   const fit = (): void => {
