@@ -74,7 +74,7 @@ export interface PartyAch {
   id: string;
   /** A debug action was used: the game earns no achievements and no counts any more. */
   cheated?: boolean;
-  /** The party entered a cave or dungeon of level 2 and more without the Capybara ("Cuteness over Function" is lost). */
+  /** The party entered a cave or dungeon of level 3 and more without the Capybara ("Cuteness over Function" is lost). */
   mascotBroken?: boolean;
   /** The riddles whose answer a tavern let slip (distinct). */
   passwords: string[];
