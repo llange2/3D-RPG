@@ -95,7 +95,7 @@ import { DEBUG_MENU, DEBUG_GOLD, DEBUG_LEVELS, debugAllKeys, debugAllSpells, deb
 import { identifyLines } from "./identify";
 import { PERSONAS, personaModelId, personaYaw } from "../data/personas";
 import { sellerParams } from "../data/talent-sellers";
-import { CARAVAN_ITEM, caravansIn, caravansOf, islandMapFlag, islandMapTiles, mapCottages, wagonTale, type CaravanSpot } from "../world/caravans";
+import { CARAVAN_ITEM, caravansIn, caravansOf, cottageBearing, islandMapFlag, islandMapTiles, mapCottages, wagonTale, type CaravanSpot } from "../world/caravans";
 import { BURNT_HUT_ITEM, HUT_ITEM, HUT_ITEMS, HUT_MODELS, HUT_RADIUS, hutGold, hutIndex, hutXpPercent, slotDistance, slotKey, type HutSpot } from "../world/huts";
 import { PIRATE_RETURN_MINUTES, pirateDistance, pirateHome, pirateSail } from "../world/pirate";
 import { PIRATE_SHIP_MODEL, PirateShip } from "../render/pirateShip";
@@ -212,6 +212,8 @@ const METEOR_IMPACT_LIGHT: BurstSpec = { from: [1, 0.85, 0.5], to: [1, 0.4, 0.08
 
 /** Said when a spell that would carry the party away is cast in melee, and when the party tries to step away from it. */
 const IN_MELEE_SPELL = "That spell cannot be cast during a fight: the party cannot leave its field while monsters are next to it.";
+/** Said when Super Shelter is cast in melee (bug_fix_85): it works only outside a fight. */
+const SHELTER_IN_MELEE = "Super Shelter cannot be cast during a fight: monsters are next to the party.";
 const IN_MELEE_STEP = "The party cannot step away from a fight: monsters are next to it.";
 /** Climbing a staircase of a tower: this many footsteps, this far apart (seconds), while the party cannot move (48th playtest, point y). */
 const STAIR_STEPS = 4;
@@ -226,6 +228,7 @@ const FIZZLE_TEXT: Partial<Record<FizzleReason, (caster: string) => string>> = {
   in_town: () => "It is too dangerous to cast Pandora's box in a town.",
   pandora_spent: () => "Pandora's box has been opened three times today. Its rift closes until midnight.",
   in_battle: () => IN_MELEE_SPELL,
+  shelter_in_battle: () => SHELTER_IN_MELEE,
   no_beacon: (n) => `${n} has not lit a fire to go back to yet. Set one first.`,
   no_food: () => "The party has no food to rest on.",
   no_effect: () => "It would have no effect.",
@@ -606,6 +609,7 @@ export class Game {
       onOptions: () => void this.optionsMenu(),
       achievementPercent: percentDone(this.achievements.profile),
       onAchievements: () => void this.showAchievementOverview(),
+      effects: this.settings.effects,
     });
     this.audio.play(9001);
     // bug_fix_59, point 7: the loading screen goes up over the title before anything else happens (reading the save, building the world, the portraits), and only then the title goes
@@ -2570,7 +2574,7 @@ export class Game {
     for (const s of spots) {
       const w = this.worldPos(s.x, s.y);
       const bearing = (Math.atan2(s.faceX - s.x, s.y - s.faceY) * 180) / Math.PI;
-      const inst = s.cottage ? cottageProp((bearing + 360) % 360, w.x, w.z) : itemProp(CARAVAN_ITEM, (bearing + 360) % 360, w.x, w.z, this.staticInfo);
+      const inst = s.cottage ? cottageProp(cottageBearing(this.world, s), w.x, w.z) : itemProp(CARAVAN_ITEM, (bearing + 360) % 360, w.x, w.z, this.staticInfo);
       if (!inst) continue;
       inst.y += w.y + groundPropLift();
       list.push(inst);
@@ -4443,7 +4447,7 @@ export class Game {
           at(0, () => this.ui.log(`${monsterById(e.defId).name} is poisoned${e.stacks > 1 ? ` (${e.stacks} doses)` : ""}.`, "combat"));
           break;
         case "monster_armor":
-          at(landing(e.uid), () => this.ui.log(`The acid eats into the armor of ${monsterById(e.defId).name}: ${e.armor} left.`, "combat"));
+          at(landing(e.uid), () => this.ui.log(e.cause === "disintegrate" ? `${monsterById(e.defId).name} comes apart at the seams: its armor is down to ${e.armor}.` : `The acid eats into the armor of ${monsterById(e.defId).name}: ${e.armor} left.`, "combat"));
           break;
         case "wolf_kill":
           // zombie_attack is a stand-in until the Wolf gets a sound of its own
@@ -4630,6 +4634,7 @@ export class Game {
   /** The party's wild-card spells that move it are checked before the spell points are paid. */
   private spellRefusal(spellId: number, beacon?: "set" | "return", distance = 0): string | null {
     if (this.enc.battleMode && movesParty(spellId, beacon)) return IN_MELEE_SPELL;
+    if (this.enc.battleMode && spellId === 52) return SHELTER_IN_MELEE;
     // the castles and the spaceship are magically closed to every spell that carries the party away (quest document 1.2)
     const here = this.interior?.map;
     if (spellId === 58 && this.state.party.gold < DUPLICATION_GOLD) return `Duplication sacrifices ${thousands(DUPLICATION_GOLD)} gold, and the party has less.`;

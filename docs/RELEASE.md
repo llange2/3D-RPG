@@ -14,7 +14,7 @@ npm run build:dir            # nur das entpackte Programm (win-unpacked), zum sc
 ```
 
 - Ausgabe: `RELEASE_DIR` oder der Ordner `release` neben dem Projektordner (`C:\Sonstiges\3D RPG\release`):
-  `dist\MM3-Seed-RPG-Setup-<Version>.exe`, dazu `web\` (Vite-Build, Zwischenstand) und `build\icon.png`. Der Ordner muss **außerhalb** des Projekts
+  `dist\Fantastic-Islands-Setup-<Version>.exe`, dazu `web\` (Vite-Build, Zwischenstand) und `build\icon.png`. Der Ordner muss **außerhalb** des Projekts
   liegen (`game/dist` bleibt gelöscht, `build.mjs` bricht sonst ab).
 - `npm run build -- --skip-checks` lässt die Typprüfung aus.
 - Die Version steht in `installer/package.json` (`version`); vor einem neuen Release dort erhöhen.
@@ -30,7 +30,7 @@ npm run build:dir            # nur das entpackte Programm (win-unpacked), zum sc
 Assistent mit Zielordner (pro Benutzer oder für alle) und einer eigenen Seite „Shortcuts“ (`installer/nsis/installer.nsh`):
 
 - **Startmenü-Verknüpfung** (Vorgabe: an) und **Desktop-Verknüpfung** (Vorgabe: aus), je ein Häkchen.
-- Ein stiller Aufruf (`MM3-Seed-RPG-Setup-<Version>.exe /S`) legt die Startmenü-Verknüpfung an, die Desktop-Verknüpfung nicht.
+- Ein stiller Aufruf (`Fantastic-Islands-Setup-<Version>.exe /S`) legt die Startmenü-Verknüpfung an, die Desktop-Verknüpfung nicht.
 - Der Deinstaller entfernt beide Verknüpfungen und fragt (seit v1.2, eigene Seite nach dem Willkommensbild, `un.MM3DataPageCreate` in `installer/nsis/installer.nsh`) mit zwei Optionen, was mit den Daten des **Windows-Benutzers, der ihn ausführt**, geschieht:
   **„Keep achievements and save games (Default)“** (Vorgabe; deutsches Windows: „Achievements und Spielstände behalten (Standard)“) oder **„Remove everything“** („Alles entfernen“: der Ordner `%APPDATA%\MM3 Seed RPG` wird gelöscht).
   Ein stiller Aufruf (`/S`, auch das Entfernen der alten Fassung bei einem Update) zeigt die Seite nicht und behält die Daten; `--delete-app-data` an einem stillen Aufruf löscht sie (Schalter von electron-builder, `deleteAppDataOnUninstall` bleibt `false`).
@@ -52,7 +52,7 @@ Assistent mit Zielordner (pro Benutzer oder für alle) und einer eigenen Seite �
 
 ## Prüfung
 
-Nach `npm run build:dir`: `release\dist\win-unpacked\MM3 Seed RPG.exe` starten, Titelbild, neues Spiel, Ton, Speichern und Laden ausprobieren.
+Nach `npm run build:dir`: `release\dist\win-unpacked\Fantastic Islands.exe` starten, Titelbild, neues Spiel, Ton, Speichern und Laden ausprobieren.
 Der Installer selbst: ausführen, die Seite „Shortcuts“ mit und ohne Häkchen, danach Startmenü prüfen, Deinstallieren.
 
 ## Nicht enthalten

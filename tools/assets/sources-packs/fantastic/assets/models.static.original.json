@@ -20,7 +20,7 @@
  "wpn_scythe": {
   "file": "models-original/wpn_scythe.glb",
   "tris": 3398,
-  "bytes": 390904,
+  "bytes": 287944,
   "bounds": [
    -0.4932610094547272,
    -1.0031801462173462,
@@ -33,6 +33,6 @@
   "groundTop": -0.25,
   "surface": 0.9975,
   "fromObj": false,
-  "mean": 0.4
+  "mean": 0.251
  }
 }

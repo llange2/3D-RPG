@@ -532,15 +532,15 @@
  },
  "59": {
   "name": "Disintegrate",
-  "description": "Does 250 magic damage to one monster.",
+  "description": "Does 200 physical damage to one monster and reduces its armor by 10.",
   "scalesWithLevel": false,
-  "explanation": "",
+  "explanation": "Updated: Description, damage, damage type, function: reduces armor by 10 for each use (cumulative, can never be below 0)",
   "mana": 100,
   "penetrating": false,
-  "damMin": 250,
-  "damMax": 250,
+  "damMin": 200,
+  "damMax": 200,
   "damType": [
-   "magic"
+   "physical"
   ]
  },
  "60": {
@@ -731,13 +731,13 @@
  },
  "77": {
   "name": "Implosion",
-  "description": "Does 1000 magical damage to one monster",
+  "description": "Does 800 magical damage to one monster",
   "scalesWithLevel": false,
-  "explanation": "",
+  "explanation": "Updated: Description & Damage",
   "mana": 120,
   "penetrating": false,
-  "damMin": 1000,
-  "damMax": 1000,
+  "damMin": 800,
+  "damMax": 800,
   "damType": [
    "magic"
   ]

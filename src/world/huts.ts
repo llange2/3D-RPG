@@ -176,7 +176,7 @@ function makeHuts(world: World): HutSpot[] {
           const all = [...out, ...placed];
           if (all.some((h) => near(world, x, y, h.x, h.y, pass.apart))) continue;
           if (blockers.some((b) => b.x === x && b.y === y)) continue;
-          if (world.poiAtEntrance(x, y) !== null || !world.leavesPassage(x, y) || !world.keepsRingOpen(x, y, [...blockers, ...all]) || !world.isOpenGround(x, y)) continue;
+          if (world.poiAtEntrance(x, y) !== null || world.nearPyramid(x, y) || !world.leavesPassage(x, y) || !world.keepsRingOpen(x, y, [...blockers, ...all]) || !world.isOpenGround(x, y)) continue;
           const slots = slotsAround(world, id, x, y, spot.island, start, all, wanted);
           if (slots.length < needed) continue;
           placed.push({ id, monster, copy, x, y, island: spot.island, slots });

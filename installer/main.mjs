@@ -1,4 +1,4 @@
-// Desktop shell of MM3 Seed RPG: one window around the built game (`vite build` output), nothing else.
+// Desktop shell of Fantastic Islands (until release 1.3.0 "MM3 Seed RPG"): one window around the built game (`vite build` output), nothing else.
 // The game is served through its own scheme (`app://game/`) instead of `file://`: `fetch` of models and textures, audio and video with
 // range requests (seeking) and `localStorage` (saves, settings) behave as they do on a web server.
 import { app, BrowserWindow, Menu, protocol, session, shell } from "electron";
@@ -46,8 +46,8 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 // Saves, achievements and options live in the `localStorage` of the program, which Electron keeps in the data folder of the Windows user who plays:
-// `%APPDATA%\MM3 Seed RPG` (release 1.2: set here, so that the place does not depend on the name of the executable or of the package). Another Windows user
-// of the same PC has a folder, saves and achievements of their own, whether the game was installed for one user or for all. The uninstaller asks what happens to this folder (nsis/installer.nsh).
+// `%APPDATA%\MM3 Seed RPG` (release 1.2: set here, so that the place does not depend on the name of the executable or of the package; the program is called "Fantastic Islands" since 1.3.1,
+// the folder keeps its old name, or the saves of every earlier release would be lost). Another Windows user of the same PC has a folder, saves and achievements of their own, whether the game was installed for one user or for all. The uninstaller asks what happens to this folder (nsis/installer.nsh).
 app.setPath("userData", path.join(app.getPath("appData"), "MM3 Seed RPG"));
 
 // audio starts without a click (the title screen plays music) and the game never needs the browser's reload or developer keys
@@ -114,7 +114,7 @@ function createWindow() {
     // always starts in full screen; F11 and Alt+Enter leave and enter it again
     fullscreen: true,
     backgroundColor: "#0b0b10",
-    title: "MM3 Seed RPG",
+    title: "Fantastic Islands",
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,

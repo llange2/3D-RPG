@@ -72,9 +72,10 @@ describe("versions of the game", () => {
       for (const bad of [undefined, null, "", "Fantastic", 3, "x"]) expect(parsePackId(bad)).toBe("classic");
     });
 
-    it("the options remember the version; stored settings from before the versions are Classic", () => {
-      expect(defaultSettings().pack).toBe("classic");
-      expect(parseSettings(JSON.stringify({ music: false })).pack).toBe("classic");
+    it("the options remember the version; Fantastic Islands is the default (bug_fix_85), a stored Classic stays", () => {
+      expect(defaultSettings().pack).toBe("fantastic");
+      expect(parseSettings(JSON.stringify({ music: false })).pack).toBe("fantastic");
+      expect(parseSettings(JSON.stringify({ pack: "classic" })).pack).toBe("classic");
       expect(parseSettings(JSON.stringify({ pack: "fantastic" })).pack).toBe("fantastic");
       expect(parseSettings(JSON.stringify({ pack: "nonsense" })).pack).toBe("classic");
     });

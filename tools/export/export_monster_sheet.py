@@ -1,4 +1,4 @@
-"""Exports the sheet "Monster" of the user's workbook docs/MONSTER_1.2.xlsx: every number and ability of the monsters.
+"""Exports the sheet "Monster" of the user's workbook docs/MONSTER_1.3.xlsx: every number and ability of the monsters.
 
 The sheet replaces what src/data/raw/MONSTER_DATA.json (from the old g.py) says about a monster; src/data/tables.ts lays the two together.
 Column "entity 9: outside_spawner_hut_xp": a number = the monster has a Monster Hut on the overworld (the number is the XP of burning it
@@ -19,7 +19,7 @@ from pathlib import Path
 import openpyxl
 
 ROOT = Path(__file__).resolve().parents[2]
-SHEET = ROOT / "docs" / "MONSTER_1.2.xlsx"
+SHEET = ROOT / "docs" / "MONSTER_1.3.xlsx"
 OUT = ROOT / "src" / "data" / "monster-sheet.json"
 OUT_FANTASTIC = ROOT / "src" / "data" / "monster-sheet-fantastic.json"
 # the first id that only Fantastic Islands has

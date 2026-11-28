@@ -54,6 +54,13 @@ export interface ModelSpec {
    * Parts that do have a material keep it.
    */
   tint?: [number, number, number];
+  /**
+   * A texture of `public/assets/tex` (file name) whose average colour the model's colour texture is brought to, channel by channel (bug_fix_85: the user's broken walls came in a brown-grey
+   * stone that stood out of the green walls round them). Only the colour changes, the relief of the stones stays.
+   */
+  matchColour?: string;
+  /** Brightness and saturation factors of the colour texture (sharp's `modulate`): the scythe came brighter and redder than the Hollow Scarecrow it hangs in the hand of (bug_fix_85). */
+  modulate?: { brightness?: number; saturation?: number };
   maxTris: number;
   texSize: number;
   /** Keep skins and animations (monsters, NPCs). */
@@ -304,12 +311,17 @@ async function processDoc(doc: Document, spec: ModelSpec, profile: ModelProfile)
   await doc.transform(prune());
 
   // scale every base colour texture to the budget and convert to WebP
+  const reference = spec.matchColour ? (await sharp(join(ROOT, "public", "assets", "tex", spec.matchColour)).removeAlpha().stats()).channels.map((c) => c.mean) : null;
   for (const tex of doc.getRoot().listTextures()) {
     const image = tex.getImage();
     if (!image) continue;
-    const out = await sharp(Buffer.from(image))
-      .resize(spec.texSize, spec.texSize, { fit: "inside", withoutEnlargement: true })
-      .removeAlpha()
+    let pipeline = sharp(Buffer.from(image)).resize(spec.texSize, spec.texSize, { fit: "inside", withoutEnlargement: true }).removeAlpha();
+    if (reference) {
+      const own = (await sharp(Buffer.from(image)).removeAlpha().stats()).channels.map((c) => c.mean);
+      pipeline = pipeline.linear([0, 1, 2].map((i) => reference[i]! / Math.max(1, own[i]!)), [0, 0, 0]);
+    }
+    if (spec.modulate) pipeline = pipeline.modulate(spec.modulate);
+    const out = await pipeline
       .webp({ quality: PROFILES[profile].webpQuality, effort: 4 })
       .toBuffer();
     tex.setImage(new Uint8Array(out)).setMimeType("image/webp");
@@ -924,9 +936,9 @@ export const STATIC_MODELS: ModelSpec[] = [
   // reduction tears black cracks into it (it did in the castle's), so they keep what the source has, 2300 to 3200 triangles
   { ...S("blk_city_wall", "new:City wall (tex_city_wall).glb", 2400, 1024), capped: true, keepNormalMap: true },
   { ...S("blk_dungeon_wall", "new:Dungeon wall (tex_dungeon_wall).glb", 3000, 1024), capped: true },
-  { ...S("blk_dungeon_wall_broken", "new:Dungeon wall broken.glb", 3200, 1024), capped: true },
+  { ...S("blk_dungeon_wall_broken", "new:Dungeon wall broken.glb", 3200, 1024), capped: true, matchColour: "tex_dungeon_wall.webp" },
   // the castle's and the tower's broken wall (56th playtest, point 11): a hole in the fortress wall with its rubble, 1.4 x 1.9 and 0.9 deep at the foot, upright like the others
-  { ...S("blk_fort_wall_broken", "new:Broken_Fort_wall.glb", 3200, 1024), capped: true },
+  { ...S("blk_fort_wall_broken", "new:Broken_Fort_wall.glb", 3200, 1024), capped: true, matchColour: "tex_fortress_wall.webp" },
   // the cave's walls and the way out (blocks 44 and 45): one rock model per wall cell, 10 000 triangles each in the original; a view holds
   // a few hundred of them, so the budget is low
   S("blk_cave_wall", "Cave wall.glb", 700, 512),
@@ -954,7 +966,7 @@ export const STATIC_MODELS: ModelSpec[] = [
   // the Evil Ranger's staff (the user's file, 22. 11. 2026): 1.91 long, its middle at the origin, its long axis along y, a plain cylinder of 0.05 radius
   S("wpn_stick", "new:Wooden_Stick.glb", 1500, 512),
   // the Hollow Scarecrow's scythe (Fantastic Islands only, the user's file of 27. 11. 2026, built with `--pack=fantastic --only=wpn_scythe`; Classic has no such source and skips it): 0.99 x 2.01 x 0.18, middle at the origin, the shaft along y with the blade at the top
-  S("wpn_scythe", "new:Scythe.glb", 2500, 512),
+  { ...S("wpn_scythe", "new:Scythe.glb", 2500, 512), modulate: { brightness: 0.62, saturation: 0.55 } },
   // the snakes of Summon Snakes (spell 37, the user's file, 22. 11. 2026): a coil of three snakes, 1.62 high and about 2 across, middle at the origin; a projectile model (`PROJECTILE_MODELS`), so it is loaded with the game
   S("proj_snakes", "new:Snakes.glb", 3000, 512),
   // the insects of Deadly Swarm (spell 49, the user's file, 22. 11. 2026): one flying insect, wings spread, 0.96 x 0.31 x 0.89 around its middle; ten of them fly round the monster, so it keeps 800 triangles

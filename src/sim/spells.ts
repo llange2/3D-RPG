@@ -17,7 +17,7 @@ const PENETRATING = new Set([10, 15, 37, 39, 49, 60, 68]);
  * Spells whose rule for whom they hit is in `specialSpell` (`sim/encounter.ts`); Meteor Shower, Elemental Storm, Prismatic Light, Star Burst, Dragon Breath, Acid Spray and Dancing Sword are
  * area spells (`areaSpell`). Toxic Cloud (14) poisons everything around the party for three turns (`toxicCloud`), Fireball (44) hits the target and the monsters next to it.
  */
-const SPECIAL: Record<number, SpecialSpell> = { 43: "finger_of_death", 64: "mass_distortion", 53: "fantastic_freeze", 69: "holy_word", 76: "star_burst", 72: "meteor_shower", 75: "elemental_storm", 73: "prismatic_light", 50: "dragon_breath", 19: "turn_undead", 12: "pain", 44: "fireball", 14: "toxic_cloud", 38: "acid_spray", 63: "dancing_sword" };
+const SPECIAL: Record<number, SpecialSpell> = { 43: "finger_of_death", 64: "mass_distortion", 53: "fantastic_freeze", 69: "holy_word", 76: "star_burst", 72: "meteor_shower", 75: "elemental_storm", 73: "prismatic_light", 50: "dragon_breath", 19: "turn_undead", 12: "pain", 44: "fireball", 14: "toxic_cloud", 38: "acid_spray", 63: "dancing_sword", 59: "disintegrate" };
 /**
  * Meteor Shower and Holy Word (bug_fix_83: the undead only) hit every monster the party sees in all four directions, Prismatic Light, Acid Spray and Dancing Sword every one it sees ahead (in its view), Dragon Breath
  * every one in the action radius, Star Burst every one within three tiles, Toxic Cloud every one within five tiles of the party, Fantastic Freeze every one in the 5 x 5 field round it and Mass Distortion every one
@@ -77,6 +77,7 @@ export type FizzleReason =
   | "needs_choice"
   | "in_town"
   | "in_battle"
+  | "shelter_in_battle"
   | "no_beacon"
   | "no_food"
   | "no_effect"
@@ -357,6 +358,8 @@ export function castSpell(party: Party, casterIndex: number, spellId: number, rn
     // Pandora's box opens the rift only three times a day; the count starts again at midnight (45th playtest, point 8). A refusal costs nothing.
     if (spellId === 2 && pandoraCastsToday(party) >= PANDORA_PER_DAY) return { kind: "fizzle", reason: "pandora_spent" };
     if (options.battle && movesParty(spellId, options.beacon)) return { kind: "fizzle", reason: "in_battle" };
+    // Super Shelter is for the open (user, bug_fix_85): with monsters next to the party there is no resting
+    if (spellId === 52 && options.battle) return { kind: "fizzle", reason: "shelter_in_battle" };
     if (spellId === 52 && party.food <= 0) return { kind: "fizzle", reason: "no_food" };
     if (spellId === 32) {
       if (!options.beacon) return { kind: "fizzle", reason: "needs_choice" };

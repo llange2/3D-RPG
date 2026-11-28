@@ -1,6 +1,6 @@
 // Builds the Windows release: the game (`vite build`) plus the Electron shell, packed into an NSIS installer.
 //
-//   npm run build        in installer/   -> <release>/dist/MM3-Seed-RPG-Setup-<version>.exe
+//   npm run build        in installer/   -> <release>/dist/Fantastic-Islands-Setup-<version>.exe
 //   npm run build:dir    in installer/   -> <release>/dist/win-unpacked/ only (no installer, quick to test)
 //
 // <release> is RELEASE_DIR or the folder `release` next to the project folder. It must lie outside the project (the `game/dist` rule of CLAUDE.md).
@@ -63,7 +63,7 @@ const result = await packBuild({
   config: {
     appId: "com.mm3seedrpg.game",
     productName: pkg.productName,
-    copyright: "MM3 Seed RPG",
+    copyright: "Fantastic Islands",
     electronVersion: pkg.devDependencies.electron,
     directories: { output: outDir },
     files: ["main.mjs", "package.json"],
@@ -89,7 +89,7 @@ const result = await packBuild({
       createStartMenuShortcut: false,
       createDesktopShortcut: false,
       include: path.join(here, "nsis", "installer.nsh"),
-      artifactName: "MM3-Seed-RPG-Setup-${version}.${ext}",
+      artifactName: "Fantastic-Islands-Setup-${version}.${ext}",
       runAfterFinish: true,
       // saves live in the user's data folder; an uninstall keeps them
       deleteAppDataOnUninstall: false,

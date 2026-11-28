@@ -64,6 +64,8 @@ export interface MonsterInstance {
   poison?: { turns: number; damage: number }[];
   /** Acid Spray: how many times it has eaten into the monster's armor (`monsterArmor`). */
   armorCuts?: number;
+  /** Disintegrate: the armor points it has taken away so far (`monsterArmor`), ten for each hit that left the monster alive. */
+  armorLost?: number;
   /** Gravity drew the monster to the party this turn: it spent the turn on that and does not strike until the next one. */
   pulled?: boolean;
   /** The share (in percent) of the sheet's XP this monster gives; 100 when unset. The monsters of a Monster Hut give more or less by world size. */
@@ -105,7 +107,7 @@ export type CombatEvent =
   /** Toxic Cloud has reached this monster (`stacks`: the casts that work on it now). */
   | { type: "monster_poisoned"; uid: string; defId: number; stacks: number }
   /** Acid Spray has eaten into this monster's armor: what is left of it. */
-  | { type: "monster_armor"; uid: string; defId: number; armor: number }
+  | { type: "monster_armor"; uid: string; defId: number; armor: number; cause?: "disintegrate" }
   /** The Wolf mascot finishes off a monster the party has wounded below `WOLF_EXECUTE_BELOW` of its health. */
   | { type: "wolf_kill"; uid: string; defId: number }
   | { type: "monster_dead"; uid: string; defId: number; x: number; y: number; xp: number; loot: { gold: number; item: Item | null } }
@@ -390,10 +392,16 @@ function targets(party: Party): number[] {
 /** Acid Spray: every hit takes this share of the monster's own armor away, and the armor never goes below nothing. */
 export const ACID_SPRAY_ARMOR_SHARE = 0.1;
 
-/** The armor a monster has now: its table value less what Acid Spray has eaten (10 % of the table value for each hit, rounded to whole points). */
-export function monsterArmor(m: Pick<MonsterInstance, "defId" | "armorCuts">): number {
+/** Disintegrate: the armor points every hit takes away from the monster (SPELLS.md, "Updated"; cumulative, the armor never goes below 0). */
+export const DISINTEGRATE_ARMOR_LOSS = 10;
+
+/**
+ * The armor a monster has now: its table value less what Acid Spray has eaten (10 % of the table value for each hit, rounded to whole points) and what Disintegrate has taken
+ * (10 points for each hit); both add up, and the armor never goes below nothing.
+ */
+export function monsterArmor(m: Pick<MonsterInstance, "defId" | "armorCuts" | "armorLost">): number {
   const armor = monsterById(m.defId).armor;
-  return Math.max(0, armor - Math.round(armor * ACID_SPRAY_ARMOR_SHARE * (m.armorCuts ?? 0)));
+  return Math.max(0, armor - Math.round(armor * ACID_SPRAY_ARMOR_SHARE * (m.armorCuts ?? 0)) - (m.armorLost ?? 0));
 }
 
 /** The monster's table entry with the armor it has now: what blows and arrows are worked out against. */
@@ -974,7 +982,7 @@ export function spellInLine(party: Party, view: GridView, enc: Encounter, px: nu
 }
 
 /** Spells with a rule of their own for whom they hit and how hard. */
-export type SpecialSpell = "star_burst" | "fantastic_freeze" | "holy_word" | "mass_distortion" | "finger_of_death" | "meteor_shower" | "elemental_storm" | "prismatic_light" | "dragon_breath" | "turn_undead" | "pain" | "fireball" | "toxic_cloud" | "acid_spray" | "dancing_sword";
+export type SpecialSpell = "star_burst" | "fantastic_freeze" | "holy_word" | "mass_distortion" | "finger_of_death" | "meteor_shower" | "elemental_storm" | "prismatic_light" | "dragon_breath" | "turn_undead" | "pain" | "fireball" | "toxic_cloud" | "acid_spray" | "dancing_sword" | "disintegrate";
 
 /** The elements Elemental Storm throws: three hits at the monster, one of each (bug_fix_83; before, every monster of the action radius got one of them at random). */
 export const ELEMENTAL_STORM_ELEMENTS: readonly string[] = ["fire", "ice", "acid"];
@@ -1100,6 +1108,14 @@ export function specialSpell(party: Party, view: GridView, enc: Encounter, px: n
         target.hp -= damage;
         events.push({ type: "party_attack", attacker: null, kind: "magic", uid: target.uid, defId: target.defId, damage, element });
         killIfDead(party, enc, target, rng, events);
+      }
+      break;
+    case "disintegrate":
+      // physical damage after the monster's resistance (armor does not count against a spell, as with Dancing Sword), then ten points of armor off for good if it still stands
+      resisted(target, "physical");
+      if (target.hp > 0) {
+        target.armorLost = (target.armorLost ?? 0) + DISINTEGRATE_ARMOR_LOSS;
+        events.push({ type: "monster_armor", uid: target.uid, defId: target.defId, armor: monsterArmor(target), cause: "disintegrate" });
       }
       break;
     case "turn_undead":
