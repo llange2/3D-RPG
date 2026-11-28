@@ -174,7 +174,7 @@ export interface GenerateOptions {
 
 /**
  * Random item by treasure level. Port of the old Inventory.generate_item with a seedable generator.
- * Material: 1..treasureLevel+3. Category: 30% weapon, 50% armour, 20% ring with prefix/suffix.
+ * Material: 1..treasureLevel+3. Category: 30% weapon, 50% armour, 20% ring with prefix/suffix. Body armour kind: 1..treasureLevel+3.
  */
 export function generateItem(rng: Rng, treasureLevel = 1, options: GenerateOptions = {}): Item {
   const item = makeItem({ name: "empty", type: "undefined" });
@@ -215,7 +215,9 @@ export function generateItem(rng: Rng, treasureLevel = 1, options: GenerateOptio
     const bodyArmor = forced === undefined ? rng.chance(500) : forcedIndex! <= 8;
     let entry: [number, number, string, number];
     if (bodyArmor) {
-      const i = forced === undefined ? rng.range(treasureLevel, treasureLevel + 3) : forcedIndex!;
+      // The old game drew from a window (level .. level + 3), so robe and padded armour dropped out from level 3 on and never came in
+      // ruby, diamond or obsidian. Like the material, the draw now starts at 1; the best kind on offer is unchanged.
+      const i = forced === undefined ? rng.range(1, treasureLevel + 3) : forcedIndex!;
       entry = BODY_ARMOR[Math.min(BODY_ARMOR.length, Math.max(1, i)) - 1]!;
     } else {
       const i = forced === undefined ? rng.range(1, 5) : forcedIndex! - 8;
