@@ -1620,7 +1620,8 @@ export class Game {
   private passTime(minutes: number): void {
     this.syncSurroundings();
     const passed = advanceTime(this.state.party, minutes);
-    if (passed.interest > 0) this.ui.log(`The bank pays ${thousands(passed.interest)} gold interest.`, "good");
+    // the weeks are named: ten days of work cross one or two week turns, and two different payouts at the same rate looked like a bug
+    if (passed.interest > 0) this.ui.log(`The bank pays ${thousands(passed.interest)} gold interest for ${passed.interestWeeks === 1 ? "1 week" : `${passed.interestWeeks} weeks`}.`, "good");
     this.logEnded(passed.expired);
     this.logConditions(passed.conditions);
   }
