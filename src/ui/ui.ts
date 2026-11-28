@@ -12,6 +12,8 @@ import { conditionLabel, conditionTitle, shownCondition } from "./conditionInfo"
 import { mascotPortrait } from "./panels";
 import { CapybaraClip } from "./capybaraClip";
 import { LoadingScreen } from "./loadingScreen";
+import { startTitleFx, type TitleFx } from "./titleFx";
+import type { EffectsLevel } from "../render/fxSheets";
 import { GAME_ACTIONS, KEYS_PER_ACTION, MENU_KEY, keyLabel, normalizeKey, type GameAction, type KeyBindings } from "../game/keybindings";
 
 export type LogKind = "info" | "good" | "bad" | "combat" | "loot";
@@ -51,9 +53,9 @@ type TitlePage = "main" | "new" | "load";
  * (`contain`: the height fits the window, a wide window gets black sides, nothing is cut off), the three buttons of the main page stand at the bottom edge in the middle (`atBottom`), the taller
  * pages of a new game and the saves in the middle of the picture (`panelY`), where their own backdrop carries them.
  */
-const TITLE_LAYOUTS: Readonly<Record<PackId, { w: number; h: number; rockY: number; panelY?: number; contain?: boolean; atBottom?: boolean }>> = {
+const TITLE_LAYOUTS: Readonly<Record<PackId, { w: number; h: number; rockY: number; panelY?: number; contain?: boolean; atBottom?: boolean; animated?: boolean }>> = {
   classic: { w: 1600, h: 995, rockY: 0.69 },
-  fantastic: { w: 1672, h: 941, rockY: 0.9, panelY: 0.58, contain: true, atBottom: true },
+  fantastic: { w: 1672, h: 941, rockY: 0.9, panelY: 0.58, contain: true, atBottom: true, animated: true },
 };
 
 /** What the title screen resolves with: a new game (endless world or campaign, with its seed) or one of the saves it was given. */
@@ -115,6 +117,8 @@ export class UI {
   readonly loading: LoadingScreen;
   /** The title screen while it stands (`title`, `dismissTitle`). */
   private titleEl: HTMLElement | null = null;
+  /** The animation on the title picture of Fantastic Islands, running while the title stands. */
+  private titleFx: TitleFx | null = null;
   private modalCount = 0;
   private modalStack: HTMLElement[] = [];
   /** Called when a party card is clicked (open the character sheet). */
@@ -817,11 +821,13 @@ export class UI {
    * (bug_fix_59, point 7: with the title gone at once, the empty 3D view with the sky and the HUD showed while the world was built and the portraits loaded).
    */
   dismissTitle(): void {
+    this.titleFx?.stop();
+    this.titleFx = null;
     this.titleEl?.remove();
     this.titleEl = null;
   }
 
-  title<S>(options: { seed: string; size?: WorldSize; saves: Option<S>[]; onOptions?: () => void; achievementPercent?: number; onAchievements?: () => void }): Promise<TitleChoice<S>> {
+  title<S>(options: { seed: string; size?: WorldSize; saves: Option<S>[]; onOptions?: () => void; achievementPercent?: number; onAchievements?: () => void; effects?: EffectsLevel }): Promise<TitleChoice<S>> {
     this.dismissTitle();
     return new Promise((resolve) => {
       const { saves } = options;
@@ -897,11 +903,17 @@ export class UI {
         clear(menu);
         menu.append(...pages[to]());
         menu.classList.toggle("on-rock", to !== "load");
-        menu.classList.toggle("at-bottom", to === "main" && !!TITLE_LAYOUTS[activePackId()].atBottom);
+        // (the page of a new game stands at the bottom edge as well, bug_fix_85; the saves stay in the middle of the picture)
+        menu.classList.toggle("at-bottom", (to === "main" || to === "new") && !!TITLE_LAYOUTS[activePackId()].atBottom);
         placeMenu();
       };
       // The picture carries the name of the game itself; the menu sits on the grey rock of its island. The picture is drawn
       // with `cover` (1600 x 995), so the rock moves with the window shape and the menu has to follow it.
+      const pictureBox = () => {
+        const image = TITLE_LAYOUTS[activePackId()];
+        const scale = (image.contain ? Math.min : Math.max)(window.innerWidth / image.w, window.innerHeight / image.h);
+        return { left: (window.innerWidth - image.w * scale) / 2, top: (window.innerHeight - image.h * scale) / 2, width: image.w * scale, height: image.h * scale };
+      };
       const placeMenu = () => {
         const image = TITLE_LAYOUTS[activePackId()];
         const scale = (image.contain ? Math.min : Math.max)(window.innerWidth / image.w, window.innerHeight / image.h);
@@ -927,6 +939,8 @@ export class UI {
       window.addEventListener("resize", placeMenu);
       show("main");
       this.root.append(el);
+      // the life on the picture of Fantastic Islands (`ui/titleFx.ts`): off with the effects, half as much on "Low"; it stops when the title goes (`dismissTitle`)
+      if (TITLE_LAYOUTS[activePackId()].animated && options.effects !== "off") this.titleFx = startTitleFx(el, pictureBox, options.effects === "low" ? "low" : "full");
     });
   }
 

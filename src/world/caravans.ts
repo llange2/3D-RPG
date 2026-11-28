@@ -96,7 +96,7 @@ export function caravansOf(world: World, place: Poi): CaravanSpot[] {
         for (let oy = -r; oy <= r; oy++) for (let ox = -r; ox <= r; ox++) if (Math.max(Math.abs(ox), Math.abs(oy)) === r) ring.push([front.x + ox, front.y + oy]);
         for (const [x, y] of rng.shuffle(ring)) {
           const t = world.tile(x, y);
-          if (t.ground !== GROUND.LAND || t.deco !== DECO.NONE || t.poiId !== null || world.poiAtEntrance(x, y) !== null || !world.leavesPassage(x, y) || !world.keepsRingOpen(x, y, out) || !world.isOpenGround(x, y)) continue;
+          if (t.ground !== GROUND.LAND || t.deco !== DECO.NONE || t.poiId !== null || world.poiAtEntrance(x, y) !== null || world.nearPyramid(x, y) || !world.leavesPassage(x, y) || !world.keepsRingOpen(x, y, out) || !world.isOpenGround(x, y)) continue;
           // room to walk round every wagon, and between them
           if (out.some((c) => Math.max(Math.abs(c.x - x), Math.abs(c.y - y)) < 2)) continue;
           let room = 0;
@@ -147,6 +147,13 @@ function hintWagonOf(world: World, place: Poi): CaravanSpot[] {
   if (holder) {
     // what already stands on the open land and keeps its place (the mascots, the Monster Huts): the wagon steps aside, they do not (they were there first)
     const taken: { x: number; y: number }[] = [...overworldMascotSpots(world), ...hutIndex(world).huts];
+    // ... and the wagons of the towns and of the places before this one (bug_fix_85: two locked places close together put their cottages on the same tile, one inside the other)
+    const all = world.allPois();
+    const mine = all.findIndex((p) => p.id === place.id);
+    all.forEach((p, i) => {
+      if (p.id === place.id || (p.kind === "dungeon" && i > mine)) return;
+      taken.push(...caravansOf(world, p));
+    });
     const front = world.frontOf(place);
     const b = poiBounds(place);
     const rng = rngFor(world.rootSeed, LAYER.POI, "hint-wagon-spot", place.id);
@@ -161,7 +168,7 @@ function hintWagonOf(world: World, place: Poi): CaravanSpot[] {
         for (let y = b.y0 - r; y <= b.y1 + r; y++) for (let x = b.x0 - r; x <= b.x1 + r; x++) if (x < b.x0 - r + 1 || x > b.x1 + r - 1 || y < b.y0 - r + 1 || y > b.y1 + r - 1) ring.push([x, y]);
         for (const [x, y] of rng.shuffle(ring)) {
           const t = world.tile(x, y);
-          if (t.ground !== GROUND.LAND || t.deco !== DECO.NONE || t.poiId !== null || world.poiAtEntrance(x, y) !== null || !world.leavesPassage(x, y) || !world.keepsRingOpen(x, y, out) || !world.isOpenGround(x, y)) continue;
+          if (t.ground !== GROUND.LAND || t.deco !== DECO.NONE || t.poiId !== null || world.poiAtEntrance(x, y) !== null || world.nearPyramid(x, y) || !world.leavesPassage(x, y) || !world.keepsRingOpen(x, y, out) || !world.isOpenGround(x, y)) continue;
           // not in front of the way in: the party must walk up to the door past the wagon
           if (Math.max(Math.abs(x - front.x), Math.abs(y - front.y)) < 2) continue;
           if (taken.some((o) => Math.max(Math.abs(o.x - x), Math.abs(o.y - y)) < 2)) continue;
@@ -205,6 +212,35 @@ export function caravansIn(world: World, x0: number, y0: number, x1: number, y1:
   return withHints ? [...wagons, ...mapCottagesIn(world, x0, y0, x1, y1)] : wagons;
 }
 
+/**
+ * The way a cottage looks (bug_fix_85: the door must face the path): towards the nearest tile of a road, a bridge or a pass within `ROAD_LOOK` tiles, else towards the tile the wagon was
+ * given (the entrance of its place), and in either case straight along a side of the map, a quarter turn at a time (a house turned by 30 degrees stands on its neighbour's tile).
+ * Returns the compass bearing in degrees (0 north, 90 east).
+ */
+export function cottageBearing(world: World, spot: Pick<CaravanSpot, "x" | "y" | "faceX" | "faceY">): number {
+  let face = { x: spot.faceX, y: spot.faceY };
+  let best = Infinity;
+  for (let r = 1; r <= ROAD_LOOK && best === Infinity; r++) {
+    for (let oy = -r; oy <= r; oy++) {
+      for (let ox = -r; ox <= r; ox++) {
+        if (Math.max(Math.abs(ox), Math.abs(oy)) !== r) continue;
+        const g = world.tile(spot.x + ox, spot.y + oy).ground;
+        if (g !== GROUND.ROAD && g !== GROUND.BRIDGE && g !== GROUND.PASS) continue;
+        const d = ox * ox + oy * oy;
+        if (d < best) {
+          best = d;
+          face = { x: spot.x + ox, y: spot.y + oy };
+        }
+      }
+    }
+  }
+  const deg = (Math.atan2(face.x - spot.x, spot.y - face.y) * 180) / Math.PI;
+  return (((Math.round(deg / 90) * 90) % 360) + 360) % 360;
+}
+
+/** How far a cottage looks for a road to turn its door to. */
+const ROAD_LOOK = 6;
+
 /** How far from its reference point the cottage of an island's cartographer is searched: past the far shore of the island (`reach`), so that the last free tile of a rocky island is found. */
 const MAP_SEARCH_EXTRA = 8;
 
@@ -237,7 +273,7 @@ export function mapCottageOf(world: World, island: Island): CaravanSpot | null {
       for (let oy = -r; oy <= r; oy++) for (let ox = -r; ox <= r; ox++) if (Math.max(Math.abs(ox), Math.abs(oy)) === r) ring.push([ref.x + ox, ref.y + oy]);
       for (const [x, y] of rng.shuffle(ring)) {
         const t = world.tile(x, y);
-        if (t.ground !== GROUND.LAND || t.deco !== DECO.NONE || t.poiId !== null || world.poiAtEntrance(x, y) !== null) continue;
+        if (t.ground !== GROUND.LAND || t.deco !== DECO.NONE || t.poiId !== null || world.poiAtEntrance(x, y) !== null || world.nearPyramid(x, y)) continue;
         if (world.islandAt(x, y)?.index !== island.index) continue;
         if (strict === 0 && (!world.leavesPassage(x, y) || !world.keepsRingOpen(x, y, taken) || !world.isOpenGround(x, y))) continue;
         if (strict === 1 && !world.leavesPassage(x, y)) continue;

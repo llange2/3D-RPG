@@ -21,6 +21,8 @@ export function townTorches(map: InteriorMap, actions: readonly ActionInstance[]
   const W = map.width;
   const floorAt = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < W && y < map.height && map.cells[y * W + x] === CELL.FLOOR;
   const used = new Set<number>([...actions, ...spawns].map((a) => a.y * W + a.x));
+  // the sites the town generator reserved (the Crow's perch, the Capybara's pocket, the brittle walls) keep their cells: a torch stood on the Crow's perch (bug_fix_85)
+  for (const site of map.sites ?? []) used.add(site.y * W + site.x);
   // (the party's start keeps its cell and the cells round it free, `validateContent`)
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) used.add((map.spawn.y + dy) * W + map.spawn.x + dx);
   const runs = new Map<string, { x: number; y: number; depth: number }[]>();

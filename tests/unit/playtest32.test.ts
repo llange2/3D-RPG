@@ -18,7 +18,8 @@ describe("32nd playtest", () => {
   describe("the monster sheet (point 1)", () => {
     it("has the new treasure levels of the Dragon Worm and the Black Knight", () => {
       expect(MONSTERS[monsterId("Dragon Worm")]!.treasure_level).toBe(4);
-      expect(MONSTERS[monsterId("Black Knight")]!.treasure_level).toBe(5);
+      // (MONSTER_1.3, bug_fix_85: the Black Knight is level 4 now)
+      expect(MONSTERS[monsterId("Black Knight")]!.treasure_level).toBe(4);
     });
   });
 

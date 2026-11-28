@@ -86,6 +86,8 @@ const SHORE_LAND: ReadonlySet<Ground> = new Set([GROUND.LAND, GROUND.ROAD, GROUN
  * in the sea is an island the party can walk round, with the shore (shallow water) outside it.
  */
 const FLATTEN = 2;
+/** The rings round a pyramid's footprint that no wagon, cottage or hut may take (`World.nearPyramid`): ring 3 is the first that does. */
+export const PYRAMID_KEEP_OUT = 2;
 /** The ring of lava round a place on a lava island (see `composeTile`); the footprint itself stays a block. */
 const LAVA_RING = 1;
 /** The lane cut into the rock for the wagon of a locked place on a lava island (see `hintAlleys`). */
@@ -1675,6 +1677,21 @@ export class World {
       }
     }
     return pieces <= 1;
+  }
+
+  /**
+   * Does the tile lie within `PYRAMID_KEEP_OUT` tiles of a pyramid (bug_fix_85, `.ignore/py_cottage.jpg`)? The stepped base of a pyramid is wider than its footprint, so a cottage or a hut
+   * on the first two rings round it stands inside the model. Wagons, cottages and Monster Huts keep out of these tiles.
+   */
+  nearPyramid(tx: number, ty: number, reach = PYRAMID_KEEP_OUT): boolean {
+    const x = this.wrapX(tx);
+    const y = this.wrapY(ty);
+    for (const p of this.poisInRect(x - reach - 2, y - reach - 2, x + reach + 2, y + reach + 2)) {
+      if (p.kind !== "dungeon" || p.size !== 3) continue;
+      const b = poiBounds(p);
+      if (x >= b.x0 - reach && x <= b.x1 + reach && y >= b.y0 - reach && y <= b.y1 + reach) return true;
+    }
+    return false;
   }
 
   /**

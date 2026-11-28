@@ -54,7 +54,8 @@ function carveSection(b: Builder, rng: Rng, section: number): Rect[] {
   for (let tries = 0; tries < 300 && rooms.length < want; tries++) {
     const w = rng.range(5, 8);
     const h = rng.range(5, 8);
-    const rect: Rect = { x: x0 + 1 + rng.int(SECTION_W - w - 3), y: y0 + 2 + rng.int(SECTION_H - h - 4), w, h };
+    // (three cells of wall between the border of the section and a room: the airlock needs a straight corridor on both sides, bug_fix_85)
+    const rect: Rect = { x: x0 + 3 + rng.int(SECTION_W - w - 5), y: y0 + 2 + rng.int(SECTION_H - h - 4), w, h };
     if (rooms.some((r) => rectsOverlap(r, rect, 3))) continue;
     rooms.push(rect);
   }
@@ -125,7 +126,20 @@ export function generateSpaceship(rng: Rng, ctx: BuildContext, section: number, 
     const c = centre(there);
     // along the row of `here` and then up or down in `there` (or the other way round): the airlock stands on the border cell of the two sections on that line
     b.carveL(a.x, a.y, c.x, c.y, side);
-    const border = side ? originOf(link.to).x : originOf(link.to).y;
+    const edge = side ? originOf(link.to).x : originOf(link.to).y;
+    // bug_fix_85 (`.ignore/spaceship.jpg`): the model of an airlock needs a straight corridor, two cells of it on both sides, with wall on both sides of every one of them; beside a room or a bend the
+    // walls round their corners and leave gaps at the frame. The lock stands on the border cell of the two sections where that is so, else on the nearest cell of the corridor that is
+    const lineCell = (p: number, d: number, s: number): { x: number; y: number } => (side ? { x: p + d, y: a.y + s } : { x: a.x + s, y: p + d });
+    const straightAt = (p: number): boolean => {
+      for (let d = -2; d <= 2; d++) {
+        const mid = lineCell(p, d, 0);
+        const lo = lineCell(p, d, -1);
+        const hi = lineCell(p, d, 1);
+        if (!b.isFloor(mid.x, mid.y) || b.isFloor(lo.x, lo.y) || b.isFloor(hi.x, hi.y)) return false;
+      }
+      return true;
+    };
+    const border = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8].map((o) => edge + o).find(straightAt) ?? edge;
     // the lever niches: one cell beside the corridor, two cells before and after the lock. A niche must be a real one (a wall cell with wall on its other three sides): where the
     // corridor runs into a room two cells from the lock, the cell beside it is room floor and the lever was refused (seed pearl-shore-794, life support had one lever only), so the
     // search goes on along the corridor, up to five cells from the lock, on both sides of it

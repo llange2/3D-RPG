@@ -181,6 +181,12 @@ const FORT_WALL = "tex_fortress_wall";
 const FORT_BROKEN = "blk_fort_wall_broken";
 /** How deep the stretched piece stands across the edge of its cell: the hole's wall and the rubble at its foot (the file is 0.9 deep with the rubble, the wall itself a third of that). */
 const FORT_BROKEN_DEPTH = 0.5;
+/**
+ * bug_fix_85: the wall of `Broken_Fort_wall.glb` is a slab 0.37 deep in the middle of the file's 0.91 (z -0.18 to 0.18), the rubble lies mostly on its -z side. The piece is turned by half a circle, so that
+ * the rubble spills towards the party, and stands with the face of its wall (not the outer end of the rubble) on the cell's edge: before, the hole stood a hand's breadth behind the walls beside it and
+ * "jumped" when the wall broke.
+ */
+const FORT_BROKEN_HALF_WALL = 0.18;
 
 /** The model a map needs for its broken walls (loaded with the others, before the first frame). */
 export function brokenWallModelKeys(map: InteriorMap, content: MapContent): string[] {
@@ -796,9 +802,11 @@ export class InteriorView {
     const sx = CELL_SIZE / (b[3] - b[0]);
     const sy = wallHeightOf(map) / (b[4] - b[1]);
     const sz = thick / (b[5] - b[2]);
-    const shift = this.brokenWallShift(map, cx, cy, alongX, thick);
+    // the fortress piece stands with the face of its wall on the edge (`FORT_BROKEN_HALF_WALL`), the others with their outer face
+    const shift = this.brokenWallShift(map, cx, cy, alongX, thick, fort ? thick / 2 - FORT_BROKEN_HALF_WALL * sz : 0);
     // the broken side faces the side the slab stands on (the party's): turned by the side, not by the axis alone, which put the hole's slopes towards the pocket when the street lay on the other side
-    instances.push({ model: piece, x: x + shift.dx, y: -b[1] * sy, z: z + shift.dz, rotY: Math.atan2(shift.sx, shift.sz), scale: sx, scaleXYZ: [sx, sy, sz], atOrigin: true });
+    // (the fortress piece by half a circle more, bug_fix_85)
+    instances.push({ model: piece, x: x + shift.dx, y: -b[1] * sy, z: z + shift.dz, rotY: Math.atan2(shift.sx, shift.sz) + (fort ? Math.PI : 0), scale: sx, scaleXYZ: [sx, sy, sz], atOrigin: true });
     return true;
   }
 

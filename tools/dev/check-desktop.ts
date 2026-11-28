@@ -5,7 +5,7 @@
  *  3. media: an `.mp4` range request is answered with 206, `.js` and `.glb` come with their own type;
  *  4. a value in `localStorage` is still there after the program was closed and started again (saves and settings).
  *
- * Usage: tsx tools/dev/check-desktop.ts <outDir> [exe]   (default exe: ../release/dist/win-unpacked/MM3 Seed RPG.exe next to the project folder)
+ * Usage: tsx tools/dev/check-desktop.ts <outDir> [exe]   (default exe: ../release/dist/win-unpacked/Fantastic Islands.exe next to the project folder)
  * The program runs with its own user-data folder in <outDir>, the real saves are not touched.
  */
 import { spawn, type ChildProcess } from "node:child_process";
@@ -15,7 +15,7 @@ import puppeteer, { type Browser, type Page } from "puppeteer-core";
 
 const outDir = process.argv[2];
 if (!outDir) throw new Error("usage: tsx tools/dev/check-desktop.ts <outDir> [exe]");
-const exe = process.argv[3] ?? resolve(process.cwd(), "..", "release", "dist", "win-unpacked", "MM3 Seed RPG.exe");
+const exe = process.argv[3] ?? resolve(process.cwd(), "..", "release", "dist", "win-unpacked", "Fantastic Islands.exe");
 if (!existsSync(exe)) throw new Error(`no program at ${exe}`);
 mkdirSync(outDir, { recursive: true });
 const userData = join(resolve(outDir), "user-data");
@@ -86,7 +86,7 @@ await page.waitForFunction("window.__game !== undefined", { timeout: 120000 });
 await sleep(3000);
 await page.screenshot({ path: join(outDir, "title.png") });
 const title = await page.evaluate(`document.title`);
-expect(title === "MM3 Seed RPG", `the window shows the title screen (${title})`);
+expect(title === "Fantastic Islands", `the window shows the title screen (${title})`);
 expect((await page.evaluate(`!!document.querySelector(".title")`)) as boolean, "the title menu is on screen");
 
 // full screen from the start, and no system pointer before the game's own one is there (the loading phase: `html.custom-cursor` is not set yet)

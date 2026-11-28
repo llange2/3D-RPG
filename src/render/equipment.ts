@@ -157,7 +157,8 @@ export const MIXAMO_GRIP: Record<string, { rotation: readonly [number, number, n
   wpn_stick: { rotation: [0.7164, 0, 0.5974, 0.3604], position: [0, 6, 0], scale: 0.8 },
   // the Hollow Scarecrow's scythe (Fantastic Islands): the shaft stands upright in the fist like the staff, the blade above it curving in towards the head, the foot of the shaft on the ground
   // (`SCREEN=1 ROLL=90 VARIANTS="0,1,0:-28,-4,0:0.8" MONSTER=96 PACK=fantastic check-stick.ts`; the scarecrow's fist lies 28 centimetres off the joint's axis, so the shaft is moved across to pass through it)
-  wpn_scythe: { rotation: [0.9477, 0.1903, -0.1716, 0.1903], position: [-28, 2, 0], scale: 0.8 },
+  // bug_fix_85: 90 % of the size (0.72 instead of 0.8), moved along its own axis by the 8 centimetres its foot would rise, so that it still stands on the ground and the shaft still runs through the fist
+  wpn_scythe: { rotation: [0.9477, 0.1903, -0.1716, 0.1903], position: [-31.43, 8.88, -2.37], scale: 0.72 },
 };
 
 /**
