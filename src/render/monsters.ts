@@ -15,6 +15,7 @@ import "@babylonjs/loaders/glTF";
 import { BOW_MODEL, BOW_MONSTERS, SCYTHE_MODEL, SCYTHE_MONSTERS, STICK_MODEL, STICK_MONSTERS, equipmentModel } from "../data/equipment";
 import { MONSTERS } from "../data/tables";
 import type { BreathMouth } from "./breath";
+import type { AuraBody } from "./monsterFx";
 import { assetUrl, type MonsterModelInfo, type StaticModelInfo } from "./assets";
 import { GRIP_TWEAK, GRIP_Y, MIXAMO_GRIP, holdInHand, type Hand } from "./equipment";
 import { FLOAT_AMPLITUDE, floatY } from "./itemProps";
@@ -450,6 +451,24 @@ export class MonsterRenderer {
       const cos = Math.cos(turn);
       const scale = v.holder.scaling.x;
       out.push({ uid, at: { x: v.holder.position.x + mouth.z * scale * sin, y: v.holder.position.y + mouth.y * scale, z: v.holder.position.z + mouth.z * scale * cos }, dir: { x: sin, z: cos }, size: mouth.size * scale });
+    }
+    return out;
+  }
+
+  /**
+   * The bodies of the living monsters whose model is in `kinds` (`MONSTER_AURAS`), for what they throw off (`Effects.aura`): where they stand, how tall they are and how far from the middle their skin is, all from the
+   * model's own bounds turned into the world with the holder's scale (no mesh has to be measured). A monster that is dying or in another dimension has none.
+   */
+  bodies(kinds: ReadonlySet<number> | Readonly<Record<number, unknown>>): (AuraBody & { uid: string; defId: number })[] {
+    const out: (AuraBody & { uid: string; defId: number })[] = [];
+    const wanted = (id: number): boolean => (kinds instanceof Set ? kinds.has(id) : id in kinds);
+    for (const [uid, v] of this.views) {
+      if (!wanted(v.defId) || v.dying !== null || v.phased) continue;
+      const [minX, minY, minZ, maxX, maxY, maxZ] = v.info.bounds;
+      const scale = v.holder.scaling.y;
+      // (the skin lies about where the trunk is, not at the tip of the arms: the narrower of the two halves of the box, the depth a little widened)
+      const radius = Math.min(maxX - minX, (maxZ - minZ) * 1.4) * 0.5 * scale * 0.8;
+      out.push({ uid, defId: v.defId, x: v.holder.position.x, z: v.holder.position.z, floor: v.holder.position.y + minY * scale, height: (maxY - minY) * scale, radius });
     }
     return out;
   }

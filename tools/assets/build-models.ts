@@ -299,7 +299,8 @@ async function processDoc(doc: Document, spec: ModelSpec, profile: ModelProfile)
       }
     }
   }
-  if (spec.rotateX || spec.rotateY || spec.rotateZ) {
+  // (an explicit `rotateY: 0` counts: it replaces the turn the file carries on its root node, which a missing one keeps)
+  if (spec.rotateX || spec.rotateY !== undefined || spec.rotateZ) {
     // a rotation on the nodes that hang directly under the scene: the geometry stays as it is, bounds and ground top read the world matrix
     const half = (deg: number) => [Math.sin((deg * Math.PI) / 360), Math.cos((deg * Math.PI) / 360)] as const;
     const [sx, cx] = half(spec.rotateX ?? 0);
@@ -1085,7 +1086,7 @@ export async function buildFantasticMonsters(profile: ModelProfile = "original",
     }
     // a file with a skeleton is an animated model (clips, rig); one without is a static model: it keeps its own shape and stands on the floor
     const animated = (await io.readBinary(new Uint8Array(readFileSync(sourcePath(source))))).getRoot().listSkins().length > 0;
-    const info = await buildModel({ ...S(`monster_${job.id}`, source, 3500, 512, animated), ...(job.rotateY ? { rotateY: job.rotateY } : {}) }, profile);
+    const info = await buildModel({ ...S(`monster_${job.id}`, source, 3500, 512, animated), ...(job.rotateY !== undefined ? { rotateY: job.rotateY } : {}) }, profile);
     if (!info) return;
     result[job.id] = { ...info, animated, scale: job.scale, y: 0 };
   });

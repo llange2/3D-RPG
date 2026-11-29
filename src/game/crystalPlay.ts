@@ -65,3 +65,14 @@ export function sceneOf(nodes: readonly WallNode[], placed: readonly PlacedCryst
   const lines: LightLine[] = result.links.map((l) => ({ color: colorHex(l.color), points: [l.from, l.to] }));
   return { walls, stands, lines };
 }
+
+/**
+ * The cells of a place that show a question mark and the word "Crystal" on the maps (bug_fix_88): the crystals the party has set down, and the ones it left on the floor when it went
+ * (`Game.bindCrystals` drops the crystals of the backpacks where the party stood). Key `x,y`, value the label of the mouse-over.
+ */
+export function crystalMarks(placed: readonly PlacedCrystal[], piles: readonly { x: number; y: number; items: readonly { type: string }[] }[], holderType: string): Map<string, string> {
+  const marks = new Map<string, string>();
+  for (const c of placed) marks.set(`${c.x},${c.y}`, "Crystal");
+  for (const p of piles) if (p.items.some((i) => i.type === holderType)) marks.set(`${p.x},${p.y}`, "Crystal (on the floor)");
+  return marks;
+}

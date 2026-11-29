@@ -17,7 +17,7 @@ export interface UserMonsterModel {
  * Wolf, the Frost Wyrm): they stand and bob like the static models of the old game (`animated` of the registry is false for them).
  */
 export const FANTASTIC_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>> = {
-  92: { file: "new:Frost_Imp", scale: 0.8 },
+  92: { file: "new:Frost_Imp", scale: 0.88 },
   93: { file: "new:Crypt_Rat", scale: 1.3 },
   94: { file: "new:Cinder_Beetle", scale: 1.2 },
   95: { file: "new:Thorn_Creeper", scale: 1.2 },
@@ -31,17 +31,18 @@ export const FANTASTIC_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>
   103: { file: "new:Frost_Giant", scale: 2 },
   104: { file: "new:Frost_Golem", scale: 2.2 },
   105: { file: "new:Hellhound", scale: 1.4 },
-  106: { file: "new:Frost_Giant_King", scale: 2.6 },
+  106: { file: "new:Frost_Giant_King", scale: 2.34 },
   107: { file: "new:Hex_Warlock", scale: 1.3 },
   108: { file: "new:Swamp_Basilisk", scale: 1.3 },
   109: { file: "new:Winter_Queen", scale: 1.5 },
   110: { file: "new:Doom_Knight", scale: 1.8 },
-  111: { file: "new:Magma_Titan", scale: 2.4 },
+  111: { file: "new:Magma_Titan", scale: 2.16 },
   112: { file: "new:Storm_Giant", scale: 2.4 },
-  113: { file: "new:Elder_Treant", scale: 2.6 },
-  114: { file: "new:Frost_Wyrm", scale: 2, rotateY: 90 },
-  115: { file: "new:Treant_King", scale: 3 },
-  116: { file: "new:Void_Horror", scale: 2.6 },
+  113: { file: "new:Elder_Treant", scale: 2.34 },
+  // (bug_fix_88: 0, not missing: the file's root node is turned by 180 degrees, which shows the wyrm's back; 90 showed its side; an explicit 0 undoes the turn so that it faces the party)
+  114: { file: "new:Frost_Wyrm", scale: 2, rotateY: 180 },
+  115: { file: "new:Treant_King", scale: 2.2 },
+  116: { file: "new:Void_Horror", scale: 2.34 },
 };
 
 export const USER_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>> = {
