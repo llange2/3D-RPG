@@ -24,6 +24,8 @@ Code, Kommentare, UI-Texte und Bezeichner sind Englisch, diese Dokumentation ist
 | `docs/ZIELBILD_CHARAKTERZUSTAENDE.md` | Vorgabe für neue Heldenporträts in allen Zuständen: Raster (5 × 2), Zeichenstil „handgemalt“, die zehn Zustände mit Beschreibung, Prompt-Vorlage, Abnahme; Beispielbilder in `docs/zielbild/` |
 | `docs/PLAN_FANTASTIC_ISLANDS.md` | **Plan** (noch nicht umgesetzt): zwei Versionen „Classic“ und „Fantastic Islands“ als Asset-Pack-Schicht über einer Engine, Wechsel in den Optionen mit Neuladen, getrennte Spielstände, gemeinsame Erfolge, Phasen und Entscheidungen des Nutzers |
 | `docs/MONSTER_1.3.xlsx` | Tabelle des Nutzers (löst `RPG_0.1.xlsx`, `MONSTER_1.1.xlsx` und `MONSTER_1.2.xlsx` ab, alle gelöscht; 1.3: Titanic Automato 88, Iron Wizard 35, Vulture Roc 75 und die Schatzstufen von Black Knight 3, Werewolf 76 angepasst); Quelle der Monsterwerte (`npm run data:monsters`: Ids bis 91 nach `monster-sheet.json`, die 25 Monster von Fantastic Islands ab 92 nach `monster-sheet-fantastic.json`) und der Monstergruppen (`npm run data:spells`) |
+| `docs/MONSTER_2.0_Prompts.md` | Bild- und 3D-Prompts aller 116 Monster (Copyright-sicherer eigener Look; 46 klassische Monster mit vorgeschlagenem neuen Namen, alter in Klammern; die Namen sind **noch nicht** im Spiel umgesetzt); die Bilder (zwei je Monster) liegen in `.ignore/monster_images/` |
+| `docs/OBJECTS_1.0_Prompts.md` | dasselbe für die 135 Objekte aus `OBJECTS.md`; Bilder in `.ignore/object_images/` |
 
 ## 0. Kurzfassung
 
