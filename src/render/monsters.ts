@@ -12,17 +12,15 @@ import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import type { Scene } from "@babylonjs/core/scene";
 import "@babylonjs/loaders/glTF";
-import { BOW_MODEL, BOW_MONSTERS, SCYTHE_MODEL, SCYTHE_MONSTERS, STICK_MODEL, STICK_MONSTERS, equipmentModel } from "../data/equipment";
+import { ATTACK_NAMES, BOW_MODEL, BOW_MONSTERS, SCYTHE_MODEL, SCYTHE_MONSTERS, STICK_MODEL, STICK_MONSTERS, equipmentModel } from "../data/equipment";
 import { MONSTERS } from "../data/tables";
 import type { BreathMouth } from "./breath";
-import { ACID_DRIPS, type AuraBody } from "./monsterFx";
+import { ACID_DRIPS, LAVA_DRIPS, type AuraBody } from "./monsterFx";
 import { assetUrl, type MonsterModelInfo, type StaticModelInfo } from "./assets";
 import { GRIP_TWEAK, GRIP_Y, MIXAMO_GRIP, holdInHand, type Hand } from "./equipment";
 import { FLOAT_AMPLITUDE, floatY } from "./itemProps";
 import { toStandardMaterial } from "./props";
 
-// (`mage_soell_cast_2`, the spelling is the file's: the Evil Wizard's own clip)
-const ATTACK_NAMES = ["Charged_Upward_Slash", "Left_Slash", "Axe_Spin_Attack", "Archery_Shot_1", "mage_soell_cast_2", "mage_soell_cast_3", "mage_soell_cast_4", "Charged_Spell_Cast_1", "Sweeping_Kick"];
 /** One unit of the user's Mixamo rigs (metres) in the old skeletons' (centimetres), for the item fit of `holdInHand`. */
 const MIXAMO_UNIT = 0.01;
 const IDLE_NAMES = ["Alert", "Idle_11", "Idle_9", "Idle_3"];
@@ -181,8 +179,9 @@ export class MonsterRenderer {
   /** What a monster holds, by hand: its weapon in the right, its shield in the left (MONSTER_DATA of the old game). */
   private async kit(defId: number): Promise<{ hand: Hand; container: AssetContainer; key: string }[]> {
     const def = MONSTERS[defId];
+    // (a figure of Fantastic Islands may name its own weapon in its registry entry: the Hexed Jester and the Serpent Prophet are armed there and not in Classic)
     const wanted: [Hand, string | null][] = [
-      ["right", STICK_MONSTERS.has(defId) ? STICK_MODEL : SCYTHE_MONSTERS.has(defId) ? SCYTHE_MODEL : equipmentModel(def?.anim_weapon)],
+      ["right", this.info[String(defId)]?.weapon ?? (STICK_MONSTERS.has(defId) ? STICK_MODEL : SCYTHE_MONSTERS.has(defId) ? SCYTHE_MODEL : equipmentModel(def?.anim_weapon))],
       ["left", BOW_MONSTERS.has(defId) ? BOW_MODEL : equipmentModel(def?.anim_shield)],
     ];
     const out: { hand: Hand; container: AssetContainer; key: string }[] = [];
@@ -288,7 +287,8 @@ export class MonsterRenderer {
       for (const root of copy.rootNodes) {
         for (const mesh of root.getChildMeshes(true)) {
           // (the user's Mixamo rigs hold the sword in the right hand by a measured grip, `MIXAMO_GRIP`)
-          holdInHand(mesh, joint, hand, GRIP_Y[key] ?? 0, GRIP_TWEAK[key], unit, unit !== 1 && hand === "right" ? MIXAMO_GRIP[key] : undefined);
+          // (a version's own numbers for this model's hands come first, `info.grips`)
+          holdInHand(mesh, joint, hand, GRIP_Y[key] ?? 0, GRIP_TWEAK[key], unit, unit === 1 ? undefined : (info.grips?.[hand] ?? (hand === "right" ? MIXAMO_GRIP[key] : undefined)));
           // the bow is only there while the Archer shoots
           if (key === BOW_MODEL) {
             mesh.setEnabled(false);
@@ -353,7 +353,7 @@ export class MonsterRenderer {
     for (const mesh of view.holder.getChildMeshes()) mesh.visibility = visibility;
   }
 
-  private group(view: View, names: string[]): AnimationGroup | undefined {
+  private group(view: View, names: readonly string[]): AnimationGroup | undefined {
     for (const n of names) {
       const g = view.groups.find((x) => x.name.includes(n));
       if (g) return g;
@@ -443,9 +443,10 @@ export class MonsterRenderer {
    * the model's own (forward and up from its origin, in model units) turned with the holder and scaled with it, so it follows the bobbing and the turning. A monster that is dying or in another
    * dimension has no breath.
    */
-  breathers(table: Readonly<Record<number, BreathMouth>>): { uid: string; at: { x: number; y: number; z: number }; dir: { x: number; z: number }; size: number }[] {
-    const out: { uid: string; at: { x: number; y: number; z: number }; dir: { x: number; z: number }; size: number }[] = [];
+  breathers(table: Readonly<Record<number, BreathMouth>>, only?: string): { uid: string; defId: number; at: { x: number; y: number; z: number }; dir: { x: number; z: number }; size: number }[] {
+    const out: { uid: string; defId: number; at: { x: number; y: number; z: number }; dir: { x: number; z: number }; size: number }[] = [];
     for (const [uid, v] of this.views) {
+      if (only !== undefined && uid !== only) continue;
       const mouth = table[v.defId];
       if (!mouth || v.dying !== null || v.phased) continue;
       const turn = v.holder.rotation.y;
@@ -456,6 +457,7 @@ export class MonsterRenderer {
       const side = mouth.x ?? 0;
       out.push({
         uid,
+        defId: v.defId,
         at: { x: v.holder.position.x + (mouth.z * sin + side * cos) * scale, y: v.holder.position.y + mouth.y * scale, z: v.holder.position.z + (mouth.z * cos - side * sin) * scale },
         dir: { x: sin, z: cos },
         size: mouth.size * scale,
@@ -481,7 +483,7 @@ export class MonsterRenderer {
       const sin = Math.sin(turn);
       const cos = Math.cos(turn);
       const scale = v.holder.scaling.x;
-      const drips = ACID_DRIPS[v.defId]?.map((p) => ({ x: v.holder.position.x + (p.z * sin + p.x * cos) * scale, y: v.holder.position.y + p.y * scale, z: v.holder.position.z + (p.z * cos - p.x * sin) * scale }));
+      const drips = (ACID_DRIPS[v.defId] ?? LAVA_DRIPS[v.defId])?.map((p) => ({ x: v.holder.position.x + (p.z * sin + p.x * cos) * scale, y: v.holder.position.y + p.y * scale, z: v.holder.position.z + (p.z * cos - p.x * sin) * scale }));
       out.push({ uid, defId: v.defId, x: v.holder.position.x, z: v.holder.position.z, floor: v.holder.position.y + box.feet, height: box.height, radius: box.radius, ...(drips ? { drips } : {}) });
     }
     return out;
@@ -573,7 +575,7 @@ export class MonsterRenderer {
     for (const other of v.groups) other.stop();
     g.start(false);
     const clip = ATTACK_NAMES.find((n) => g.name.includes(n));
-    v.attackTurn = (clip && ATTACK_TURN[clip]) || 0;
+    v.attackTurn = v.info.attackTurn !== undefined ? (v.info.attackTurn * Math.PI) / 180 : (clip && ATTACK_TURN[clip]) || 0;
     for (const m of v.bow) m.setEnabled(clip === "Archery_Shot_1");
     v.attackUntil = this.time + 1.1;
     v.walking = false;
@@ -591,7 +593,7 @@ export class MonsterRenderer {
     for (const other of v.groups) other.stop();
     g.start(true);
     const clip = ATTACK_NAMES.find((n) => g.name.includes(n));
-    v.attackTurn = (clip && ATTACK_TURN[clip]) || 0;
+    v.attackTurn = v.info.attackTurn !== undefined ? (v.info.attackTurn * Math.PI) / 180 : (clip && ATTACK_TURN[clip]) || 0;
     for (const m of v.bow) m.setEnabled(clip === "Archery_Shot_1");
     v.attackUntil = 0;
     v.walking = false;

@@ -14,7 +14,7 @@ import type { ActionInstance, MapContent } from "../actions/types";
 import { AudioManager } from "../audio/audio";
 import { LAYER, Rng, rngFor, seedFromString } from "../core/rng";
 import { parseRuleset } from "../core/ruleset";
-import { BREATH_EVERY, BREATH_MOUTHS } from "../render/breath";
+import { ATTACK_CLOUDS, BREATH_EVERY, BREATH_MOUTHS } from "../render/breath";
 import { AURA_REACH, MONSTER_AURAS } from "../render/monsterFx";
 import { FANTASTIC_GEN_VERSION, GEN_VERSION } from "../core/version";
 import { OVERWORLD_THEMES } from "../data/overworld-themes";
@@ -1304,6 +1304,8 @@ export class Game {
       const uid = `showcase:m${m.defId}${m.attack ? ":attack" : ""}`;
       void this.monsters.add(uid, m.defId, p.x, p.y, p.z).then(() => {
         if (m.attack) this.monsters.loopAttack(uid);
+        // (a monster that snorts a cloud when it strikes does it with every swing of the loop, `breathFx`)
+        if (m.attack && ATTACK_CLOUDS[m.defId]) this.cloudLoops.set(uid, 0.6);
       });
     }
     for (const s of showcase.personas) {
@@ -4308,6 +4310,16 @@ export class Game {
     }
   }
 
+  /** The showcase monsters that strike in a loop and snort a cloud with every swing (`ATTACK_CLOUDS`), by view uid: seconds until the next one. */
+  private readonly cloudLoops = new Map<string, number>();
+
+  /** The cloud a monster of `ATTACK_CLOUDS` lets out in front of its mouth as it strikes (the Cinder Beetle's orange one). */
+  private attackCloud(uid: string): void {
+    const b = this.monsters.breathers(ATTACK_CLOUDS, uid)[0];
+    const cloud = b ? ATTACK_CLOUDS[b.defId] : undefined;
+    if (b && cloud) this.effects.breath(b.at, b.dir, b.size, cloud.tint);
+  }
+
   /** Seconds until each breathing monster (by view uid) lets its next cloud out (`breathFx`). */
   private readonly breathClock = new Map<string, number>();
 
@@ -4316,6 +4328,17 @@ export class Game {
    * point of the period that follows from its uid, so a pack does not breathe together; only monsters within `BREATH_REACH` of the party count and show (nobody sees the others).
    */
   private breathFx(dt: number): void {
+    for (const [uid, left] of this.cloudLoops) {
+      if (!this.monsters.has(uid)) {
+        this.cloudLoops.delete(uid);
+        continue;
+      }
+      if (left - dt > 0) this.cloudLoops.set(uid, left - dt);
+      else {
+        this.attackCloud(uid);
+        this.cloudLoops.set(uid, 1.6);
+      }
+    }
     const seen = new Set<string>();
     for (const b of this.monsters.breathers(BREATH_MOUTHS)) {
       if (Math.hypot(b.at.x - this.player.x, b.at.z - this.player.z) > BREATH_REACH) continue;
@@ -4436,7 +4459,10 @@ export class Game {
           // 55th playtest, point 3: the archer's arrow waits for the end of the bow animation (0 for every other attacker)
           const draw = e.ranged ? this.monsters.bowSeconds(e.uid) : 0;
           const flight = e.ranged ? draw + this.launchMonsterShot(e.uid, e.damageType, start + draw) : 0;
-          at(start, () => this.monsters.attack(e.uid));
+          at(start, () => {
+            this.monsters.attack(e.uid);
+            this.attackCloud(e.uid);
+          });
           // a robot fires its laser or launches its missile as the shot leaves
           const shot = robotAttackSound(attackerId);
           if (shot !== null && !sounded.has(e.uid)) {

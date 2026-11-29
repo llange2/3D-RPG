@@ -71,13 +71,7 @@ const PAGE_CHECKS = `(async () => {
   const glowing = () => ["meshes", "materials", "textures"].map((k) => g.scene[k].filter((x) => x.name.startsWith("glow-line")).length);
   await g.enter("showcase");
   await sleep(500);
-  const shown = glowing();
-  if (shown.some((n) => n < 4)) problems.push("the showcase shows fewer than 4 light lines: " + shown.join("/"));
-  const picture = g.scene.textures.find((t) => t.name.startsWith("glow-line"));
-  const u0 = picture ? picture.uOffset : 0;
-  // the scene is slow here (monsters of check 1 are still standing), so give it a few frames
-  for (let i = 0; i < 15 && picture && picture.uOffset === u0; i++) await sleep(200);
-  if (picture && picture.uOffset === u0) problems.push("the light lines do not flow");
+  // (the showcase has had no light lines since 1.3.2, bug_fix_90: the halls of the portals are plain; the check that they flow went with them, what stays is that none are left behind)
   await g.leave();
   await sleep(500);
   const left = glowing();

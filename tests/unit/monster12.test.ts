@@ -233,9 +233,9 @@ describe("the models of Fantastic Islands", () => {
     }
   });
 
-  it("keeps the three figures without a skeleton static and the others animated (the Rime Wolf has a rig since 1.3.2)", () => {
+  it("keeps the two figures without a skeleton static and the others animated (the Rime Wolf has a rig since 1.3.2, the Crypt Rat since bug_fix_91)", () => {
     const stat = Object.entries(registry).filter(([id, e]) => !e.animated && Number(id) > 91).map(([id]) => Number(id));
-    expect(stat.sort((a, b) => a - b)).toEqual([93, 94, 114]);
+    expect(stat.sort((a, b) => a - b)).toEqual([94, 114]);
   });
 
   it("brings the new Capybara without a rig, and no file of Classic is replaced", () => {

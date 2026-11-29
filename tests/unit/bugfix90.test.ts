@@ -16,8 +16,9 @@ describe("bug_fix_90", () => {
   const classic = json<Record<string, Entry>>("public", "assets", "models.monsters.original.json");
   const replaced = Object.keys(FANTASTIC_REPLACEMENT_MODELS).map(Number);
 
-  it("replaces exactly the classic monsters 1 to 26, none of the extension's", () => {
-    expect(replaced).toEqual(Array.from({ length: 26 }, (_, i) => i + 1));
+  it("replaces exactly the classic monsters 1 to 26 (and four more, bug_fix_91), none of the extension's", () => {
+    // (bug_fix_91 added the Ghoul, the Lich, the Mad Dwarf and the Serpent Prophet)
+    expect(replaced).toEqual([...Array.from({ length: 26 }, (_, i) => i + 1), 29, 38, 39, 81]);
     for (const id of replaced) expect(FANTASTIC_MONSTER_MODELS[id], `monster ${id}`).toBeUndefined();
   });
 
