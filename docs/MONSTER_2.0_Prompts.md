@@ -6,7 +6,7 @@ Stil wie die vorhandenen Modelle: `fantasy-hand-painted`. Jeder Prompt ist in si
 
 **Namen:** Wo ein anderer Name besser zu den Fähigkeiten passt oder der Name zu eng am Originalspiel klebt, steht der **neue Name** in der Spalte „Name“, der **alte in Klammern** (46 Monster). **Das sind bisher nur Vorschläge in diesem Dokument:** Tabelle `MONSTER_1.3.xlsx`, Texte und Spiel führen noch die alten Namen (Umbenennen im Spiel ist offen und wäre eine eigene Änderung, siehe Liste unten). Die Spalte „Fähigkeiten“ gibt die Werte aus `src/data/monster-sheet.json` bzw. `monster-sheet-fantastic.json` wieder (Stand `MONSTER_1.3`), damit man sieht, wofür der Entwurf gedacht ist.
 
-Die Bilder (zwei je Monster, Flux.2 Klein 4B, 1024 × 1024, transparenter Hintergrund) liegen **nicht im Repository** in `.ignore/monster_images/` als `<Id>_<name>_1.png` und `_2.png`.
+Die Bilder (zwei je Monster, Flux.2 Klein 4B, 1024 × 1024, transparenter Hintergrund) liegen **nicht im Repository** in `.ignore/monster_images/` als `<Id>_<name>_1.png` und `_2.png`. Bilder gibt es nur für die klassischen Monster (Ids 1 bis 91); die 25 Monster von Fantastic Islands sind neu und kommen im Originalspiel nicht vor, sie brauchen keine Bilder zur Abgrenzung.
 
 Gemeinsamer Stil-Suffix: `fantasy hand-painted style, stylized 3D game character, full body, standing in a neutral idle pose facing forward, clean readable silhouette, hand-painted textures with soft visible brush strokes, rich saturated colors, single character, centered, plain neutral background, game-ready model`
 
