@@ -635,8 +635,8 @@ export class Effects implements PropWatcher {
   }
 
   /**
-   * What a living monster lets off its body this frame (`render/monsterFx.ts`, bug_fix_88): flames and sparks of the fire monsters, golden drops of lava and bright flames on the skin of the lava monsters, clouds of
-   * cold that roll off the ice monsters and sink, drops and bubbles of acid, wisps of the ghosts. Chances per second, scaled with the monster's height (a giant throws off more than a rat) and thinned out on the
+   * What a living monster lets off its body this frame (`render/monsterFx.ts`, bug_fix_88): glowing red drops of lava (the flames of the fire monsters and on the lava monsters' skin were taken out again, bug_fix_89: they did not look good), clouds of
+   * cold that roll off the ice monsters and sink, drops and bubbles of acid (the drops of some monsters fall from the end of their slime), wisps of the ghosts. Chances per second, scaled with the monster's height (a giant throws off more than a rat) and thinned out on the
    * reduced level; `rate` lets one monster have more or less.
    */
   aura(kind: AuraKind, body: AuraBody, dt: number, rate = 1): void {
@@ -657,24 +657,9 @@ export class Effects implements PropWatcher {
     };
     const drift = (): number => (r() - 0.5) * 0.14;
     switch (kind) {
-      case "flames": {
-        if (roll(5)) add(PARTICLE_CELLS.flame_tongue, spot(0.15, 0.9, 0.8), drift(), 0.5 + r() * 0.5, drift(), 0.5 + r() * 0.4, 0.5 * size, 0.16 * size, 0.95, r() < 0.5 ? [1, 0.45, 0.12] : [1, 0.62, 0.2]);
-        if (roll(4)) add(PARTICLE_CELLS.spark, spot(0.1, 1), (r() - 0.5) * 0.3, 0.8 + r(), (r() - 0.5) * 0.3, 0.9 + r() * 0.7, 0.12, 0.03, 0.95, [1, 0.7, 0.3]);
-        if (roll(0.9) && !this.smoke!.full) {
-          const at = spot(0.5, 1);
-          this.particles.push({
-            kind: "smoke", cell: Math.floor(r() * SMOKE_PUFFS), x: at.x, y: at.y, z: at.z, vx: drift(), vy: 0.4 + r() * 0.3, vz: drift(), age: 0, life: 1.6 + r() * 0.6, size0: 0.3 * size, size1: 0.85 * size, peak: 0.4,
-            floor: -1e9, lands: "none", scale: 1, site: null, lit: Math.min(1, Math.max(0.4, lightAt(this.scene, at.x, at.y, at.z))),
-          });
-        }
-        break;
-      }
       case "lava": {
-        // small golden drops leave the body and fall to the floor (the life is long on purpose: a drop of the picture fades in the first fifth and out from the middle, it ends where it lands)
-        if (roll(3.5)) add(PARTICLE_CELLS.drop_teardrop, spot(0.1, 0.85, 0.85), drift(), 0, drift(), 4, 0.15 + 0.04 * size, 0.13 + 0.03 * size, 1, [1, 0.78, 0.26], 0.9);
-        // bright flames flare up here and there on the skin, a little paler than the flames of a fire monster
-        if (roll(1.8)) add(PARTICLE_CELLS.flame_tongue, spot(0.2, 0.9, 0.95), drift(), 0.3 + r() * 0.3, drift(), 0.55 + r() * 0.3, 0.42 * size, 0.16 * size, 1, [1, 0.88, 0.55]);
-        if (roll(0.8)) add(PARTICLE_CELLS.spark, spot(0.1, 1), (r() - 0.5) * 0.3, 0.7 + r() * 0.8, (r() - 0.5) * 0.3, 0.9 + r() * 0.6, 0.11, 0.03, 0.95, [1, 0.8, 0.35]);
+        // small drops of glowing red lava leave the body and fall to the floor (the life is long on purpose: a drop of the picture fades in the first fifth and out from the middle, it ends where it lands)
+        if (roll(3.5)) add(PARTICLE_CELLS.drop_teardrop, spot(0.1, 0.85, 0.85), drift(), 0, drift(), 4, 0.15 + 0.04 * size, 0.13 + 0.03 * size, 1, [1, 0.16, 0.04], 0.9);
         break;
       }
       case "cold": {
@@ -693,6 +678,19 @@ export class Effects implements PropWatcher {
       case "acid": {
         // a drop of acid now and then leaves the body and falls to the floor, bubbles rise off the skin
         if (roll(2)) add(PARTICLE_CELLS.drop_teardrop, spot(0.1, 0.6, 0.9), drift(), 0, drift(), 4, 0.15 + 0.04 * size, 0.13 + 0.03 * size, 1, [0.5, 1, 0.25], 0.9);
+        if (roll(1)) add(PARTICLE_CELLS.acid_bubble, spot(0.05, 0.9, 0.9), drift(), 0.35 + r() * 0.35, drift(), 1.3 + r() * 0.7, 0.12 * size, 0.22 * size, 0.75, [0.55, 1, 0.25]);
+        break;
+      }
+      case "drip": {
+        // drops of acid fall from the places of the model where its slime ends (`ACID_DRIPS`), one point after the other
+        const points = body.drips ?? [];
+        if (points.length > 0 && roll(1.4 * points.length)) {
+          const at = points[Math.floor(r() * points.length)]!;
+          add(PARTICLE_CELLS.drop_teardrop, { x: at.x + (r() - 0.5) * 0.04, y: at.y, z: at.z + (r() - 0.5) * 0.04 }, 0, 0, 0, 4, 0.13 + 0.03 * size, 0.11 + 0.02 * size, 1, [0.5, 1, 0.25], 0.9);
+        }
+        break;
+      }
+      case "bubbles": {
         if (roll(1)) add(PARTICLE_CELLS.acid_bubble, spot(0.05, 0.9, 0.9), drift(), 0.35 + r() * 0.35, drift(), 1.3 + r() * 0.7, 0.12 * size, 0.22 * size, 0.75, [0.55, 1, 0.25]);
         break;
       }

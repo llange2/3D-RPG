@@ -11,7 +11,7 @@ import { buildMapContent } from "../../src/actions";
 import { generateInterior } from "../../src/interiors";
 import { BREATH_MOUTHS } from "../../src/render/breath";
 import { MIXAMO_GRIP } from "../../src/render/equipment";
-import { AURA_REACH, MONSTER_AURAS } from "../../src/render/monsterFx";
+import { ACID_DRIPS, AURA_REACH, MONSTER_AURAS } from "../../src/render/monsterFx";
 import { World } from "../../src/world/world";
 
 /** bug_fix_88 (29. 11. 2026, release 1.3.2): crystals on the maps, quiet shops, the loading bar of a new world, particles on the monsters, sizes and turns of Fantastic Islands' monsters. */
@@ -77,7 +77,16 @@ describe("particles on the monsters", () => {
 
   it("the lava monsters get drops of lava, the poison monsters drops of acid", () => {
     for (const id of [94, 100, 105, 111]) expect(MONSTER_AURAS[id]).toEqual(["lava"]);
-    for (const id of [95, 99, 102, 108]) expect(MONSTER_AURAS[id]).toEqual(["acid"]);
+    expect(MONSTER_AURAS[102]).toEqual(["acid"]);
+  });
+
+  it("bug_fix_89: no flames on the monsters, and the three slimy ones drip from where their slime ends", () => {
+    const kinds = new Set(Object.values(MONSTER_AURAS).flat() as string[]);
+    expect(kinds.has("flames")).toBe(false);
+    for (const id of [95, 99, 108]) {
+      expect(MONSTER_AURAS[id]).toEqual(["drip", "bubbles"]);
+      expect(ACID_DRIPS[id]!.length).toBeGreaterThan(1);
+    }
   });
 
   it("both versions have particles on their monsters (Classic's ids are in the table too)", () => {

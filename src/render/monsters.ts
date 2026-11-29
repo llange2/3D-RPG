@@ -15,7 +15,7 @@ import "@babylonjs/loaders/glTF";
 import { BOW_MODEL, BOW_MONSTERS, SCYTHE_MODEL, SCYTHE_MONSTERS, STICK_MODEL, STICK_MONSTERS, equipmentModel } from "../data/equipment";
 import { MONSTERS } from "../data/tables";
 import type { BreathMouth } from "./breath";
-import type { AuraBody } from "./monsterFx";
+import { ACID_DRIPS, type AuraBody } from "./monsterFx";
 import { assetUrl, type MonsterModelInfo, type StaticModelInfo } from "./assets";
 import { GRIP_TWEAK, GRIP_Y, MIXAMO_GRIP, holdInHand, type Hand } from "./equipment";
 import { FLOAT_AMPLITUDE, floatY } from "./itemProps";
@@ -476,7 +476,13 @@ export class MonsterRenderer {
       const box = v.box ?? this.measureBox(v);
       if (!box) continue;
       v.box = box;
-      out.push({ uid, defId: v.defId, x: v.holder.position.x, z: v.holder.position.z, floor: v.holder.position.y + box.feet, height: box.height, radius: box.radius });
+      // (the points of `ACID_DRIPS` are model points: model +z is the way it faces, +x its side, turned and scaled with the holder)
+      const turn = v.holder.rotation.y;
+      const sin = Math.sin(turn);
+      const cos = Math.cos(turn);
+      const scale = v.holder.scaling.x;
+      const drips = ACID_DRIPS[v.defId]?.map((p) => ({ x: v.holder.position.x + (p.z * sin + p.x * cos) * scale, y: v.holder.position.y + p.y * scale, z: v.holder.position.z + (p.z * cos - p.x * sin) * scale }));
+      out.push({ uid, defId: v.defId, x: v.holder.position.x, z: v.holder.position.z, floor: v.holder.position.y + box.feet, height: box.height, radius: box.radius, ...(drips ? { drips } : {}) });
     }
     return out;
   }
