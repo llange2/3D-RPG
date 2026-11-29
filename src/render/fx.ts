@@ -617,7 +617,7 @@ export class Effects implements PropWatcher {
    * A cloud of white cold breath in front of a monster's mouth (`render/breath.ts`): a few puffs leave `at` in the direction `dir` (a horizontal unit vector), slow down, rise a little and swell while
    * they thin out. `size` is the width of the cloud (a wolf's is 1). The puffs are as bright as the place lets them be, at least `TOXIC_MIN_LIGHT`, so that they show in a dark cave too.
    */
-  breath(at: { x: number; y: number; z: number }, dir: { x: number; z: number }, size: number): void {
+  breath(at: { x: number; y: number; z: number }, dir: { x: number; z: number }, size: number, tint: readonly [number, number, number] = BREATH_WHITE): void {
     if (this.level === "off") return;
     this.ensure();
     const r = this.random;
@@ -629,7 +629,7 @@ export class Effects implements PropWatcher {
         kind: "smoke", cell: Math.floor(r() * SMOKE_PUFFS), x: at.x + (r() - 0.5) * 0.1 * size, y: at.y + (r() - 0.5) * 0.1 * size, z: at.z + (r() - 0.5) * 0.1 * size,
         vx: dir.x * speed + (r() - 0.5) * 0.2, vy: 0.12 + r() * 0.2, vz: dir.z * speed + (r() - 0.5) * 0.2,
         // (a negative age is a wait: the puffs leave one after the other, so the cloud has a length)
-        age: -i * 0.1, life: 1.5 + r() * 0.5, size0: 0.12 * size, size1: (0.4 + r() * 0.25) * size, peak: 0.65, floor: -1e9, lands: "none", scale: 1, site: null, tint: BREATH_WHITE, lit,
+        age: -i * 0.1, life: 1.5 + r() * 0.5, size0: 0.12 * size, size1: (0.4 + r() * 0.25) * size, peak: 0.65, floor: -1e9, lands: "none", scale: 1, site: null, tint, lit,
       });
     }
   }
@@ -687,6 +687,15 @@ export class Effects implements PropWatcher {
         if (points.length > 0 && roll(1.4 * points.length)) {
           const at = points[Math.floor(r() * points.length)]!;
           add(PARTICLE_CELLS.drop_teardrop, { x: at.x + (r() - 0.5) * 0.04, y: at.y, z: at.z + (r() - 0.5) * 0.04 }, 0, 0, 0, 4, 0.13 + 0.03 * size, 0.11 + 0.02 * size, 1, [0.5, 1, 0.25], 0.9);
+        }
+        break;
+      }
+      case "lavadrip": {
+        // drops of lava fall from the jaw of the monster (`LAVA_DRIPS`), a little more than one a second
+        const points = body.drips ?? [];
+        if (points.length > 0 && roll(1.6 * points.length)) {
+          const at = points[Math.floor(r() * points.length)]!;
+          add(PARTICLE_CELLS.drop_teardrop, { x: at.x + (r() - 0.5) * 0.04, y: at.y, z: at.z + (r() - 0.5) * 0.04 }, 0, 0, 0, 4, 0.15 + 0.04 * size, 0.13 + 0.03 * size, 1, [1, 0.16, 0.04], 0.9);
         }
         break;
       }

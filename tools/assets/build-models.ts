@@ -14,7 +14,7 @@ import { ALL_EXTENSIONS, EXTTextureWebP } from "@gltf-transform/extensions";
 import { dedup, prune, resample, simplify, weld } from "@gltf-transform/functions";
 import { MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
-import { FANTASTIC_MONSTER_MODELS, FANTASTIC_REPLACEMENT_MODELS, USER_MONSTER_MODELS } from "../../src/data/monster-models";
+import { FANTASTIC_MONSTER_MODELS, FANTASTIC_REPLACEMENT_MODELS, USER_MONSTER_MODELS, type UserMonsterModel } from "../../src/data/monster-models";
 import { PERSONAS, personaModelId } from "../../src/data/personas";
 import { OLD, OUT, PACK, PACK_SOURCES, ROOT, ensureDir, mb, pool, upToDate } from "./lib";
 
@@ -1036,6 +1036,10 @@ export interface MonsterModel extends ModelInfo {
   scale: number;
   /** Height offset of static models (the old game positioned them by hand). */
   y: number;
+  /** See `UserMonsterModel`: the weapon this model holds and where its items lie in its hands. */
+  weapon?: string;
+  grips?: UserMonsterModel["grips"];
+  attackTurn?: number;
 }
 
 /** One model per monster: the animated glb where the old game had one, else the static obj. */
@@ -1104,7 +1108,7 @@ export async function buildFantasticMonsters(profile: ModelProfile = "original",
     const animated = (await io.readBinary(new Uint8Array(readFileSync(sourcePath(source))))).getRoot().listSkins().length > 0;
     const info = await buildModel({ ...S(`monster_${job.id}`, source, 3500, 512, animated), ...(job.rotateY !== undefined ? { rotateY: job.rotateY } : {}), ...(job.clips ? { renameClips: job.clips } : {}), ...(job.groundIt && animated ? { groundIt: true } : {}) }, profile);
     if (!info) return;
-    result[job.id] = { ...info, animated, scale: job.scale, y: 0 };
+    result[job.id] = { ...info, animated, scale: job.scale, y: 0, ...(job.weapon ? { weapon: job.weapon } : {}), ...(job.grips ? { grips: job.grips } : {}), ...(job.attackTurn !== undefined ? { attackTurn: job.attackTurn } : {}) };
   });
   return result;
 }

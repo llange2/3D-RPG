@@ -2,6 +2,7 @@ import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import type { Scene } from "@babylonjs/core/scene";
 
 import { activePackId, classicRoot, packBrings, resolveAsset } from "../assets/pack";
+import type { MonsterGrip } from "../data/monster-models";
 
 /** The URL of a file below `assets/`, in the version being played (the pack's own file when it brings one, else Classic's: `assets/pack.ts`). */
 export function assetUrl(path: string): string {
@@ -28,6 +29,11 @@ export interface MonsterModelInfo extends StaticModelInfo {
   animated: boolean;
   scale: number;
   y: number;
+  /** The weapon of this version's model and where its items lie in its hands (`UserMonsterModel` of `data/monster-models.ts`); absent for a model that holds what the old table gives it. */
+  weapon?: string;
+  grips?: Partial<Record<"right" | "left", MonsterGrip>>;
+  /** The turn (degrees) this model's attack clip is drawn with, in place of `ATTACK_TURN` of the clip's name. */
+  attackTurn?: number;
 }
 
 /**

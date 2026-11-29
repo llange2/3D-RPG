@@ -76,7 +76,9 @@ describe("particles on the monsters", () => {
   });
 
   it("the lava monsters get drops of lava, the poison monsters drops of acid", () => {
-    for (const id of [94, 100, 105, 111]) expect(MONSTER_AURAS[id]).toEqual(["lava"]);
+    for (const id of [94, 105, 111]) expect(MONSTER_AURAS[id]).toEqual(["lava"]);
+    // (bug_fix_91: the Magma Crawler lets its drops fall from its jaw)
+    expect(MONSTER_AURAS[100]).toEqual(["lavadrip"]);
     expect(MONSTER_AURAS[102]).toEqual(["acid"]);
   });
 
@@ -85,7 +87,7 @@ describe("particles on the monsters", () => {
     expect(kinds.has("flames")).toBe(false);
     for (const id of [95, 99, 108]) {
       expect(MONSTER_AURAS[id]).toEqual(["drip", "bubbles"]);
-      expect(ACID_DRIPS[id]!.length).toBeGreaterThan(1);
+      expect(ACID_DRIPS[id]!.length).toBeGreaterThan(0);
     }
   });
 
@@ -111,10 +113,12 @@ describe("sizes and turns of Fantastic Islands' monsters", () => {
 
   it("four of the giants are 90 % of what they were, the Frost Imp is 10 % bigger", () => {
     expect(FANTASTIC_MONSTER_MODELS[116]!.scale).toBeCloseTo(2.6 * 0.9, 5);
-    expect(FANTASTIC_MONSTER_MODELS[111]!.scale).toBeCloseTo(2.4 * 0.9, 5);
-    expect(FANTASTIC_MONSTER_MODELS[113]!.scale).toBeCloseTo(2.6 * 0.9, 5);
+    // (bug_fix_91, a second time 10 % smaller: the Magma Titan 2.16 -> 1.944, the Elder Treant 2.34 -> 2.106)
+    expect(FANTASTIC_MONSTER_MODELS[111]!.scale).toBeCloseTo(2.4 * 0.9 * 0.9, 5);
+    expect(FANTASTIC_MONSTER_MODELS[113]!.scale).toBeCloseTo(2.6 * 0.9 * 0.9, 5);
     expect(FANTASTIC_MONSTER_MODELS[106]!.scale).toBeCloseTo(2.6 * 0.9, 5);
-    expect(FANTASTIC_MONSTER_MODELS[92]!.scale).toBeCloseTo(0.8 * 1.1, 5);
+    // (bug_fix_91: the Frost Imp 15 % bigger again)
+    expect(FANTASTIC_MONSTER_MODELS[92]!.scale).toBeCloseTo(0.8 * 1.1 * 1.15, 5);
   });
 
   it("the Frost Wyrm is turned by an explicit 0 (the pipeline keeps the file's own turn when there is none)", () => {

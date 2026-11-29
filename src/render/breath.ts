@@ -14,6 +14,14 @@ export interface BreathMouth {
   size: number;
 }
 
+/**
+ * The monsters that let out a cloud only when they attack (bug_fix_91, the user: the Cinder Beetle snorts an orange cloud in front of its mouth when it strikes): the mouth as in `BREATH_MOUTHS`
+ * (a static model, measured from the middle of its bounds, `tools/dev/check-mouth.ts`) and the colour of the cloud.
+ */
+export const ATTACK_CLOUDS: Readonly<Record<number, BreathMouth & { tint: readonly [number, number, number] }>> = {
+  94: { z: 0.95, y: -0.24, size: 1.1, tint: [1, 0.52, 0.12] },
+};
+
 /** Seconds between two clouds of one monster. */
 export const BREATH_EVERY = 5;
 

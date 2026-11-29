@@ -3,7 +3,7 @@
  * Pure data: the table says which kind each monster of the monster table has, `Effects.aura` (`render/fx.ts`) makes the particles, `Game.auraFx` hands it the body of every monster in reach. The ids of the
  * extension (92 and up) only ever meet a view in Fantastic Islands, so one table serves both versions.
  */
-export type AuraKind = "lava" | "cold" | "acid" | "drip" | "bubbles" | "wisps";
+export type AuraKind = "lava" | "lavadrip" | "cold" | "acid" | "drip" | "bubbles" | "wisps";
 
 /** The box of a monster's body in the world: where its feet stand, how tall it is, and how far from its middle its skin is. */
 export interface AuraBody {
@@ -22,9 +22,19 @@ export interface AuraBody {
  * from its mouth down its chest and belly; Thorn Creeper: the strand under its jaws; Swamp Basilisk: the threads that hang from its chin.
  */
 export const ACID_DRIPS: Readonly<Record<number, readonly { x: number; y: number; z: number }[]>> = {
-  99: [{ x: 0.15, y: 0.95, z: 0.45 }, { x: 0.25, y: 1.2, z: 0.45 }, { x: 0.22, y: 1.05, z: 0.45 }],
+  // (bug_fix_91, the user: fewer drops, one or two a second, from the middle of the mouth at the height of its lower edge. Measured at the lower lip with `tools/dev/check-mouth.ts` (x 0.17 to 0.24, y 1.39 to 1.40, z 0.16 to 0.20 on the skin);
+  // the point lies 0.1 in front of it, so that the drop falls in front of the chest and not along it)
+  99: [{ x: 0.2, y: 1.38, z: 0.3 }],
   95: [{ x: 0.21, y: 1.1, z: 0.3 }, { x: 0.28, y: 1.3, z: 0.3 }],
   108: [{ x: 0.54, y: 1.55, z: 0.7 }, { x: 0.47, y: 1.6, z: 0.7 }, { x: 0.6, y: 1.58, z: 0.7 }],
+};
+
+/**
+ * Where the drops of lava fall from (`lavadrip`; bug_fix_91, the user: the Magma Crawler's drops came out of its body and partly lay inside it): the lower jaw of its open mouth, in model units like `ACID_DRIPS`, 0.03 in front of
+ * the skin (measured with `tools/dev/check-mouth.ts`: x 0.51 to 0.55, y 1.17 to 1.19, z 0.65 to 0.67 at the jaw; the chest below lies behind it at z 0.46).
+ */
+export const LAVA_DRIPS: Readonly<Record<number, readonly { x: number; y: number; z: number }[]>> = {
+  100: [{ x: 0.53, y: 1.17, z: 0.7 }],
 };
 
 /** Monsters this close to the party (units) throw off particles; the others are out of sight. */
@@ -51,7 +61,7 @@ export const MONSTER_AURAS: Readonly<Record<number, readonly AuraKind[]>> = {
   94: ["lava"],
   95: ["drip", "bubbles"],
   99: ["drip", "bubbles"],
-  100: ["lava"],
+  100: ["lavadrip"],
   101: ["cold"],
   102: ["acid"],
   103: ["cold"],

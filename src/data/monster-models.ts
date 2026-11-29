@@ -2,9 +2,25 @@
  * Monsters whose model is a file of the user's own (`tools/assets/sources/models`, `new:` = that folder) and not the animated glb of the old game. Pure data: the asset pipeline
  * (`buildMonsters`) and the tests read it. The user's files carry the Mixamo rig (`mixamorig:RightHand`, joints in metres) where the old ones have `RightHand` in centimetres.
  */
+/**
+ * How an item lies in a hand of a Mixamo-rigged model, fixed (`MIXAMO_GRIP` of `render/equipment.ts` holds the same numbers for the swords of Classic): `rotation` is the quaternion (x, y, z, w) of the item in the
+ * joint's frame, `position` its place in the old rig's centimetres, `scale` the item's size (the joint's units, metres). Measured with `tools/dev/check-grip.ts`, which prints them.
+ */
+export interface MonsterGrip {
+  rotation: readonly [number, number, number, number];
+  position: readonly [number, number, number];
+  scale?: number;
+}
+
 export interface UserMonsterModel {
   /** `new:<file without .glb>`. */
   file: string;
+  /** The static model (`wpn_*`) the monster holds in its right hand in place of the one of the old table (`anim_weapon`): a figure of Fantastic Islands that the old game never armed. */
+  weapon?: string;
+  /** Where the monster's items lie in its hands, by hand, in place of the plain fit (a model whose hands the old numbers do not suit). */
+  grips?: Partial<Record<"right" | "left", MonsterGrip>>;
+  /** The turn (degrees, clockwise seen from above) an attack clip is drawn with so that the shot points at the party (`ATTACK_TURN` of `render/monsters.ts` holds the old Archer's 120): measured as the direction from the draw hand to the bow hand in the clip. */
+  attackTurn?: number;
   /** World scale of the model (the old `anim_scale`). */
   scale: number;
   /** Turns the model about the vertical axis (degrees) when it is built, for a file whose figure does not face +z (every monster model must; check with `tools/dev/check-new-monsters.ts`). */
@@ -21,11 +37,12 @@ export interface UserMonsterModel {
  * Wolf, the Frost Wyrm): they stand and bob like the static models of the old game (`animated` of the registry is false for them).
  */
 export const FANTASTIC_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>> = {
-  92: { file: "new:Frost_Imp", scale: 0.88 },
-  93: { file: "new:Crypt_Rat", scale: 1.3 },
+  92: { file: "new:Frost_Imp", scale: 1.012 },
+  93: { file: "new:Crypt_Rat", scale: 1.4, clips: { leopard_skill_feipu: "Left_Slash", wolf_dead: "Dead", wolf_idle: "Alert" }, groundIt: true },
   94: { file: "new:Cinder_Beetle", scale: 1.2 },
   95: { file: "new:Thorn_Creeper", scale: 1.2 },
-  96: { file: "new:Hollow_Scarecrow", scale: 1.3 },
+  // (bug_fix_91: the scythe stands out from the body and leans forward; checked against the attack clip, where the shaft no longer runs through the head and the chest)
+  96: { file: "new:Hollow_Scarecrow", scale: 1.3, grips: { right: { rotation: [0.2003, -0.0038, 0.9746, -0.0999], position: [12.81, 25.19, -14.46], scale: 0.72 } } },
   // (1.3.2: a new file with a rig; its clips are named after the animals they come from, so they are given the names the renderer looks for: the walk, the run, the pounce as the attack, the squat as the idle, the death)
   97: { file: "new:Rime_Wolf", scale: 1.3, clips: { dog_walk: "Walking", deer_run: "Running", wolf_dead: "Dead", leopard_skill_feipu: "Left_Slash", dog_dog_squat: "Alert" }, groundIt: true },
   98: { file: "new:Ash_Cultist", scale: 1.2 },
@@ -41,9 +58,9 @@ export const FANTASTIC_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>
   108: { file: "new:Swamp_Basilisk", scale: 1.3 },
   109: { file: "new:Winter_Queen", scale: 1.5 },
   110: { file: "new:Doom_Knight", scale: 1.8 },
-  111: { file: "new:Magma_Titan", scale: 2.16 },
+  111: { file: "new:Magma_Titan", scale: 1.944 },
   112: { file: "new:Storm_Giant", scale: 2.4 },
-  113: { file: "new:Elder_Treant", scale: 2.34 },
+  113: { file: "new:Elder_Treant", scale: 2.106 },
   // (bug_fix_88: 0 turns the wyrm's head to the party and shows its body from the side; 90, the value before, showed the head in profile looking past the party. An explicit 0 counts in the pipeline: it replaces the turn that the file carries on its root node)
   114: { file: "new:Frost_Wyrm", scale: 2, rotateY: 0 },
   115: { file: "new:Treant_King", scale: 2.2 },
@@ -51,23 +68,33 @@ export const FANTASTIC_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>
 };
 
 /**
- * The models that Fantastic Islands draws in place of those of Classic's monsters 1 to 26 (version 1.3.2, `.ignore/fantastic_island_monsters`, prompts in `docs/MONSTER_2.1_Prompts.md`): new figures with
+ * The models that Fantastic Islands draws in place of those of Classic's monsters 1 to 26 (version 1.3.2, `.ignore/fantastic_island_monsters`, prompts in `docs/MONSTER_2.2_Prompts.md`): new figures with
  * new names (`names.json` of the pack). Same build as `FANTASTIC_MONSTER_MODELS` (pack only, `--monster=<ids>`); the pack's register is merged over Classic's, so Classic keeps its models. The scales start at
  * those of the old models and are tuned to the new figures (a skeleton's figure is 1.7 high at scale 1, a static one fills about 1.9).
  */
 export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterModel>> = {
-  1: { file: "new:Archer", scale: 1.3 },
+  // (1.3.2, bug_fix_91: the Archer's new file names its shot `Archery_Shot_3`; the renderer's bow logic looks for `Archery_Shot_1`)
+  1: { file: "new:Archer", scale: 1.3, rotateY: 0, attackTurn: 100, clips: { Archery_Shot_3: "Archery_Shot_1" } },
   2: { file: "new:Barbarian", scale: 1.6 },
-  3: { file: "new:Black_Knight", scale: 2.2 },
+  3: { file: "new:Black_Knight", scale: 1.32 },
   4: { file: "new:Water_Imp", scale: 1 },
   5: { file: "new:Gloom_Prowler", scale: 1.8 },
   6: { file: "new:Tallow_Husk", scale: 1.1 },
   7: { file: "new:Rune_Fist", scale: 1 },
-  8: { file: "new:Castle_Guard", scale: 1.4 },
+  // bug_fix_91, the grips (`tools/dev/check-grip.ts`): the sword in the right hand points up and out (its tip away from the body), the shield on the left arm faces the party (turned a quarter circle about the vertical axis)
+  8: {
+    file: "new:Castle_Guard",
+    scale: 1.4,
+    grips: {
+      right: { rotation: [0.7512, 0.6259, 0.1373, 0.1584], position: [22.48, 0.33, 11.58], scale: 0.4 },
+      left: { rotation: [0.7071, 0.0974, -0.6876, -0.1334], position: [-7.94, 7.38, 0.17], scale: 0.4 },
+    },
+  },
   9: { file: "new:Moon_Cleric", scale: 1.4 },
   10: { file: "new:Serpent_Hypnotist", scale: 1.4 },
   11: { file: "new:Cryo_Spore", scale: 1 },
-  12: { file: "new:Hexed_Jester", scale: 1.4 },
+  // (the Jester holds the Goblin's sword, `wpn_sword1`; Classic's Cursed Fool holds nothing)
+  12: { file: "new:Hexed_Jester", scale: 1.4, weapon: "wpn_sword1", grips: { right: { rotation: [0.8543, 0.4841, 0.165, -0.093], position: [21.26, -8.81, 0.49], scale: 0.4 } } },
   13: { file: "new:Cyclops", scale: 1.9 },
   14: { file: "new:Nightmare_Steed", scale: 1.3 },
   15: { file: "new:Venom_Homunculus", scale: 1.4 },
@@ -75,13 +102,27 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
   17: { file: "new:Stillfang_Viper", scale: 1.3 },
   18: { file: "new:Rhino_Beetle", scale: 1.1 },
   19: { file: "new:No_Tail_Rex", scale: 1.6 },
-  20: { file: "new:Dragonkin", scale: 1.4 },
-  21: { file: "new:Bilge_Wyrm", scale: 1.3 },
+  // (the shield is 40 % smaller than the old one, scale 0.24 instead of 0.4)
+  20: {
+    file: "new:Dragonkin",
+    scale: 1.4,
+    grips: {
+      right: { rotation: [0.8476, 0.5049, 0.1506, -0.0631], position: [21.75, -7.98, 1.73], scale: 0.4 },
+      left: { rotation: [0.7071, 0.1649, -0.6875, 0.0112], position: [-8, 5, -0.22], scale: 0.24 },
+    },
+  },
+  21: { file: "new:Bilge_Wyrm", scale: 1.95 },
   22: { file: "new:Pulse_Sentinel", scale: 1.8 },
   23: { file: "new:Lunatic_Eye", scale: 0.8 },
-  24: { file: "new:Evil_Ranger", scale: 1.4 },
+  // (the staff stands in the fist and leans out, its upper end away from the body)
+  24: { file: "new:Evil_Ranger", scale: 1.4, grips: { right: { rotation: [0.8478, 0.3249, 0.4092, -0.0906], position: [0, 6, 0], scale: 0.8 } } },
   25: { file: "new:Fire_Lizard", scale: 1.6 },
   26: { file: "new:Blaze_Elemental", scale: 1.7 },
+  // bug_fix_91 (1.3.2): four more of Classic's monsters get new figures in Fantastic Islands (the Ghoul, the Lich, the Mad Dwarf and the Serpent Prophet, Classic's Cult Leader; the user's files `.ignore/029_ghoul.glb`, `038_lich.glb`, `039_mad_dwarf.glb`, `081_serpent_prophet.glb`)
+  29: { file: "new:Ghoul", scale: 1.3, rotateY: 45 },
+  38: { file: "new:Lich", scale: 1.4 },
+  39: { file: "new:Mad_Dwarf", scale: 1.0 },
+  81: { file: "new:Serpent_Prophet", scale: 1.4, weapon: "wpn_stick", grips: { right: { rotation: [0.8313, 0.3876, 0.3967, -0.037], position: [0, 6, 0], scale: 0.8 } } },
 };
 
 export const USER_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>> = {

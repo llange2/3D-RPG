@@ -2,10 +2,10 @@
  "1": {
   "file": "models-original/monster_1.glb",
   "tris": 10320,
-  "bytes": 1398420,
+  "bytes": 1473120,
   "bounds": [
-   -0.8729262351989746,
-   -1.5665309049950338e-8,
+   -0.8729262948036194,
+   5.3785917941695516e-9,
    -0.20785066485404968,
    0.8729263544082642,
    1.7000000476837158,
@@ -20,10 +20,11 @@
   ],
   "groundTop": 0,
   "fromObj": false,
-  "mean": 0.284,
+  "mean": 0.313,
   "animated": true,
   "scale": 1.3,
-  "y": 0
+  "y": 0,
+  "attackTurn": 100
  },
  "2": {
   "file": "models-original/monster_2.glb",
@@ -74,7 +75,7 @@
   "fromObj": false,
   "mean": 0.137,
   "animated": true,
-  "scale": 2.2,
+  "scale": 1.32,
   "y": 0
  },
  "4": {
@@ -195,7 +196,37 @@
   "mean": 0.259,
   "animated": true,
   "scale": 1.4,
-  "y": 0
+  "y": 0,
+  "grips": {
+   "right": {
+    "rotation": [
+     0.7512,
+     0.6259,
+     0.1373,
+     0.1584
+    ],
+    "position": [
+     22.48,
+     0.33,
+     11.58
+    ],
+    "scale": 0.4
+   },
+   "left": {
+    "rotation": [
+     0.7071,
+     0.0974,
+     -0.6876,
+     -0.1334
+    ],
+    "position": [
+     -7.94,
+     7.38,
+     0.17
+    ],
+    "scale": 0.4
+   }
+  }
  },
  "9": {
   "file": "models-original/monster_9.glb",
@@ -294,7 +325,24 @@
   "mean": 0.306,
   "animated": true,
   "scale": 1.4,
-  "y": 0
+  "y": 0,
+  "weapon": "wpn_sword1",
+  "grips": {
+   "right": {
+    "rotation": [
+     0.8543,
+     0.4841,
+     0.165,
+     -0.093
+    ],
+    "position": [
+     21.26,
+     -8.81,
+     0.49
+    ],
+    "scale": 0.4
+   }
+  }
  },
  "13": {
   "file": "models-original/monster_13.glb",
@@ -492,7 +540,37 @@
   "mean": 0.257,
   "animated": true,
   "scale": 1.4,
-  "y": 0
+  "y": 0,
+  "grips": {
+   "right": {
+    "rotation": [
+     0.8476,
+     0.5049,
+     0.1506,
+     -0.0631
+    ],
+    "position": [
+     21.75,
+     -7.98,
+     1.73
+    ],
+    "scale": 0.4
+   },
+   "left": {
+    "rotation": [
+     0.7071,
+     0.1649,
+     -0.6875,
+     0.0112
+    ],
+    "position": [
+     -8,
+     5,
+     -0.22
+    ],
+    "scale": 0.24
+   }
+  }
  },
  "21": {
   "file": "models-original/monster_21.glb",
@@ -512,7 +590,7 @@
   "fromObj": false,
   "mean": 0.329,
   "animated": false,
-  "scale": 1.3,
+  "scale": 1.95,
   "y": 0
  },
  "22": {
@@ -581,12 +659,28 @@
   "mean": 0.199,
   "animated": true,
   "scale": 1.4,
-  "y": 0
+  "y": 0,
+  "grips": {
+   "right": {
+    "rotation": [
+     0.8478,
+     0.3249,
+     0.4092,
+     -0.0906
+    ],
+    "position": [
+     0,
+     6,
+     0
+    ],
+    "scale": 0.8
+   }
+  }
  },
  "25": {
   "file": "models-original/monster_25.glb",
   "tris": 10436,
-  "bytes": 1551836,
+  "bytes": 1571168,
   "bounds": [
    -0.8403107523918152,
    -2.6725066604171843e-9,
@@ -600,7 +694,7 @@
    "Walking",
    "Alert",
    "Dead",
-   "Left_Slash"
+   "mage_soell_cast_3"
   ],
   "groundTop": 0,
   "fromObj": false,
@@ -635,6 +729,127 @@
   "scale": 1.7,
   "y": 0
  },
+ "29": {
+  "file": "models-original/monster_29.glb",
+  "tris": 10382,
+  "bytes": 1475168,
+  "bounds": [
+   -0.7543895708999941,
+   1.3782819330288021e-8,
+   -0.7537684211833527,
+   0.6596267508075149,
+   1.6999998092651367,
+   0.6605930305299
+  ],
+  "animations": [
+   "Running",
+   "Walking",
+   "Alert",
+   "Charged_Upward_Slash",
+   "Dead"
+  ],
+  "groundTop": 0,
+  "fromObj": false,
+  "mean": 0.281,
+  "animated": true,
+  "scale": 1.3,
+  "y": 0
+ },
+ "38": {
+  "file": "models-original/monster_38.glb",
+  "tris": 10298,
+  "bytes": 1377464,
+  "bounds": [
+   -0.8812682628631592,
+   -5.126931768018039e-9,
+   -0.21928319334983826,
+   0.881268322467804,
+   1.7000000476837158,
+   0.21928319334983826
+  ],
+  "animations": [
+   "Running",
+   "Walking",
+   "Alert",
+   "Dead",
+   "mage_soell_cast_7"
+  ],
+  "groundTop": 0,
+  "fromObj": false,
+  "mean": 0.171,
+  "animated": true,
+  "scale": 1.4,
+  "y": 0
+ },
+ "39": {
+  "file": "models-original/monster_39.glb",
+  "tris": 10394,
+  "bytes": 1471432,
+  "bounds": [
+   -0.9789036512374878,
+   -1.288088746775884e-9,
+   -0.3588581383228302,
+   0.9789037704467773,
+   1.700000286102295,
+   0.3588581383228302
+  ],
+  "animations": [
+   "Running",
+   "Walking",
+   "Alert",
+   "Dead",
+   "Left_Slash"
+  ],
+  "groundTop": 0,
+  "fromObj": false,
+  "mean": 0.45,
+  "animated": true,
+  "scale": 1,
+  "y": 0
+ },
+ "81": {
+  "file": "models-original/monster_81.glb",
+  "tris": 10312,
+  "bytes": 1487840,
+  "bounds": [
+   -0.8120253086090088,
+   -3.2449685161139996e-9,
+   -0.20968881249427795,
+   0.8120253086090088,
+   1.7000000476837158,
+   0.20968882739543915
+  ],
+  "animations": [
+   "Running",
+   "Walking",
+   "Alert",
+   "Axe_Spin_Attack",
+   "Dead"
+  ],
+  "groundTop": 0,
+  "fromObj": false,
+  "mean": 0.218,
+  "animated": true,
+  "scale": 1.4,
+  "y": 0,
+  "weapon": "wpn_stick",
+  "grips": {
+   "right": {
+    "rotation": [
+     0.8313,
+     0.3876,
+     0.3967,
+     -0.037
+    ],
+    "position": [
+     0,
+     6,
+     0
+    ],
+    "scale": 0.8
+   }
+  }
+ },
  "92": {
   "file": "models-original/monster_92.glb",
   "tris": 10406,
@@ -658,28 +873,31 @@
   "fromObj": false,
   "mean": 0.491,
   "animated": true,
-  "scale": 0.88,
+  "scale": 1.012,
   "y": 0
  },
  "93": {
   "file": "models-original/monster_93.glb",
   "tris": 10176,
-  "bytes": 1463684,
+  "bytes": 1358924,
   "bounds": [
    -0.32635000348091125,
-   -0.4948260486125946,
+   0,
    -0.9498931169509888,
    0.33423298597335815,
-   0.4975360035896301,
+   0.9923620522022247,
    0.944499135017395
   ],
-  "animations": [],
-  "groundTop": -0.45,
-  "surface": 0.44,
+  "animations": [
+   "Left_Slash",
+   "Dead",
+   "Alert"
+  ],
+  "groundTop": 0,
   "fromObj": false,
   "mean": 0.301,
-  "animated": false,
-  "scale": 1.3,
+  "animated": true,
+  "scale": 1.4,
   "y": 0
  },
  "94": {
@@ -753,7 +971,23 @@
   "mean": 0.283,
   "animated": true,
   "scale": 1.3,
-  "y": 0
+  "y": 0,
+  "grips": {
+   "right": {
+    "rotation": [
+     0.2003,
+     -0.0038,
+     0.9746,
+     -0.0999
+    ],
+    "position": [
+     12.81,
+     25.19,
+     -14.46
+    ],
+    "scale": 0.72
+   }
+  }
  },
  "97": {
   "file": "models-original/monster_97.glb",
@@ -1142,7 +1376,7 @@
   "fromObj": false,
   "mean": 0.199,
   "animated": true,
-  "scale": 2.16,
+  "scale": 1.944,
   "y": 0
  },
  "112": {
@@ -1194,7 +1428,7 @@
   "fromObj": false,
   "mean": 0.219,
   "animated": true,
-  "scale": 2.34,
+  "scale": 2.106,
   "y": 0
  },
  "114": {
