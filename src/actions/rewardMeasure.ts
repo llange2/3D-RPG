@@ -90,12 +90,17 @@ function reward(orig: ActionInstance, tier: number, world: World, content: Retur
   return { xp, gold: party.gold, attrs, res, levels };
 }
 
-/** Everything a world hands out, before any factor: the wild monsters, the huts, every place with its monsters and containers, and what the quest givers pay. */
-export function measureWorld(world: World): WorldRewards {
+/**
+ * Everything a world hands out, before any factor: the wild monsters, the huts, every place with its monsters and containers, and what the quest givers pay. A generator so that a screen can
+ * show how far it is: it yields the share done (0 to 1) after every row of chunks and every place, and returns the result (bug_fix_88: the loading screen of a new world stood at 0 % for the
+ * ten to forty seconds this takes).
+ */
+export function* measureWorldSteps(world: World): Generator<number, WorldRewards, void> {
   const size = world.size;
   const row: WorldRewards = { xpMonsterPlaces: 0, xpMonsterWild: 0, xpHuts: 0, xpObjects: 0, xpQuests: 0, attrs: {}, attrFreeCoins: 0, res: {}, goldMonsters: 0, goldObjects: 0, goldQuests: 0, scrolls: 0, levels: 0, places: 0, orbs: 0, skulls: 0, pearls: 0, coins: 0 };
   // the wild monsters on the overworld
   for (let cy = 0; cy < world.chunksDown; cy++) {
+    yield (cy / world.chunksDown) * WILD_SHARE;
     for (let cx = 0; cx < world.chunksAcross; cx++) {
       for (const s of chunkSpawns(world, cx, cy)) {
         for (const id of s.monsterIds) {
@@ -115,7 +120,10 @@ export function measureWorld(world: World): WorldRewards {
   }
   // the places
   const seen = new Set<string>();
-  for (const poi of world.allPois()) {
+  const pois = world.allPois();
+  let done = 0;
+  for (const poi of pois) {
+    yield WILD_SHARE + ((1 - WILD_SHARE) * done++) / Math.max(1, pois.length);
     let map;
     try {
       map = generateInterior(world, poi);
@@ -155,6 +163,15 @@ export function measureWorld(world: World): WorldRewards {
   row.goldQuests = row.orbs * 1_000_000 + row.skulls * 1000 + row.pearls * PEARL_GOLD;
   row.attrFreeCoins = (row.coins * COIN_POINTS) / MEMBERS;
   return row;
+}
+
+/** The share of the measure that the wild monsters take (a few seconds of the whole: the places are the long part). */
+const WILD_SHARE = 0.05;
+
+/** The measure in one go (tools, tests). */
+export function measureWorld(world: World): WorldRewards {
+  const steps = measureWorldSteps(world);
+  for (let next = steps.next(); ; next = steps.next()) if (next.done) return next.value;
 }
 
 /**

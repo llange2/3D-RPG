@@ -22,7 +22,7 @@
   "fromObj": false,
   "mean": 0.491,
   "animated": true,
-  "scale": 0.8,
+  "scale": 0.88,
   "y": 0
  },
  "93": {
@@ -371,7 +371,7 @@
   "fromObj": false,
   "mean": 0.495,
   "animated": true,
-  "scale": 2.6,
+  "scale": 2.34,
   "y": 0
  },
  "107": {
@@ -501,7 +501,7 @@
   "fromObj": false,
   "mean": 0.199,
   "animated": true,
-  "scale": 2.4,
+  "scale": 2.16,
   "y": 0
  },
  "112": {
@@ -553,20 +553,20 @@
   "fromObj": false,
   "mean": 0.219,
   "animated": true,
-  "scale": 2.6,
+  "scale": 2.34,
   "y": 0
  },
  "114": {
   "file": "models-original/monster_114.glb",
   "tris": 10436,
-  "bytes": 2207608,
+  "bytes": 2207556,
   "bounds": [
-   -0.49800905585288985,
+   -0.9497489929199219,
    -0.562061071395874,
-   -0.949620008468628,
-   0.48782700300216664,
+   -0.49800905585289,
+   0.9496200084686279,
    0.5621200799942017,
-   0.9497489929199219
+   0.48782700300216675
   ],
   "animations": [],
   "groundTop": -0.5,
@@ -600,7 +600,7 @@
   "fromObj": false,
   "mean": 0.277,
   "animated": true,
-  "scale": 3,
+  "scale": 2.2,
   "y": 0
  },
  "116": {
@@ -626,7 +626,7 @@
   "fromObj": false,
   "mean": 0.142,
   "animated": true,
-  "scale": 2.6,
+  "scale": 2.34,
   "y": 0
  }
 }

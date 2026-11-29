@@ -31,6 +31,8 @@ export class LoadingScreen {
   private readonly percent: HTMLElement;
   private shown = false;
   private value = 0;
+  private from = 0;
+  private to = 1;
   private last = 0;
   private fade: ReturnType<typeof setTimeout> | null = null;
 
@@ -53,6 +55,8 @@ export class LoadingScreen {
     // no pointer on the picture: it is nothing to click on, and the pointer would sit on the percentage
     document.documentElement.classList.add("loading-on");
     this.value = 0;
+    this.from = 0;
+    this.to = 1;
     this.percent.textContent = "0%";
     // a screen that is still up or fading out from the last map keeps its picture, a second one would flash by
     const visible = this.element.classList.contains("on");
@@ -82,10 +86,16 @@ export class LoadingScreen {
     return img;
   }
 
+  /** The work that follows fills only the part `from` to `to` of the bar (what comes before it, a measure of the whole world, has the rest); `show` and `hide` put it back to the whole. */
+  window(from: number, to: number): void {
+    this.from = from;
+    this.to = to;
+  }
+
   /** Sets the share of the work that is done (0 to 1). The percentage never goes back. */
   set(fraction: number): void {
     if (!this.shown) return;
-    const pct = Math.max(this.value, Math.min(100, Math.floor(fraction * 100)));
+    const pct = Math.max(this.value, Math.min(100, Math.floor((this.from + (this.to - this.from) * fraction) * 100)));
     if (pct === this.value) return;
     this.value = pct;
     this.percent.textContent = `${pct}%`;
@@ -108,6 +118,7 @@ export class LoadingScreen {
   /** Shows 100 %, waits a moment like the old game (`lingerMs`) and takes the screen down. */
   async hide(lingerMs = LINGER_MS): Promise<void> {
     if (!this.shown) return;
+    this.window(0, 1);
     this.set(1);
     if (lingerMs > 0) await new Promise((r) => setTimeout(r, lingerMs));
     this.shown = false;

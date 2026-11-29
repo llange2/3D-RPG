@@ -15,11 +15,12 @@ import { AudioManager } from "../audio/audio";
 import { LAYER, Rng, rngFor, seedFromString } from "../core/rng";
 import { parseRuleset } from "../core/ruleset";
 import { BREATH_EVERY, BREATH_MOUTHS } from "../render/breath";
+import { AURA_REACH, MONSTER_AURAS } from "../render/monsterFx";
 import { FANTASTIC_GEN_VERSION, GEN_VERSION } from "../core/version";
 import { OVERWORLD_THEMES } from "../data/overworld-themes";
 import { endFlag, isEndBoss, ringBlocked } from "../actions/quests";
 import { colorHex, simulateCrystals, type PlacedCrystal, type WallNode } from "../actions/crystals";
-import { crystalFlag, crystalsIn, nextCrystalSeq, sceneOf, wallNodesOf } from "./crystalPlay";
+import { crystalFlag, crystalMarks, crystalsIn, nextCrystalSeq, sceneOf, wallNodesOf } from "./crystalPlay";
 import { CRYSTAL_HOLDER } from "../data/quest-table";
 import { CRYSTAL_MID } from "../render/crystalLook";
 import { ALIGNMENTS, KING_GREETING, guardsOf, type Alignment } from "../data/castles";
@@ -118,7 +119,7 @@ import { SKULL_MISER_MET,clueFlag, hintHeardFlag, lockSeenFlag, placeSegments, r
 import { capybaraSpot, overworldMascotSpots, townMascotSpot, type MascotSpot } from "../world/mascots";
 import { START_TOWN_ID, innStart, portalStart } from "../actions";
 import { scaledGold, scaledXp } from "../actions/rewardScale";
-import { rewardScaleFor } from "../actions/rewardMeasure";
+import { measureWorldSteps, rewardScaleOf } from "../actions/rewardMeasure";
 import { cureEffects, protectionEffect } from "../ui/avatarFx";
 import { preloadPortraits } from "../ui/portraitSheets";
 import { cursorStepped, setCursorFade, tooltipBesidePointer } from "../ui/cursor";
@@ -180,7 +181,9 @@ const CAMPAIGN_OUTSIDE = "outside";
 const LOAD_DATA = 0.1;
 const LOAD_MONSTERS = 0.2;
 const LOAD_MODELS = 0.5;
-const LOAD_BUILT = 0.6;
+const LOAD_BUILT = 0.6;
+/** The share of the loading bar that the reward measure of a new world takes (`measureRewards`). */
+const LOAD_MEASURED = 0.6;
 /** The monsters of the new map are in the scene (the wait for their models is 60 to 70 %); the rest is the wait for the scene to draw. */
 const LOAD_MONSTERS_IN = 0.7;
 
@@ -671,7 +674,7 @@ export class Game {
     this.state = newGameState(seed, start, size, dungeons, ruleset);
     // bug_fix_59, points 4 and 6: the world pays what a default world pays (gold, experience, attribute and resistance points). The measure builds every place once (a few seconds, behind the loading screen of
     // the new game); the tools and the tests that start a game without the title screen keep the plain tables (`scaled` false)
-    if (scaled) this.state.scale = rewardScaleFor(this.world);
+    if (scaled) this.state.scale = await this.measureRewards();
     // a new game begins in Starthaven, on the street in front of the inn, with the back to its door
     const town = inTown ? this.world.poiById(START_TOWN_ID) : null;
     if (town) {
@@ -683,6 +686,27 @@ export class Game {
     this.over = false;
     await this.beginPlay();
     this.ui.log(inTown ? `A new ${WORLD_SIZES[size].label.toLowerCase()} world: seed "${seed}". You stand on a street of Starthaven, in front of the inn.` : `A new ${WORLD_SIZES[size].label.toLowerCase()} world: seed "${seed}". Starthaven lies just ${{ N: "north", E: "east", S: "south", W: "west" }[start.facing]} of you.`, "info");
+  }
+
+  /**
+   * The reward factors of a new world: the measure of every place takes ten to forty seconds, so it runs in pieces and the loading screen shows how far it is (bug_fix_88: the bar stood at 0 % until it was done).
+   * The measure takes the first `LOAD_MEASURED` of the bar, building the first scene the rest.
+   */
+  private async measureRewards(): Promise<ReturnType<typeof rewardScaleOf>> {
+    const loading = this.ui.loading;
+    loading.window(0, LOAD_MEASURED);
+    const steps = measureWorldSteps(this.world);
+    let last = performance.now();
+    for (let next = steps.next(); ; next = steps.next()) {
+      if (next.done) {
+        loading.window(LOAD_MEASURED, 1);
+        return rewardScaleOf(next.value);
+      }
+      // the browser draws only when the work lets it: about every 80 ms the share goes up and a frame is waited for
+      if (performance.now() - last < 80) continue;
+      await loading.step(next.value);
+      last = performance.now();
+    }
   }
 
   private async loadFromFile(file: ReturnType<typeof readSave> & object): Promise<void> {
@@ -2101,6 +2125,7 @@ export class Game {
     const progress = this.state.campaign!.progress;
     this.audio.playMusic(serviceMusic(service));
     this.audio.play(9001);
+    this.setShopOpen(true);
     await openService(this.ui, service, {
       party: this.state.party,
       world: this.world,
@@ -2129,6 +2154,7 @@ export class Game {
         return `${intro}\n${RUMORS[rng.int(RUMORS.length)]}`;
       },
     });
+    this.setShopOpen(false);
     this.audio.playMusic(rt.map.theme.music);
     this.save("auto");
   }
@@ -3442,6 +3468,12 @@ export class Game {
     this.refresh();
   }
 
+  /** The cells the maps mark with a question mark and "Crystal": the crystals that stand in this place and the ones that lie on its floor (bug_fix_88). */
+  private crystalMarks(): Map<string, string> {
+    if (this.mode !== "interior" || !this.interior || this.interior.campaign) return new Map();
+    return crystalMarks(this.crystalSet, this.lootHere(), CRYSTAL_HOLDER);
+  }
+
   /** The place has the crystal paths of quest_8 (quest document 1.10). */
   private inCrystalPlace(): boolean {
     return this.mode === "interior" && this.interior?.map.dungeon?.quest === "quest_8";
@@ -3922,6 +3954,7 @@ export class Game {
     const rt = this.interior;
     this.audio.playMusic(serviceMusic(kind));
     this.audio.play(9001);
+    this.setShopOpen(true);
     await openService(this.ui, kind, {
       party: this.state.party,
       world: this.world,
@@ -3943,6 +3976,7 @@ export class Game {
       // the guild houses of the endless world only let members in; the membership is sold by the guild apprentice who stands in the streets of the town
       membershipFrom: "The guild's apprentice, a young person with a heavy book, stands somewhere in the streets of this town. They sell the membership.",
     });
+    this.setShopOpen(false);
     this.audio.playMusic(rt?.map.theme.music ?? 2);
     this.save("auto");
   }
@@ -4295,6 +4329,15 @@ export class Game {
       this.breathClock.set(b.uid, left);
     }
     for (const uid of [...this.breathClock.keys()]) if (!seen.has(uid)) this.breathClock.delete(uid);
+  }
+
+  /** What the monsters of `MONSTER_AURAS` throw off their bodies (flames, drops of lava, clouds of cold, drops and bubbles of acid, wisps), for the ones within `AURA_REACH` of the party. */
+  private auraFx(dt: number): void {
+    if (this.mode === "title") return;
+    for (const b of this.monsters.bodies(MONSTER_AURAS)) {
+      if (Math.hypot(b.x - this.player.x, b.z - this.player.z) > AURA_REACH) continue;
+      for (const kind of MONSTER_AURAS[b.defId] ?? []) this.effects.aura(kind, b, dt);
+    }
   }
 
   /** Runs `run` after `seconds` unless the scene has changed by then. */
@@ -5371,6 +5414,7 @@ export class Game {
     const traps = this.trapsShown();
     const eye = false;
     const events = interior ? [] : this.overworldEvents();
+    const crystals = interior ? this.crystalMarks() : new Map<string, string>();
     // only a party with the Cartographer talent has a map to read (35th playtest): the big map stays black, the minimap beside the cards is there for everybody. The campaign keeps its old rules.
     const blank = !this.state.campaign && !this.state.party.talents.includes("talent_cartographer");
     // 52nd playtest, point 8: the outside map zoomed far out is drawn from a picture of the whole world, made now in the background (the game stands still while the map is open)
@@ -5389,7 +5433,7 @@ export class Game {
         return;
       }
       if (interior) {
-        drawInteriorMap(canvas, interior.map, interior.content, this.state.explored, this.state.opened, this.player.tx, this.player.ty, this.player.facing, monsters, view.cells, traps, view, this.minimapIcons, eye, detect);
+        drawInteriorMap(canvas, interior.map, interior.content, this.state.explored, this.state.opened, this.player.tx, this.player.ty, this.player.facing, monsters, view.cells, traps, view, this.minimapIcons, eye, detect, crystals);
       } else {
         drawOverworldMap(canvas, this.world, this.state.explored, this.player.tx, this.player.ty, this.player.facing, monsters, view.cells, eye, view, this.minimapIcons, detect, events, overview);
       }
@@ -5403,7 +5447,7 @@ export class Game {
       drawMarks();
     };
     draw();
-    const legend = blank ? [] : interior ? interiorLegend(interior.map, interior.content, traps.size > 0, this.state.opened, eye) : OVERWORLD_LEGEND;
+    const legend = blank ? [] : interior ? interiorLegend(interior.map, interior.content, traps.size > 0, this.state.opened, eye, crystals.size > 0) : OVERWORLD_LEGEND;
     let removeKeys = () => undefined as void;
     await this.ui.panel((close, root) => {
       const tip = h("div", { class: "map-tip hud-hide" });
@@ -5435,7 +5479,7 @@ export class Game {
           return;
         }
         const text = interior
-          ? describeInteriorCell(interior.map, interior.content, this.state.explored, this.state.opened, cx, cy, monsters, traps, this.state.party.talents.includes("talent_perceptive"), eye)
+          ? describeInteriorCell(interior.map, interior.content, this.state.explored, this.state.opened, cx, cy, monsters, traps, this.state.party.talents.includes("talent_perceptive"), eye, crystals)
           : describeOverworldTile(this.world, this.state.explored, cx, cy, monsters, events);
         const me = here();
         const atParty = cx === me.x && cy === me.y;
@@ -6079,6 +6123,15 @@ export class Game {
 
   // ---------------------------------------------------------------- ambient sound
 
+  /** A service window (inn, smithy, temple, ...) is open: the sounds of the street stay quiet. */
+  private shopOpen = false;
+
+  private setShopOpen(open: boolean): void {
+    if (this.shopOpen === open) return;
+    this.shopOpen = open;
+    this.updateAmbient();
+  }
+
   /**
    * Background sounds around the party. Campaign maps carry sound cells (`s` the sound, `sp` how far it carries); the closest
    * source of each sound counts and its volume falls off linearly to zero at that distance, as in the old `ambient_sound`
@@ -6087,6 +6140,11 @@ export class Game {
    */
   private updateAmbient(): void {
     const levels = new Map<number, number>();
+    // inside a shop the fountain and the birds of the street are not heard (bug_fix_88)
+    if (this.shopOpen) {
+      this.audio.setAmbient(levels);
+      return;
+    }
     const add = (sound: number, distance: number, carries: number) => {
       const volume = Math.max(0, 1 - distance / Math.max(1, carries));
       if (volume > (levels.get(sound) ?? 0)) levels.set(sound, volume);
@@ -6285,7 +6343,7 @@ export class Game {
     const detect = this.detectOn();
     if (this.mode === "interior" && this.interior) {
       const rt = this.interior;
-      drawInteriorMap(canvas, rt.map, rt.content, this.state.explored, this.state.opened, this.player.tx, this.player.ty, this.player.facing, monsters, undefined, this.trapsShown(), undefined, this.minimapIcons, this.eyeOn(), detect);
+      drawInteriorMap(canvas, rt.map, rt.content, this.state.explored, this.state.opened, this.player.tx, this.player.ty, this.player.facing, monsters, undefined, this.trapsShown(), undefined, this.minimapIcons, this.eyeOn(), detect, this.crystalMarks());
     } else {
       drawOverworldMap(canvas, this.world, this.state.explored, this.player.tx, this.player.ty, this.player.facing, monsters, undefined, this.eyeOn(), undefined, this.minimapIcons, detect, this.overworldEvents());
     }
@@ -6364,6 +6422,7 @@ export class Game {
     this.projectiles.update(dt);
     this.poisonFx(dt);
     this.breathFx(dt);
+    this.auraFx(dt);
     this.effects.update(dt);
     this.campaignView.tick(dt);
     this.syncMascots();

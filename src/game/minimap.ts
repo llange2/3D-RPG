@@ -472,7 +472,7 @@ export function knownContent(content: MapContent, opened: ReadonlySet<string>, e
 /**
  * Draws an interior. `traps` (keys `x,y`) are the traps to mark: seen, gone off or found by the Crow (see `Game.trapsShown`). `eye`: Wizard's Eye is on, the whole map shows. `detect`: Detect Monster is on, monsters show wherever they are (the game hands over only the monsters in the viewing cone otherwise, `Game.mappedMonsters`). `icons`: the symbols of the old game; without them the map is coloured squares.
  */
-export function drawInteriorMap(canvas: HTMLCanvasElement, map: InteriorMap, content: MapContent, explored: Explored, opened: Set<string>, px: number, py: number, facing: Facing, monsters: MiniMonster[], cells = MINIMAP_CELLS, traps: ReadonlySet<string> = new Set(), view?: MapView, icons?: MinimapIcons | null, eye = false, detect = false): void {
+export function drawInteriorMap(canvas: HTMLCanvasElement, map: InteriorMap, content: MapContent, explored: Explored, opened: Set<string>, px: number, py: number, facing: Facing, monsters: MiniMonster[], cells = MINIMAP_CELLS, traps: ReadonlySet<string> = new Set(), view?: MapView, icons?: MinimapIcons | null, eye = false, detect = false, marks: ReadonlyMap<string, string> = new Map()): void {
   const ctx = canvas.getContext("2d")!;
   const s = canvas.width / cells;
   const half = Math.floor(cells / 2);
@@ -523,6 +523,8 @@ export function drawInteriorMap(canvas: HTMLCanvasElement, map: InteriorMap, con
         if (mark) icons.drawSymbol(ctx, mark.symbol, left, top, Math.ceil(s), Math.ceil(s), mark.used ? 0.4 : 1);
         if (x === map.exit.x && y === map.exit.y) icons.drawSymbol(ctx, "exit", left, top, Math.ceil(s));
         if (traps.has(`${x},${y}`)) icons.drawSymbol(ctx, "trap", left, top, Math.ceil(s));
+        // a crystal of quest_8 that stands or lies here (bug_fix_88): the old question mark of the things to find
+        if (marks.has(`${x},${y}`)) icons.drawSymbol(ctx, "event", left, top, Math.ceil(s));
         continue;
       }
       let color = cell === CELL.FLOOR ? "#8a7a5a" : cell === CELL.BUILDING ? "#5a4a3a" : "#2a2420";
@@ -535,6 +537,7 @@ export function drawInteriorMap(canvas: HTMLCanvasElement, map: InteriorMap, con
         color = (a && opened.has(a.uid) ? "#555" : ACTION_COLOR[act]) ?? color;
       }
       if (x === map.exit.x && y === map.exit.y) color = "#7ed0ff";
+      if (marks.has(`${x},${y}`)) color = "#ffd54a";
       ctx.fillStyle = color;
       ctx.fillRect(left, top, Math.ceil(s), Math.ceil(s));
       if (traps.has(`${x},${y}`)) {
@@ -647,9 +650,12 @@ const INTERIOR_LEGEND: (LegendEntry & { when: (map: InteriorMap, content: MapCon
 ];
 
 /** `traps`: the map marks traps just now, so the legend names them. */
-export function interiorLegend(map: InteriorMap, content: MapContent, traps = false, opened: ReadonlySet<string> = new Set(), eye = false): LegendEntry[] {
+export function interiorLegend(map: InteriorMap, content: MapContent, traps = false, opened: ReadonlySet<string> = new Set(), eye = false, crystals = false): LegendEntry[] {
   const known = knownContent(content, opened, eye);
-  return INTERIOR_LEGEND.filter((e) => e.when(map, known, traps)).map(({ color, label, icon }) => ({ color, label, ...(icon ? { icon } : {}) }));
+  const rows = INTERIOR_LEGEND.filter((e) => e.when(map, known, traps)).map(({ color, label, icon }) => ({ color, label, ...(icon ? { icon } : {}) }));
+  // the crystals the party has set down or left on the floor (quest_8) wear the question mark as well
+  if (crystals) rows.splice(rows.findIndex((r) => r.label === "Used up (dimmed)"), 0, { color: "#ffd54a", label: "Crystal that stands or lies here", icon: { symbol: "event" } });
+  return rows;
 }
 
 /** What a trap is called on the map. */
@@ -726,11 +732,13 @@ export function describeOverworldTile(world: World, explored: Explored, x: numbe
 }
 
 /** What is in a cell of an interior map (only for cells the party has seen). */
-export function describeInteriorCell(map: InteriorMap, content: MapContent, explored: Explored, opened: Set<string>, x: number, y: number, monsters: MiniMonster[], traps: ReadonlySet<string> = new Set(), perceptive = false, eye = false): string | null {
+export function describeInteriorCell(map: InteriorMap, content: MapContent, explored: Explored, opened: Set<string>, x: number, y: number, monsters: MiniMonster[], traps: ReadonlySet<string> = new Set(), perceptive = false, eye = false, marks: ReadonlyMap<string, string> = new Map()): string | null {
   if (x < 0 || y < 0 || x >= map.width || y >= map.height) return null;
   if (!eye && !explored.has(`in:${map.key}`, y * map.width + x)) return null;
   content = knownContent(content, opened, eye);
   if (monsters.some((m) => m.x === x && m.y === y)) return "Monster";
+  const marked = marks.get(`${x},${y}`);
+  if (marked) return marked;
   const a = content.actions.find((c) => c.x === x && c.y === y && !heapGone(c, opened));
   if (a && traps.has(`${x},${y}`)) return trapLabel(a);
   if (a) {
