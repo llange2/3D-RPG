@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_RULESET, parseRuleset } from "../../src/core/ruleset";
-import { FANTASTIC_MONSTER_MODELS } from "../../src/data/monster-models";
+import { FANTASTIC_MONSTER_MODELS, FANTASTIC_REPLACEMENT_MODELS } from "../../src/data/monster-models";
 import { BREATH_EVERY, BREATH_MOUTHS } from "../../src/render/breath";
 import { FANTASTIC_GEN_VERSION } from "../../src/core/version";
 import { FANTASTIC_BOSS_PAIRS, bossPairsOf, BOSS_PAIRS } from "../../src/data/quest-table";
@@ -131,7 +131,8 @@ describe("the same seed, the same world", () => {
     for (const ruleset of ["classic", "fantastic"] as const) {
       const world = new World("monster12-show", "small", "default", ruleset);
       const map = generateInterior(world, world.poiById(SHOWCASE_ID)!);
-      expect(map.showcase!.monsters.map((m) => m.defId).sort((a, b) => a - b)).toEqual([...monsterIdsOf(ruleset)]);
+      // (every monster twice since 1.3.2: standing and attacking)
+      for (const attack of [false, true]) expect(map.showcase!.monsters.filter((m) => m.attack === attack).map((m) => m.defId).sort((a, b) => a - b)).toEqual([...monsterIdsOf(ruleset)]);
     }
   });
 });
@@ -220,7 +221,8 @@ describe("the models of Fantastic Islands", () => {
   const registry = JSON.parse(readFileSync("public/assets-packs/fantastic/models.monsters.original.json", "utf-8")) as Record<string, { file: string; scale: number; animated: boolean; bounds: number[] }>;
 
   it("has a model for each of the 25 monsters, in the pack only, with the scale of the table", () => {
-    expect(Object.keys(registry).map(Number).sort((a, b) => a - b)).toEqual(FANTASTIC_MONSTER_IDS);
+    // (and, since 1.3.2, the new models of Classic's monsters 1 to 26: `FANTASTIC_REPLACEMENT_MODELS`)
+    expect(Object.keys(registry).map(Number).sort((a, b) => a - b)).toEqual([...Object.keys(FANTASTIC_REPLACEMENT_MODELS).map(Number), ...FANTASTIC_MONSTER_IDS]);
     for (const id of FANTASTIC_MONSTER_IDS) {
       const entry = registry[String(id)]!;
       expect(pack.files, MONSTERS[id]!.name).toContain(entry.file);
@@ -231,16 +233,17 @@ describe("the models of Fantastic Islands", () => {
     }
   });
 
-  it("keeps the four figures without a skeleton static and the others animated", () => {
-    const stat = Object.entries(registry).filter(([, e]) => !e.animated).map(([id]) => Number(id));
-    expect(stat.sort((a, b) => a - b)).toEqual([93, 94, 97, 114]);
+  it("keeps the three figures without a skeleton static and the others animated (the Rime Wolf has a rig since 1.3.2)", () => {
+    const stat = Object.entries(registry).filter(([id, e]) => !e.animated && Number(id) > 91).map(([id]) => Number(id));
+    expect(stat.sort((a, b) => a - b)).toEqual([93, 94, 114]);
   });
 
   it("brings the new Capybara without a rig, and no file of Classic is replaced", () => {
     expect(pack.files).toContain("models-original/obj_capybara.glb");
     const classic = new Set(readdirSync("public/assets/models-original").map((f) => `models-original/${f}`));
-    // the Capybara is the one file the pack has that Classic has too (the pack's version of it); the monsters are new
-    expect(pack.files.filter((f) => f.endsWith(".glb") && classic.has(f))).toEqual(["models-original/obj_capybara.glb"]);
+    // the Capybara and the new models of Classic's monsters 1 to 26 (1.3.2) are the files the pack has that Classic has too (the pack's version of them: the pack is read first, Classic's file stays as it is); the 25 monsters of the extension are new
+    const same = ["models-original/obj_capybara.glb", ...Object.keys(FANTASTIC_REPLACEMENT_MODELS).map((id) => `models-original/monster_${id}.glb`)].sort();
+    expect(pack.files.filter((f) => f.endsWith(".glb") && classic.has(f)).sort()).toEqual(same);
   });
 
   it("breathes cold only from the frost wolf and the frost wyrm", () => {

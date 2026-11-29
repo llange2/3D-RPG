@@ -7,15 +7,16 @@ import { CRYSTAL_SCALE, FLOOR_HOLDER_SCALE } from "../render/crystalLook";
 import { MAP_ITEMS, MONSTERS, monsterIdsOf } from "../data/tables";
 import type { Ruleset } from "../core/ruleset";
 import { Builder } from "./builder";
-import type { InteriorMap, LightLine, ShowcaseLayout } from "./types";
+import type { InteriorMap, ShowcaseLayout } from "./types";
 
 /**
- * The debug showcase (Esc > Debug > Teleport to Level, the first entry): one dark dungeon hall in which every monster, every person and every object of the
- * game stands on a cell of its own, none of them with a function, so that all lights and all models can be seen at a glance (31st playtest).
+ * The debug showcase (Esc > Debug > Teleport to Level, the first entry): an entrance hall with portals (1.3.2; before, one hall held everything and lines of light and a torch lit it).
+ * Portal 1 leads to the objects, the next ones to the monsters ten at a time in the order of their names (each of them twice: standing, and attacking in a loop), the last to the
+ * people. The cell in front of every portal names what lies behind it (the line at the bottom left). Everything stands on a cell of its own, none of it with a function.
  *
  * THE RULE: everything that is new in the game is shown here. A new monster is a row of the monster table and a new person a row of `PERSONAS`; a new old
  * item is a row of `item-models.json` with a model; they come in by themselves (`tests/unit/showcase.test.ts` checks it). A model that no item stands for
- * (an `obj_*` model of the interior view) has to be added to `SHOWCASE_EXTRAS` by hand. A new light belongs in `render/lamps.ts` and needs nothing else.
+ * (an `obj_*` model of the interior view) has to be added to `SHOWCASE_EXTRAS` by hand. A light that belongs to an object or a monster (`render/lamps.ts`) shows with it.
  */
 
 export const SHOWCASE_ID = "showcase";
@@ -91,13 +92,15 @@ function slots(count: number, y: number, pitch: number, columns: number, x0: num
 }
 
 /**
- * What stands on a cell of the showcase, as a line with the kind, the number and the name ("Monster 12: Goblin"), or null for an empty cell. The game says it when the party
- * steps on the cell or bumps into the object, so that nothing has to be looked up in the tables to name what one sees.
+ * What stands on a cell of the showcase, as a line with the kind, the number and the name ("Monster 12: Goblin (attacking)"), or null for an empty cell. The game says it when the party
+ * steps on the cell or bumps into the object, so that nothing has to be looked up in the tables to name what one sees. The cell in front of a portal says what lies behind it.
  */
 export function showcaseLabelAt(layout: ShowcaseLayout, x: number, y: number): string | null {
   const here = (c: { x: number; y: number }): boolean => c.x === x && c.y === y;
+  const note = layout.notes.find(here);
+  if (note) return note.text;
   const monster = layout.monsters.find(here);
-  if (monster) return `Monster ${monster.defId}: ${MONSTERS[monster.defId]?.name ?? "?"}`;
+  if (monster) return `Monster ${monster.defId}: ${MONSTERS[monster.defId]?.name ?? "?"} (${monster.attack ? "attacking" : "standing"})`;
   const persona = layout.personas.find(here);
   if (persona) return `Person ${persona.persona}: ${PERSONAS[persona.persona]?.file ?? "?"}`;
   const item = layout.items.find(here);
@@ -107,47 +110,83 @@ export function showcaseLabelAt(layout: ShowcaseLayout, x: number, y: number): s
   return null;
 }
 
-/** The showcase map. The party starts at the south end and looks north over the objects (and their lights), the monsters and the people lie beyond. */
+/** How many monsters a room holds (each of them twice: standing in the first row, attacking in the second). */
+export const MONSTERS_PER_ROOM = 10;
+
+/** The monsters of a version in the order of the rooms: by the name the version shows (`MONSTERS[id].name`), ties by number. */
+export function showcaseMonsterOrder(ruleset: Ruleset = "classic"): number[] {
+  const key = (id: number): string => MONSTERS[id]!.name.toLowerCase();
+  return [...monsterIdsOf(ruleset)].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : a - b));
+}
+
+/**
+ * The showcase map: an entrance hall with a row of portals along its north wall (the first to the objects, then one to every ten monsters in the order of their names, the last to
+ * the people), the cell in front of each portal naming what lies behind it, and the rooms south of the hall, each with a portal back. The party starts in the hall and looks north.
+ */
 export function generateShowcase(ruleset: Ruleset = "classic"): InteriorMap {
   const items = showcaseItems();
   const personas = Object.keys(PERSONAS).map(Number).sort((a, b) => a - b);
-  // every monster of the version: Fantastic Islands shows the ones it adds too (`monsterIdsOf` is ascending)
-  const monsters = [...monsterIdsOf(ruleset)];
-  const width = PITCH * COLUMNS + 3;
-  const wideColumns = Math.floor(COLUMNS / (WIDE / PITCH));
+  // every monster of the version: Fantastic Islands shows the ones it adds too
+  const order = showcaseMonsterOrder(ruleset);
+  const groups: number[][] = [];
+  for (let i = 0; i < order.length; i += MONSTERS_PER_ROOM) groups.push(order.slice(i, i + MONSTERS_PER_ROOM));
+  // portal 0: the objects, then the monsters, the last one: the people
+  const portalCount = groups.length + 2;
+  const roomWidth = PITCH * COLUMNS + 3;
+  const width = Math.max(roomWidth, PITCH * portalCount + 3);
 
-  let y = 2;
-  const people = slots(personas.length, y, PITCH, COLUMNS, 2);
-  const beasts = slots(monsters.length, (y = people.next), PITCH, COLUMNS, 2);
-  const big = slots(items.landmarks.length, (y = beasts.next), WIDE, wideColumns, 3);
-  const small = slots(items.ordinary.length + SHOWCASE_EXTRAS.length, (y = big.next), PITCH, COLUMNS, 2);
-  const height = small.next + 3;
+  const layout: ShowcaseLayout = { monsters: [], personas: [], items: [], extras: [], portals: [], notes: [] };
+  const rooms: { x: number; y: number; w: number; h: number }[] = [];
 
-  // the lines of light lie in the free rows south of the last row of objects and along the west wall (objects stand on every second cell from x = 2)
-  const row = small.next - 4;
-  const lines: LightLine[] = [
-    { color: "#22d3ee", points: [{ x: 2, y: row + 1 }, { x: width - 4, y: row + 1 }] },
-    { color: "#e040fb", points: [{ x: 2, y: row + 3 }, { x: 9, y: row + 3 }, { x: 9, y: row + 2 }, { x: 13, y: row + 2 }] },
-    { color: "#ffb020", points: [{ x: 22, y: row + 2 }, { x: 16, y: row + 2 }, { x: 16, y: row + 3 }, { x: 23, y: row + 3 }] },
-    { color: "#4ade80", points: [{ x: 1, y: row + 5 }, { x: 1, y: row - 4 }] },
-  ];
+  // the hall: portals on y = 2 from x = 2 on, the note in front of each on y = 3, the way back lands on y = 4
+  const hall = { x: 1, y: 1, w: width - 2, h: 8 };
+  rooms.push(hall);
+  const mid = width >> 1;
+  const exit = { x: mid, y: hall.y + hall.h - 1 };
+  const spawn = { x: mid, y: exit.y - 1, facing: "N" as const };
+  const portalAt = (i: number): number => 2 + PITCH * i;
 
-  const layout: ShowcaseLayout = {
-    personas: personas.map((persona, i) => ({ persona, ...people.cells[i]! })),
-    monsters: monsters.map((defId, i) => ({ defId, ...beasts.cells[i]! })),
-    items: [...items.landmarks.map((item, i) => ({ item, ...big.cells[i]! })), ...items.ordinary.map((item, i) => ({ item, ...small.cells[i]! }))],
-    extras: SHOWCASE_EXTRAS.map((e, i) => ({ ...e, ...small.cells[items.ordinary.length + i]! })),
-    // the wall torch hangs on the east wall near the party's start (looking west), where its light and smoke show
-    torches: [{ x: width - 2, y: height - 4, bearing: 270 }],
-    lines,
+  /** Opens a room below the last one (a wall row between them): `build` gets its top row and returns the row of the free cell the party arrives on (the portal back stands south of it). */
+  let top = hall.y + hall.h + 1;
+  const room = (index: number, w: number, text: string, build: (top: number) => number): void => {
+    const arrival = build(top);
+    const x = (1 + w) >> 1;
+    const h = arrival + 2 - top;
+    rooms.push({ x: 1, y: top, w, h });
+    // the portal in the hall takes the party to the arrival cell of the room, the one in the room back to the cell below the note
+    layout.portals.push({ x: portalAt(index), y: 2, tx: x, ty: arrival, facing: "N", bearing: 180 });
+    layout.portals.push({ x, y: arrival + 1, tx: portalAt(index), ty: 4, facing: "N", bearing: 0 });
+    layout.notes.push({ x: portalAt(index), y: 3, text });
+    top += h + 1;
   };
 
+  room(0, roomWidth - 2, "Portal 1: Objects", (y0) => {
+    const big = slots(items.landmarks.length, y0 + 1, WIDE, Math.floor(COLUMNS / (WIDE / PITCH)), 3);
+    const small = slots(items.ordinary.length + SHOWCASE_EXTRAS.length, big.next, PITCH, COLUMNS, 2);
+    layout.items.push(...items.landmarks.map((item, i) => ({ item, ...big.cells[i]! })), ...items.ordinary.map((item, i) => ({ item, ...small.cells[i]! })));
+    layout.extras.push(...SHOWCASE_EXTRAS.map((e, i) => ({ ...e, ...small.cells[items.ordinary.length + i]! })));
+    return small.next;
+  });
+  groups.forEach((ids, g) => {
+    const names = ids.map((id) => MONSTERS[id]!.name).join(", ");
+    room(g + 1, PITCH * MONSTERS_PER_ROOM + 1, `Portal ${g + 2}: Monsters ${g + 1} of ${groups.length}: ${names}`, (y0) => {
+      // the monsters of the room stand in the first row (the Alert clip), the same ones in the second row four cells behind it (the attack clip); the party walks between them
+      ids.forEach((defId, i) => {
+        layout.monsters.push({ defId, x: 2 + PITCH * i, y: y0 + 1, attack: false });
+        layout.monsters.push({ defId, x: 2 + PITCH * i, y: y0 + 5, attack: true });
+      });
+      return y0 + 8;
+    });
+  });
+  room(groups.length + 1, roomWidth - 2, `Portal ${groups.length + 2}: People`, (y0) => {
+    const people = slots(personas.length, y0 + 1, PITCH, COLUMNS, 2);
+    layout.personas.push(...personas.map((persona, i) => ({ persona, ...people.cells[i]! })));
+    return people.next;
+  });
+
+  const height = top + 1;
   const b = new Builder(width, height);
-  b.carveRoom([{ x: 1, y: 1, w: width - 2, h: height - 2 }]);
-  // the way out is the cell in the middle of the south wall, the party starts on the one north of it
-  const mid = width >> 1;
-  const exit = { x: mid, y: height - 2 };
-  const spawn = { x: mid, y: height - 3, facing: "N" as const };
+  for (const r of rooms) b.carveRoom([r]);
   const map = b.finish("dungeon", { key: `${SHOWCASE_ID}:0`, tier: 1, theme: INTERIOR_THEMES.dungeon! }, exit, spawn);
   return { ...map, showcase: layout };
 }

@@ -329,7 +329,7 @@ export class InteriorView {
     this.doors.show(map, content, opened, this.owner);
     this.pushCastleGate();
     this.pushStairDoors();
-    this.glow.show(map.showcase?.lines ?? []);
+    this.glow.show([]);
   }
 
   /**

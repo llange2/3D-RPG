@@ -580,6 +580,24 @@ export class MonsterRenderer {
   }
 
   /**
+   * The attack clip over and over (the debug showcase shows every monster once standing and once attacking): nothing ends it, so the monster never goes back to its idle clip.
+   * A model without an attack clip (the static ones) keeps bobbing on its spot.
+   */
+  loopAttack(uid: string): void {
+    const v = this.views.get(uid);
+    if (!v || !v.animated) return;
+    const g = this.group(v, ATTACK_NAMES);
+    if (!g) return;
+    for (const other of v.groups) other.stop();
+    g.start(true);
+    const clip = ATTACK_NAMES.find((n) => g.name.includes(n));
+    v.attackTurn = (clip && ATTACK_TURN[clip]) || 0;
+    for (const m of v.bow) m.setEnabled(clip === "Archery_Shot_1");
+    v.attackUntil = 0;
+    v.walking = false;
+  }
+
+  /**
    * A monster falls: one with a death clip plays it to the end and is removed after it, one without (the static models and some animated
    * ones) is removed at once. `then` runs when it is gone, which is when its loot may appear.
    */

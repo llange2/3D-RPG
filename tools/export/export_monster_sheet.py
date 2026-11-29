@@ -1,4 +1,4 @@
-"""Exports the sheet "Monster" of the user's workbook docs/MONSTER_1.3.xlsx: every number and ability of the monsters.
+"""Exports the sheet "Monster" of the user's workbook docs/MONSTER_1.4.xlsx: every number and ability of the monsters.
 
 The sheet replaces what src/data/raw/MONSTER_DATA.json (from the old g.py) says about a monster; src/data/tables.ts lays the two together.
 Column "entity 9: outside_spawner_hut_xp": a number = the monster has a Monster Hut on the overworld (the number is the XP of burning it
@@ -19,9 +19,11 @@ from pathlib import Path
 import openpyxl
 
 ROOT = Path(__file__).resolve().parents[2]
-SHEET = ROOT / "docs" / "MONSTER_1.3.xlsx"
+SHEET = ROOT / "docs" / "MONSTER_1.4.xlsx"
 OUT = ROOT / "src" / "data" / "monster-sheet.json"
 OUT_FANTASTIC = ROOT / "src" / "data" / "monster-sheet-fantastic.json"
+# the names Fantastic Islands shows instead of Classic's (column "entity 0b", only where it differs): the pack takes them over (tools/assets/build-pack.ts)
+OUT_NAMES = ROOT / "tools" / "assets" / "sources-packs" / "fantastic" / "names.json"
 # the first id that only Fantastic Islands has
 FIRST_FANTASTIC_ID = 92
 
@@ -66,7 +68,7 @@ def main() -> int:
     ws = openpyxl.load_workbook(SHEET, data_only=True)["Monster"]
     head = [c.value for c in ws[1]]
     col = {
-        "name": find(head, "entity 0"),
+        "name": find(head, "entity 0:"),
         "health": find(head, "entity 1:"),
         "armor": find(head, "entity 2:"),
         "speed": find(head, "entity 3:"),
@@ -92,8 +94,10 @@ def main() -> int:
         "level": find(head, "entity 24:"),
     }
     abilities = {key: find(head, text) for text, key in ABILITY_COLUMNS}
+    fantastic_name = find(head, "entity 0b")
     out = {}
     extra = {}
+    names = {}
     for row in ws.iter_rows(min_row=2, values_only=True):
         if row[0] is None:
             continue
@@ -107,13 +111,22 @@ def main() -> int:
             m[key] = isinstance(row[i], str) and row[i].strip().lower() == "x"
         age = row[col["aging"]]
         m["aging"] = 1 if isinstance(age, str) and age.strip().lower() == "x" else number(age)
-        (extra if int(row[0]) >= FIRST_FANTASTIC_ID else out)[str(int(row[0]))] = m
+        if int(row[0]) >= FIRST_FANTASTIC_ID:
+            # (the monsters of the extension have no Classic name: "n/a"; the table's name is their Fantastic Islands name)
+            m["name"] = str(row[fantastic_name]).strip()
+            extra[str(int(row[0]))] = m
+        else:
+            out[str(int(row[0]))] = m
+            shown = row[fantastic_name]
+            if isinstance(shown, str) and shown.strip() and shown.strip() != m["name"]:
+                names[str(int(row[0]))] = shown.strip()
     # the sheet is sorted by XP: the files keep the order they have (so that a changed row is a small diff), a new id comes last
     classic = ordered(out, OUT)
     fantastic = ordered(extra, OUT_FANTASTIC)
     OUT.write_text(json.dumps(classic, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     OUT_FANTASTIC.write_text(json.dumps(fantastic, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"monsters: {len(classic)} (Classic) + {len(fantastic)} (Fantastic Islands)")
+    OUT_NAMES.write_text(json.dumps(dict(sorted(names.items(), key=lambda kv: int(kv[0]))), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"monsters: {len(classic)} (Classic) + {len(fantastic)} (Fantastic Islands), {len(names)} renamed in Fantastic Islands")
     return 0
 
 

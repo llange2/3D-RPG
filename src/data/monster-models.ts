@@ -9,6 +9,10 @@ export interface UserMonsterModel {
   scale: number;
   /** Turns the model about the vertical axis (degrees) when it is built, for a file whose figure does not face +z (every monster model must; check with `tools/dev/check-new-monsters.ts`). */
   rotateY?: number;
+  /** Clips of the file to rename when it is built (`from` -> `to`), for a rig whose clips the renderer does not know (it looks for `Alert`, `Walking`, `Running`, `Dead` and the attack names). */
+  clips?: Readonly<Record<string, string>>;
+  /** An animated file whose origin is the middle of the figure and not its feet: it is lifted by its lowest point when it is built (a static one is lifted by the renderer). */
+  groundIt?: boolean;
 }
 
 /**
@@ -22,7 +26,8 @@ export const FANTASTIC_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>
   94: { file: "new:Cinder_Beetle", scale: 1.2 },
   95: { file: "new:Thorn_Creeper", scale: 1.2 },
   96: { file: "new:Hollow_Scarecrow", scale: 1.3 },
-  97: { file: "new:Rime_Wolf", scale: 1.3 },
+  // (1.3.2: a new file with a rig; its clips are named after the animals they come from, so they are given the names the renderer looks for: the walk, the run, the pounce as the attack, the squat as the idle, the death)
+  97: { file: "new:Rime_Wolf", scale: 1.3, clips: { dog_walk: "Walking", deer_run: "Running", wolf_dead: "Dead", leopard_skill_feipu: "Left_Slash", dog_dog_squat: "Alert" }, groundIt: true },
   98: { file: "new:Ash_Cultist", scale: 1.2 },
   99: { file: "new:Bog_Toad", scale: 1.2 },
   100: { file: "new:Magma_Crawler", scale: 1.2 },
@@ -43,6 +48,40 @@ export const FANTASTIC_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>
   114: { file: "new:Frost_Wyrm", scale: 2, rotateY: 0 },
   115: { file: "new:Treant_King", scale: 2.2 },
   116: { file: "new:Void_Horror", scale: 2.34 },
+};
+
+/**
+ * The models that Fantastic Islands draws in place of those of Classic's monsters 1 to 26 (version 1.3.2, `.ignore/fantastic_island_monsters`, prompts in `docs/MONSTER_2.1_Prompts.md`): new figures with
+ * new names (`names.json` of the pack). Same build as `FANTASTIC_MONSTER_MODELS` (pack only, `--monster=<ids>`); the pack's register is merged over Classic's, so Classic keeps its models. The scales start at
+ * those of the old models and are tuned to the new figures (a skeleton's figure is 1.7 high at scale 1, a static one fills about 1.9).
+ */
+export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterModel>> = {
+  1: { file: "new:Archer", scale: 1.3 },
+  2: { file: "new:Barbarian", scale: 1.6 },
+  3: { file: "new:Black_Knight", scale: 2.2 },
+  4: { file: "new:Water_Imp", scale: 1 },
+  5: { file: "new:Gloom_Prowler", scale: 1.8 },
+  6: { file: "new:Tallow_Husk", scale: 1.1 },
+  7: { file: "new:Rune_Fist", scale: 1 },
+  8: { file: "new:Castle_Guard", scale: 1.4 },
+  9: { file: "new:Moon_Cleric", scale: 1.4 },
+  10: { file: "new:Serpent_Hypnotist", scale: 1.4 },
+  11: { file: "new:Cryo_Spore", scale: 1 },
+  12: { file: "new:Hexed_Jester", scale: 1.4 },
+  13: { file: "new:Cyclops", scale: 1.9 },
+  14: { file: "new:Nightmare_Steed", scale: 1.3 },
+  15: { file: "new:Venom_Homunculus", scale: 1.4 },
+  16: { file: "new:Plague_Locust", scale: 1.5 },
+  17: { file: "new:Stillfang_Viper", scale: 1.3 },
+  18: { file: "new:Rhino_Beetle", scale: 1.1 },
+  19: { file: "new:No_Tail_Rex", scale: 1.6 },
+  20: { file: "new:Dragonkin", scale: 1.4 },
+  21: { file: "new:Bilge_Wyrm", scale: 1.3 },
+  22: { file: "new:Pulse_Sentinel", scale: 1.8 },
+  23: { file: "new:Lunatic_Eye", scale: 0.8 },
+  24: { file: "new:Evil_Ranger", scale: 1.4 },
+  25: { file: "new:Fire_Lizard", scale: 1.6 },
+  26: { file: "new:Blaze_Elemental", scale: 1.7 },
 };
 
 export const USER_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>> = {

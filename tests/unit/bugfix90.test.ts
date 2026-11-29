@@ -1,0 +1,61 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { FANTASTIC_MONSTER_MODELS, FANTASTIC_REPLACEMENT_MODELS } from "../../src/data/monster-models";
+import { BASE_MONSTER_NAMES, MONSTERS, monsterIdsOf } from "../../src/data/tables";
+
+const root = join(__dirname, "../..");
+const json = <T>(...path: string[]): T => JSON.parse(readFileSync(join(root, ...path), "utf-8")) as T;
+
+type Entry = { file: string; scale: number; animated: boolean; bounds: number[]; animations?: string[] };
+
+/** bug_fix_90 (release 1.3.2): new models and names for the classic monsters 1 to 26 in Fantastic Islands, the new Rime Wolf, the new Wolf mascot. */
+describe("bug_fix_90", () => {
+  const pack = json<{ files: string[]; names?: Record<string, string> }>("public", "assets-packs", "fantastic", "pack.json");
+  const registry = json<Record<string, Entry>>("public", "assets-packs", "fantastic", "models.monsters.original.json");
+  const classic = json<Record<string, Entry>>("public", "assets", "models.monsters.original.json");
+  const replaced = Object.keys(FANTASTIC_REPLACEMENT_MODELS).map(Number);
+
+  it("replaces exactly the classic monsters 1 to 26, none of the extension's", () => {
+    expect(replaced).toEqual(Array.from({ length: 26 }, (_, i) => i + 1));
+    for (const id of replaced) expect(FANTASTIC_MONSTER_MODELS[id], `monster ${id}`).toBeUndefined();
+  });
+
+  it("brings a model for each of them to the pack, with the scale of the table, and leaves Classic's models alone", () => {
+    for (const id of replaced) {
+      const entry = registry[String(id)]!;
+      expect(pack.files, `monster ${id}`).toContain(entry.file);
+      expect(existsSync(join(root, "public", "assets-packs", "fantastic", entry.file)), entry.file).toBe(true);
+      expect(entry.scale, `monster ${id}`).toBe(FANTASTIC_REPLACEMENT_MODELS[id]!.scale);
+      // (the pack's file has the path of Classic's and is read first; Classic's own file and register entry stay)
+      expect(existsSync(join(root, "public", "assets", classic[String(id)]!.file))).toBe(true);
+      expect(readFileSync(join(root, "public", "assets-packs", "fantastic", entry.file)).equals(readFileSync(join(root, "public", "assets", classic[String(id)]!.file))), `monster ${id}`).toBe(false);
+    }
+  });
+
+  it("gives the Rime Wolf the clips the renderer looks for, and stands it on the floor", () => {
+    const wolf = registry["97"]!;
+    expect(wolf.animated).toBe(true);
+    for (const clip of ["Walking", "Running", "Alert", "Dead", "Left_Slash"]) expect(wolf.animations, clip).toContain(clip);
+    expect(wolf.bounds[1]).toBeCloseTo(0, 2);
+  });
+
+  it("names the monsters in Fantastic Islands as the workbook's second name column does, in the pack only", () => {
+    const names = json<Record<string, string>>("tools", "assets", "sources-packs", "fantastic", "names.json");
+    expect(pack.names).toEqual(names);
+    expect(Object.keys(names).map(Number).every((id) => id >= 1 && id <= 26)).toBe(true);
+    expect(names["4"]).toBe("Water Imp");
+    expect(names["19"]).toBe("No-Tail-Rex");
+    expect(names["26"]).toBe("Blaze Elemental");
+    // (the table keeps the names of Classic: ids, lamps and the generation read those)
+    expect(MONSTERS[4]!.name).toBe("Bubble Man");
+    expect(BASE_MONSTER_NAMES[26]).toBe("Fire Stalker");
+    for (const id of Object.keys(names).map(Number)) expect(monsterIdsOf("classic")).toContain(id);
+  });
+
+  it("reads the new workbook", () => {
+    for (const file of ["export_monster_sheet.py", "export_spell_sheet.py"]) expect(readFileSync(join(root, "tools", "export", file), "utf-8"), file).toContain("MONSTER_1.4.xlsx");
+    expect(existsSync(join(root, "docs", "MONSTER_1.4.xlsx"))).toBe(true);
+    expect(existsSync(join(root, "docs", "MONSTER_1.3.xlsx"))).toBe(false);
+  });
+});

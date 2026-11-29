@@ -240,16 +240,17 @@ export interface LightLine {
 
 /** Where everything stands in the debug showcase (`interiors/showcase.ts`). Cells are grid cells. */
 export interface ShowcaseLayout {
-  /** Every monster of the table (`defId`) and every person (`persona`, the item number of the old game). */
-  monsters: { defId: number; x: number; y: number }[];
+  /** Every monster of the table (`defId`), twice: standing (`attack` false, the Alert clip) and attacking (`attack` true, the attack clip in a loop). */
+  monsters: { defId: number; x: number; y: number; attack: boolean }[];
+  /** Every person (`persona`, the item number of the old game). */
   personas: { persona: number; x: number; y: number }[];
   /** The old items that have a model (shown as decoration, `item`), and the models of the interior view that no item stands for. */
   items: { item: number; x: number; y: number }[];
   extras: { model: string; scale: number; height?: number; lift?: number; x: number; y: number }[];
-  /** The objects that hang on a wall (the torch of the castles and caves): a floor cell next to the wall and the bearing they look to. */
-  torches: { x: number; y: number; bearing: number }[];
-  /** Lines of light over the floor, on cells that hold nothing else (the test of the showcase checks it). */
-  lines: LightLine[];
+  /** The portals of the entrance hall (to the objects, to the monsters ten at a time, to the people) and the one in every room that leads back: the cell, where it takes the party and the way the model faces. */
+  portals: { x: number; y: number; tx: number; ty: number; facing: Facing; bearing: number }[];
+  /** The text of a cell that has nothing on it but a line for the log: the one in front of each portal of the hall says what lies behind it. */
+  notes: { x: number; y: number; text: string }[];
 }
 
 /**
