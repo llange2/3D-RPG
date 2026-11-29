@@ -14,7 +14,7 @@ import { ALL_EXTENSIONS, EXTTextureWebP } from "@gltf-transform/extensions";
 import { dedup, prune, resample, simplify, weld } from "@gltf-transform/functions";
 import { MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
-import { FANTASTIC_MONSTER_MODELS, USER_MONSTER_MODELS } from "../../src/data/monster-models";
+import { FANTASTIC_MONSTER_MODELS, FANTASTIC_REPLACEMENT_MODELS, USER_MONSTER_MODELS } from "../../src/data/monster-models";
 import { PERSONAS, personaModelId } from "../../src/data/personas";
 import { OLD, OUT, PACK, PACK_SOURCES, ROOT, ensureDir, mb, pool, upToDate } from "./lib";
 
@@ -67,6 +67,10 @@ export interface ModelSpec {
   animated?: boolean;
   /** Take the rig and the clips out of a file that stands as a static prop: it keeps the shape of its bind pose. */
   dropSkin?: boolean;
+  /** Renames clips of the file (`from` -> `to`) to the names the monster renderer looks for (`Walking`, `Running`, `Dead`, `Alert`, an attack name of `ATTACK_NAMES`): the Rime Wolf's file comes with `dog_walk` and `wolf_dead`. */
+  renameClips?: Readonly<Record<string, string>>;
+  /** Lifts the figure so that its lowest point (in the bind pose) is at 0: for an animated file whose origin is its middle, not its feet. */
+  groundIt?: boolean;
   /**
    * Shading of the rebuilt normals. `crease` (the default) smooths what bends gently and keeps edges sharper than `CREASE_ANGLE`, so statues
    * and trees lose the faceted look of the reduced meshes while walls and boxes stay crisp. `flat` shows every triangle, `smooth` averages
@@ -287,6 +291,7 @@ async function processDoc(doc: Document, spec: ModelSpec, profile: ModelProfile)
   doc.setLogger(new Logger(Logger.Verbosity.WARN));
   for (const node of doc.getRoot().listNodes()) if (spec.drop?.includes(node.getName())) node.dispose();
   if (spec.dropFlat) dropFlatTriangles(doc);
+  if (spec.renameClips) for (const anim of doc.getRoot().listAnimations()) anim.setName(spec.renameClips[anim.getName()] ?? anim.getName());
   if (spec.dropSkin) {
     // a figure that stands as a static prop (the Capybara of Fantastic Islands comes with a rig and an idle clip the prop renderer does not play): it keeps its shape as the bind pose has it
     for (const anim of doc.getRoot().listAnimations()) anim.dispose();
@@ -315,6 +320,16 @@ async function processDoc(doc: Document, spec: ModelSpec, profile: ModelProfile)
     ];
     const q = mul([0, sy, 0, cy], mul([sx, 0, 0, cx], [0, 0, sz, cz]));
     for (const scene of doc.getRoot().listScenes()) for (const node of scene.listChildren()) node.setRotation(q);
+  }
+  if (spec.groundIt) {
+    // an animated figure stands with its feet at the origin (the renderer lifts only the static ones): a file that is centred on its middle sinks half into the floor, so its lowest point is brought to 0
+    for (const scene of doc.getRoot().listScenes()) {
+      const lowest = getBounds(scene).min[1];
+      for (const node of scene.listChildren()) {
+        const [x, y, z] = node.getTranslation();
+        node.setTranslation([x, y - lowest, z]);
+      }
+    }
   }
   if (spec.heightfield) heightfieldDoc(doc, spec.heightfield.cells, spec.heightfield.uvSpan);
   if (spec.tint) {
@@ -755,7 +770,7 @@ const S = (key: string, source: string, maxTris: number, texSize = 512, animated
  * Items of the old table whose model the user has replaced by one of their own (`tools/assets/sources/models`): the Castle (44), the Village (47), the
  * Rustic lantern (76), which the generated world uses as `poi_castle`, `poi_town` and `obj_lantern` too, and the Mermaid fountain (89). `rotateY` turns the new model to face as the old one did.
  */
-const REPLACED_ITEMS: Record<number, Pick<ModelSpec, "source" | "rotateY">> = {
+const REPLACED_ITEMS: Record<number, Pick<ModelSpec, "source" | "rotateY" | "dropSkin">> = {
   // the rustic caravan, the dungeon entrance and the pyramid (51st playtest, point 12: the user's upgrades of the old models; `Rustic_Caravan.glb`, `Dungeon_entrance.glb` and `Pyramid.glb`)
   26: { source: "new:Rustic_Caravan.glb" },
   41: { source: "new:Dungeon_entrance.glb" },
@@ -767,7 +782,8 @@ const REPLACED_ITEMS: Record<number, Pick<ModelSpec, "source" | "rotateY">> = {
   76: { source: "new:Rustic lantern (obj_lantern).glb" },
   89: { source: "new:Mermaid_Fountain.glb" },
   // the Wolf mascot of 22. 11. 2026 (item 11: 0.60 x 1.49 x 1.90, 10 148 triangles, long along z). The Blue Mushroom mascot (item 79) keeps its old model: the new file is only the mushroom of the open country (`obj_mushroom_blue`, bug_fix_78)
-  11: { source: "new:Mascot_Wolf.glb" },
+  // (1.3.2: the new file comes with a rig and a squat clip; the mascot stands as a prop, so `dropSkin` keeps its bind pose)
+  11: { source: "new:Mascot_Wolf.glb", dropSkin: true },
   // the cooking pot over a fire (item 71, 22. 11. 2026: 1.63 x 1.90 x 1.63, the fire burns and the pot is hot)
   71: { source: "new:Cauldron_over_campfire.glb" },
   // the power crystal of quest_7 (quest document 1.5): the file has the old model's bounds (0.87 x 2.0 x 0.86), so it takes its place without a size correction
@@ -1075,7 +1091,7 @@ export async function buildMonsters(profile: ModelProfile = "original", only?: R
  */
 export async function buildFantasticMonsters(profile: ModelProfile = "original", only?: ReadonlySet<number>): Promise<Record<number, MonsterModel>> {
   const result: Record<number, MonsterModel> = {};
-  const jobs = Object.entries(FANTASTIC_MONSTER_MODELS)
+  const jobs = Object.entries({ ...FANTASTIC_REPLACEMENT_MODELS, ...FANTASTIC_MONSTER_MODELS })
     .map(([id, m]) => ({ id: Number(id), ...m }))
     .filter((job) => !only || only.has(job.id));
   await pool(jobs, 3, async (job) => {
@@ -1086,7 +1102,7 @@ export async function buildFantasticMonsters(profile: ModelProfile = "original",
     }
     // a file with a skeleton is an animated model (clips, rig); one without is a static model: it keeps its own shape and stands on the floor
     const animated = (await io.readBinary(new Uint8Array(readFileSync(sourcePath(source))))).getRoot().listSkins().length > 0;
-    const info = await buildModel({ ...S(`monster_${job.id}`, source, 3500, 512, animated), ...(job.rotateY !== undefined ? { rotateY: job.rotateY } : {}) }, profile);
+    const info = await buildModel({ ...S(`monster_${job.id}`, source, 3500, 512, animated), ...(job.rotateY !== undefined ? { rotateY: job.rotateY } : {}), ...(job.clips ? { renameClips: job.clips } : {}), ...(job.groundIt && animated ? { groundIt: true } : {}) }, profile);
     if (!info) return;
     result[job.id] = { ...info, animated, scale: job.scale, y: 0 };
   });
@@ -1112,7 +1128,7 @@ if (process.argv[1]?.endsWith("build-models.ts")) {
     // a pack builds only what it names, into its own sources: `--monster=92,93` (the ids of its extension) and/or `--only=obj_capybara` (static models of the table below); never everything
     if (monsterArg === undefined && only === undefined) throw new Error(`--pack=${PACK} needs --monster=<ids> and/or --only=<key prefix>: a pack builds only what it brings`);
     if (monsterArg !== undefined) {
-      const built = await buildFantasticMonsters(profile, new Set(monsterArg === "all" ? Object.keys(FANTASTIC_MONSTER_MODELS).map(Number) : monsterArg.split(",").map(Number)));
+      const built = await buildFantasticMonsters(profile, new Set(monsterArg === "all" ? Object.keys({ ...FANTASTIC_REPLACEMENT_MODELS, ...FANTASTIC_MONSTER_MODELS }).map(Number) : monsterArg.split(",").map(Number)));
       const file = join(OUT, PROFILES[profile].monsterRegistry);
       const previous = existsSync(file) ? (JSON.parse(readFileSync(file, "utf-8")) as Record<string, MonsterModel>) : {};
       ensureDir(file);

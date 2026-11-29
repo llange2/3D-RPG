@@ -3,10 +3,9 @@ import { buildMapContent } from "../../src/actions";
 import { PERSONAS } from "../../src/data/personas";
 import { TORCHLIGHT_ITEM } from "../../src/data/quest-table";
 import { DECO_MODELS } from "../../src/data/wall-deco";
-import { MONSTERS } from "../../src/data/tables";
-import { generateInterior, SHOWCASE_ID, CELL } from "../../src/interiors";
-import { CRYSTAL_EXTRAS, OVERWORLD_EXTRAS, SHOWCASE_EXTRAS, SPACESHIP_EXTRAS, TOWER_EXTRAS, showcaseItems } from "../../src/interiors/showcase";
-import { cellsOfLine } from "../../src/render/glowLineGeometry";
+import { MONSTERS, monsterIdsOf } from "../../src/data/tables";
+import { generateInterior, SHOWCASE_ID, CELL, showcaseLabelAt } from "../../src/interiors";
+import { CRYSTAL_EXTRAS, MONSTERS_PER_ROOM, OVERWORLD_EXTRAS, SHOWCASE_EXTRAS, SPACESHIP_EXTRAS, TOWER_EXTRAS, generateShowcase, showcaseItems, showcaseMonsterOrder } from "../../src/interiors/showcase";
 import { INTERIOR_MODELS } from "../../src/render/interiorView";
 import { ITEM_LAMPS, MONSTER_LAMPS } from "../../src/render/lamps";
 import { World } from "../../src/world/world";
@@ -17,37 +16,46 @@ const map = generateInterior(world, poi);
 const content = buildMapContent(world, poi, map);
 const showcase = map.showcase!;
 
+const ascending = (a: number, b: number): number => a - b;
+const floorAt = (x: number, y: number): boolean => map.cells[y * map.width + x] === CELL.FLOOR;
+
 /**
- * The debug showcase (Esc > Debug > Teleport to Level, first entry): every monster, person and object of the game, none with a function. THE RULE (CLAUDE.md):
- * whatever is new in the game is there. These tests fail when something is not.
+ * The debug showcase (Esc > Debug > Teleport to Level, first entry): an entrance hall with portals to the objects, the monsters (ten at a time, each twice) and the people, none of
+ * it with a function. THE RULE (CLAUDE.md): whatever is new in the game is there. These tests fail when something is not.
  */
 describe("the debug showcase", () => {
-  it("is a place the world knows, a dark dungeon hall", () => {
+  it("is a place the world knows, a dark dungeon", () => {
     expect(poi.id).toBe(SHOWCASE_ID);
     expect(map.theme.id).toBe("dungeon");
     expect(map.theme.open).toBe(false);
   });
 
-  it("shows every monster of the table and every person, each on a floor cell of its own", () => {
-    expect(showcase.monsters.map((m) => m.defId).sort((a, b) => a - b)).toEqual(Object.keys(MONSTERS).map(Number).sort((a, b) => a - b));
-    expect(showcase.personas.map((p) => p.persona).sort((a, b) => a - b)).toEqual(Object.keys(PERSONAS).map(Number).sort((a, b) => a - b));
-    const cells = [...showcase.monsters, ...showcase.personas, ...showcase.items, ...showcase.extras].map((c) => `${c.x},${c.y}`);
+  it("shows every monster of the table twice (standing and attacking) and every person, each on a floor cell of its own", () => {
+    const ids = Object.keys(MONSTERS).map(Number).sort(ascending);
+    expect(showcase.monsters.filter((m) => !m.attack).map((m) => m.defId).sort(ascending)).toEqual(ids);
+    expect(showcase.monsters.filter((m) => m.attack).map((m) => m.defId).sort(ascending)).toEqual(ids);
+    expect(showcase.personas.map((p) => p.persona).sort(ascending)).toEqual(Object.keys(PERSONAS).map(Number).sort(ascending));
+    const things = [...showcase.monsters, ...showcase.personas, ...showcase.items, ...showcase.extras, ...showcase.portals, ...showcase.notes];
+    const cells = things.map((c) => `${c.x},${c.y}`);
     expect(new Set(cells).size).toBe(cells.length);
-    for (const c of [...showcase.monsters, ...showcase.personas, ...showcase.items, ...showcase.extras]) expect(map.cells[c.y * map.width + c.x]).toBe(CELL.FLOOR);
+    for (const c of things) expect(floorAt(c.x, c.y), `${c.x},${c.y}`).toBe(true);
+    // (neither the way out nor the cell the party starts on holds anything)
+    expect(cells).not.toContain(`${map.exit.x},${map.exit.y}`);
+    expect(cells).not.toContain(`${map.spawn.x},${map.spawn.y}`);
   });
 
   it("shows every old item that has a model as an object, and no item that is a person or an effect", () => {
     const { ordinary, landmarks } = showcaseItems();
-    expect(showcase.items.map((i) => i.item).sort((a, b) => a - b)).toEqual([...ordinary, ...landmarks].sort((a, b) => a - b));
-    // every light of the game that belongs to an item is there to be seen
-    // (the wall torch is no item of the old table: it hangs on the east wall, `showcase.torches`)
-    for (const id of Object.keys(ITEM_LAMPS).map(Number)) expect(showcase.items.some((i) => i.item === id) || (id === TORCHLIGHT_ITEM && showcase.torches.length > 0), `item ${id} glows but is not in the showcase`).toBe(true);
+    expect(showcase.items.map((i) => i.item).sort(ascending)).toEqual([...ordinary, ...landmarks].sort(ascending));
+    // every light of the game that belongs to an item is there to be seen (the wall torch is no item of the old table and hangs on no wall here any more: its light is no part of the showcase)
+    for (const id of Object.keys(ITEM_LAMPS).map(Number)) expect(showcase.items.some((i) => i.item === id) || id === TORCHLIGHT_ITEM, `item ${id} glows but is not in the showcase`).toBe(true);
   });
 
-  it("has nothing that does something: plain decoration and the way out", () => {
+  it("has nothing that does something: plain decoration, the portals and the way out", () => {
     expect(content.spawns).toEqual([]);
-    for (const a of content.actions) expect(["decor", "transfer"], a.uid).toContain(a.kind);
-    expect(content.actions.filter((a) => a.kind === "decor")).toHaveLength(showcase.items.length + showcase.torches.length);
+    for (const a of content.actions) expect(["decor", "stairs", "transfer"], a.uid).toContain(a.kind);
+    expect(content.actions.filter((a) => a.kind === "decor")).toHaveLength(showcase.items.length);
+    expect(content.actions.filter((a) => a.kind === "stairs")).toHaveLength(showcase.portals.length);
   });
 
   it("holds every model of the interior view that no item stands for", () => {
@@ -62,18 +70,51 @@ describe("the debug showcase", () => {
     expect(showcase.extras.map((e) => e.model).sort()).toEqual(SHOWCASE_EXTRAS.map((e) => e.model).sort());
   });
 
-  it("lays its lines of light only on floor cells that hold nothing else", () => {
-    expect(showcase.lines.length).toBeGreaterThanOrEqual(4);
-    const taken = new Set([...showcase.monsters, ...showcase.personas, ...showcase.items, ...showcase.extras].map((c) => `${c.x},${c.y}`));
-    taken.add(`${map.exit.x},${map.exit.y}`);
-    taken.add(`${map.spawn.x},${map.spawn.y}`);
-    for (const line of showcase.lines) {
-      expect(line.color).toMatch(/^#[0-9a-f]{6}$/);
-      for (const c of cellsOfLine(line.points)) {
-        expect(map.cells[c.y * map.width + c.x], `${line.color} ${c.x},${c.y}`).toBe(CELL.FLOOR);
-        expect(taken.has(`${c.x},${c.y}`), `${line.color} ${c.x},${c.y} is taken`).toBe(false);
+  it("has no lines of light and no torch", () => {
+    expect(Object.keys(showcase).sort()).toEqual(["extras", "items", "monsters", "notes", "personas", "portals"]);
+  });
+
+  describe("the portals", () => {
+    const monsterPortals = (): number => Math.ceil(showcaseMonsterOrder().length / MONSTERS_PER_ROOM) + 2;
+
+    it("are a row in the hall (the first to the objects, the next to the monsters, the last to the people), each with a way back", () => {
+      const inHall = showcase.portals.filter((p) => p.y === 2);
+      expect(inHall).toHaveLength(monsterPortals());
+      expect(showcase.portals).toHaveLength(inHall.length * 2);
+      expect(inHall.map((p) => p.x)).toEqual(inHall.map((_, i) => 2 + 2 * i));
+      for (const p of showcase.portals) {
+        expect(floorAt(p.tx, p.ty), `${p.x},${p.y} lands on ${p.tx},${p.ty}`).toBe(true);
+        // (the party lands next to a portal, never on one)
+        expect(showcase.portals.some((q) => q.x === p.tx && q.y === p.ty)).toBe(false);
       }
-    }
+      // every portal of the hall has a partner whose way leads back to the cell below the note
+      for (const p of inHall) expect(showcase.portals.some((q) => q.tx === p.x && q.ty === 4 && q.x === p.tx && q.y === p.ty + 1), `way back of ${p.x}`).toBe(true);
+    });
+
+    it("have a note in front of them: Objects first, then the monsters that lie behind, in the order of their names", () => {
+      const inHall = showcase.portals.filter((p) => p.y === 2);
+      for (const p of inHall) expect(showcase.notes.some((n) => n.x === p.x && n.y === p.y + 1), `no note in front of ${p.x}`).toBe(true);
+      expect(showcaseLabelAt(showcase, inHall[0]!.x, 3)).toMatch(/Objects/);
+      const order = showcaseMonsterOrder();
+      const names = order.map((id) => MONSTERS[id]!.name);
+      expect([...names].sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1))).toEqual(names);
+      // portal 2 holds the first ten: they are in its note, and stand in the room that portal leads to, once in each row
+      const first = order.slice(0, MONSTERS_PER_ROOM);
+      const note = showcaseLabelAt(showcase, inHall[1]!.x, 3)!;
+      for (const id of first) expect(note, MONSTERS[id]!.name).toContain(MONSTERS[id]!.name);
+      const [target] = [inHall[1]!];
+      const here = showcase.monsters.filter((m) => m.y > target.ty - 9 && m.y <= target.ty);
+      expect(here.filter((m) => !m.attack).map((m) => m.defId)).toEqual(first);
+      expect(here.filter((m) => m.attack).map((m) => m.defId)).toEqual(first);
+      expect(showcaseLabelAt(showcase, inHall.at(-1)!.x, 3)).toMatch(/People/);
+    });
+
+    it("hold ten monsters per room in a version of Fantastic Islands too, with the names of that version sorted", () => {
+      const all = generateShowcase("fantastic").showcase!;
+      const ids = monsterIdsOf("fantastic");
+      expect(all.monsters.filter((m) => !m.attack).map((m) => m.defId).sort(ascending)).toEqual([...ids].sort(ascending));
+      expect(all.portals.filter((p) => p.y === 2)).toHaveLength(Math.ceil(ids.length / MONSTERS_PER_ROOM) + 2);
+    });
   });
 
   it("names only monsters that exist in its list of glowing ones", () => {

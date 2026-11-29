@@ -28,7 +28,7 @@ import { ARTIFACT_TYPE, ARTIFACT_XP, KEEPERS } from "../data/keepers";
 import { sectionAt } from "../interiors/spaceship";
 import { ENDING_TEXT, TERMINAL_CURSOR, TERMINAL_TEXT, TERMINAL_TITLE } from "../data/ship-texts";
 import { BLACK_CARD, COMPUTER_ITEM, CONSOLE_ITEM, TEMPORAL_ITEM, SECTION_NAMES, ENGINES_FLAG, ENGINE_CRYSTAL_FLAG, LIFE_FLAG, ENGINE_HUM_LEVEL, ENGINE_HUM_SOUND, ORB, ORBS_FOR_KING, PEARL, PEARL_GOLD, PEARL_XP, POWER_CRYSTAL, SKULL, SKULLS_FOR_RING, STORAGE_BAY } from "../data/quest-table";
-import { CONSTANTS, MAP_ITEMS, MONSTERS, QUEST_ITEMS, RIDDLES_MASTER, RUMORS, SPELLS, TEXTS, isUndead, monsterGroup, monsterIdsOf, talentInfo } from "../data/tables";
+import { BASE_MONSTER_NAMES, CONSTANTS, MAP_ITEMS, MONSTERS, QUEST_ITEMS, RIDDLES_MASTER, RUMORS, SPELLS, TEXTS, isUndead, monsterGroup, monsterIdsOf, talentInfo } from "../data/tables";
 import { CELL, FACING_DELTA, SHOWCASE_ID, generateInterior, showcaseLabelAt, hasQuartermaster, planDungeon, type Facing, type InteriorMap } from "../interiors";
 import { inEndRoom } from "../interiors/endRoom";
 import { hasRoundWalls } from "../interiors/roundCorners";
@@ -181,8 +181,8 @@ const CAMPAIGN_OUTSIDE = "outside";
 const LOAD_DATA = 0.1;
 const LOAD_MONSTERS = 0.2;
 const LOAD_MODELS = 0.5;
-const LOAD_BUILT = 0.6;
-/** The share of the loading bar that the reward measure of a new world takes (`measureRewards`). */
+const LOAD_BUILT = 0.6;
+/** The share of the loading bar that the reward measure of a new world takes (`measureRewards`). */
 const LOAD_MEASURED = 0.6;
 /** The monsters of the new map are in the scene (the wait for their models is 60 to 70 %); the rest is the wait for the scene to draw. */
 const LOAD_MONSTERS_IN = 0.7;
@@ -338,7 +338,8 @@ const MONSTER_GLOW: ReadonlyMap<number, MonsterLamp> = new Map(
   monsterIdsOf("fantastic")
     .map((id) => MONSTERS[id]!)
     .flatMap((m) => {
-      const lamp = MONSTER_LAMPS[m.name] ?? FANTASTIC_MONSTER_LAMPS[m.name];
+      // (by the base name: a version may show another one, 1.3.2 renames the Candle Creep, the Carnage Hand and the Fire Stalker in Fantastic Islands)
+      const lamp = MONSTER_LAMPS[BASE_MONSTER_NAMES[m.id]!] ?? FANTASTIC_MONSTER_LAMPS[BASE_MONSTER_NAMES[m.id]!];
       return lamp ? [[m.id, lamp] as [number, MonsterLamp]] : [];
     }),
 );
@@ -1299,7 +1300,11 @@ export class Game {
     for (const m of showcase.monsters) {
       if (!this.monsters.knows(m.defId)) continue;
       const p = this.worldPos(m.x, m.y);
-      void this.monsters.add(`showcase:m${m.defId}`, m.defId, p.x, p.y, p.z);
+      // (every monster stands twice: in the Alert clip, and attacking in a loop once its view is built)
+      const uid = `showcase:m${m.defId}${m.attack ? ":attack" : ""}`;
+      void this.monsters.add(uid, m.defId, p.x, p.y, p.z).then(() => {
+        if (m.attack) this.monsters.loopAttack(uid);
+      });
     }
     for (const s of showcase.personas) {
       const model = personaModelId(s.persona);
