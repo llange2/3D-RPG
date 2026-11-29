@@ -133,6 +133,8 @@ interface View {
   aim: number | null;
   /** The lowest point of the drawn body over the holder's origin, measured with `aim`; unknown until a hit asks (`hitSpot`). */
   feet?: number;
+  /** The drawn body for the particles it throws off (`bodies`): the lowest point over the holder's origin, its height and how far from the middle its skin is; measured once, when its meshes are there. */
+  box?: { feet: number; height: number; radius: number };
 }
 
 /** How a person of a campaign map stands: `yaw` in degrees (Babylon), `idle` the clip it loops. */
@@ -450,27 +452,55 @@ export class MonsterRenderer {
       const sin = Math.sin(turn);
       const cos = Math.cos(turn);
       const scale = v.holder.scaling.x;
-      out.push({ uid, at: { x: v.holder.position.x + mouth.z * scale * sin, y: v.holder.position.y + mouth.y * scale, z: v.holder.position.z + mouth.z * scale * cos }, dir: { x: sin, z: cos }, size: mouth.size * scale });
+      // (model +z is the way the monster faces, model +x lies to its side: the two axes turned with the holder)
+      const side = mouth.x ?? 0;
+      out.push({
+        uid,
+        at: { x: v.holder.position.x + (mouth.z * sin + side * cos) * scale, y: v.holder.position.y + mouth.y * scale, z: v.holder.position.z + (mouth.z * cos - side * sin) * scale },
+        dir: { x: sin, z: cos },
+        size: mouth.size * scale,
+      });
     }
     return out;
   }
 
   /**
-   * The bodies of the living monsters whose model is in `kinds` (`MONSTER_AURAS`), for what they throw off (`Effects.aura`): where they stand, how tall they are and how far from the middle their skin is, all from the
-   * model's own bounds turned into the world with the holder's scale (no mesh has to be measured). A monster that is dying or in another dimension has none.
+   * The bodies of the living monsters whose model is in `kinds` (`MONSTER_AURAS`), for what they throw off (`Effects.aura`): where they stand, how tall they are and how far from the middle their skin is
+   * (`measureBox`). A monster that is dying or in another dimension has none.
    */
   bodies(kinds: ReadonlySet<number> | Readonly<Record<number, unknown>>): (AuraBody & { uid: string; defId: number })[] {
     const out: (AuraBody & { uid: string; defId: number })[] = [];
     const wanted = (id: number): boolean => (kinds instanceof Set ? kinds.has(id) : id in kinds);
     for (const [uid, v] of this.views) {
       if (!wanted(v.defId) || v.dying !== null || v.phased) continue;
-      const [minX, minY, minZ, maxX, maxY, maxZ] = v.info.bounds;
-      const scale = v.holder.scaling.y;
-      // (the skin lies about where the trunk is, not at the tip of the arms: the narrower of the two halves of the box, the depth a little widened)
-      const radius = Math.min(maxX - minX, (maxZ - minZ) * 1.4) * 0.5 * scale * 0.8;
-      out.push({ uid, defId: v.defId, x: v.holder.position.x, z: v.holder.position.z, floor: v.holder.position.y + minY * scale, height: (maxY - minY) * scale, radius });
+      const box = v.box ?? this.measureBox(v);
+      if (!box) continue;
+      v.box = box;
+      out.push({ uid, defId: v.defId, x: v.holder.position.x, z: v.holder.position.z, floor: v.holder.position.y + box.feet, height: box.height, radius: box.radius });
     }
     return out;
+  }
+
+  /**
+   * The box of the body that is drawn, from its meshes (not the weapon and shield in its hands): the models of the old game carry their size in the meshes and the scale together, so the registry's bounds would be wrong
+   * for some of them (the Fire Lizard came out 2 cm tall). Null while no mesh is there yet. The skin lies about where the trunk is, not at the tip of the arms or the tail: the radius is a quarter of the two widths together.
+   */
+  private measureBox(v: View): { feet: number; height: number; radius: number } | null {
+    let lo = Infinity;
+    let hi = -Infinity;
+    let width = 0;
+    let depth = 0;
+    for (const mesh of v.holder.getChildMeshes(false)) {
+      if (!mesh.isEnabled() || mesh.getTotalVertices() === 0 || /:(right|left):/.test(mesh.name)) continue;
+      mesh.computeWorldMatrix(true);
+      const box = mesh.getBoundingInfo().boundingBox;
+      lo = Math.min(lo, box.minimumWorld.y);
+      hi = Math.max(hi, box.maximumWorld.y);
+      width = Math.max(width, box.maximumWorld.x - box.minimumWorld.x);
+      depth = Math.max(depth, box.maximumWorld.z - box.minimumWorld.z);
+    }
+    if (!Number.isFinite(lo) || hi <= lo) return null;
+    return { feet: lo - v.holder.position.y, height: hi - lo, radius: (width + depth) * 0.125 };
   }
 
   /** Where a blow or an arrow hits a monster (`anchor`) and the height of the floor under it: the lowest point of the body that is drawn, so that what flies off it falls to its feet. Null when it has no view. */

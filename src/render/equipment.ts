@@ -158,7 +158,10 @@ export const MIXAMO_GRIP: Record<string, { rotation: readonly [number, number, n
   // the Hollow Scarecrow's scythe (Fantastic Islands): the shaft stands upright in the fist like the staff, the blade above it curving in towards the head, the foot of the shaft on the ground
   // (`SCREEN=1 ROLL=90 VARIANTS="0,1,0:-28,-4,0:0.8" MONSTER=96 PACK=fantastic check-stick.ts`; the scarecrow's fist lies 28 centimetres off the joint's axis, so the shaft is moved across to pass through it)
   // bug_fix_85: 90 % of the size (0.72 instead of 0.8), moved along its own axis by the 8 centimetres its foot would rise, so that it still stands on the ground and the shaft still runs through the fist
-  wpn_scythe: { rotation: [0.9477, 0.1903, -0.1716, 0.1903], position: [-31.43, 8.88, -2.37], scale: 0.72 },
+  // bug_fix_88: the blade points away from the body (it pointed in towards the head) and the shaft stands in the fist (it stood behind the wrist). The shaft is not on the model's own axis (it lies 0.28 model units
+  // to the side of the origin, the blade reaches 0.49 to the other side): the turn by 180 degrees about the shaft is the old rotation times a half turn about the item's y axis, and the position moves by twice that
+  // offset (0.28 * 0.72 * 2, along the item's x axis) so that the shaft stays where it was; then 3 centimetres towards the viewer's side of the fist (`check-stick.ts`, explicit quaternion variants)
+  wpn_scythe: { rotation: [0.1716, 0.1903, 0.9477, -0.1903], position: [3.6, 20.79, -15], scale: 0.72 },
 };
 
 /**

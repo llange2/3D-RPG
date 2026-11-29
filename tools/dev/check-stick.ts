@@ -1,7 +1,8 @@
 /**
  * Tunes how the Evil Ranger (24) holds his staff (bug_fix_79): puts the staff (`wpn_stick`, 1.91 long, its middle at the origin, its long axis along y) into the right hand joint with its
  * middle at the palm plus a shift, its long axis along a direction given in the hand joint's frame, at a given item scale, and takes a screenshot of the Ranger from the front.
- * Several variants (separated by `;`, each `ax,ay,az:shiftX,shiftY,shiftZ:scale`, shift in centimetres) come out side by side in one picture. The printed quaternion and position are the
+ * Several variants (separated by `;`, each `ax,ay,az:shiftX,shiftY,shiftZ:scale`, shift in centimetres) come out side by side in one picture. With four numbers in front of the first colon
+ * (`qx,qy,qz,qw:px,py,pz:scale`) the first part is the quaternion of the item in the joint frame and the second its position in centimetres, as `MIXAMO_GRIP` holds them (bug_fix_88: to move the scythe's shaft without turning it). The printed quaternion and position are the
  * numbers for `MIXAMO_GRIP` in `render/equipment.ts`.
  *
  * Usage: GAME_URL=http://localhost:<port>/ VARIANTS="1,0,0:0,0,0:0.4;0,0,1:0,0,0:0.4" npx tsx tools/dev/check-stick.ts <screenshot folder> <name>
@@ -47,7 +48,16 @@ try {
   for (const v of list) {
     if (v) {
       const [axis, shift, scale] = v as [number[], number[], number[]];
-      const result = await evalJs<string>(`(() => {
+      const result = axis.length === 4
+        ? await evalJs<string>(`(() => {
+        const stick = __game.scene.meshes.find((m) => m.name.startsWith("m:right:") && m.getTotalVertices() > 0);
+        if (!stick) return "no staff mesh";
+        stick.rotationQuaternion = new stick.rotationQuaternion.constructor(${axis.join(",")});
+        stick.position.set(${shift[0]} * 0.01, ${shift[1]} * 0.01, ${shift[2]} * 0.01);
+        stick.scaling.setAll(${scale[0]});
+        return "explicit";
+      })()`)
+        : await evalJs<string>(`(() => {
         const stick = __game.scene.meshes.find((m) => m.name.startsWith("m:right:") && m.getTotalVertices() > 0);
         if (!stick) return "no staff mesh";
         const Q = stick.rotationQuaternion.constructor;

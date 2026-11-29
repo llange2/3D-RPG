@@ -39,8 +39,8 @@ export const FANTASTIC_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>
   111: { file: "new:Magma_Titan", scale: 2.16 },
   112: { file: "new:Storm_Giant", scale: 2.4 },
   113: { file: "new:Elder_Treant", scale: 2.34 },
-  // (bug_fix_88: 0, not missing: the file's root node is turned by 180 degrees, which shows the wyrm's back; 90 showed its side; an explicit 0 undoes the turn so that it faces the party)
-  114: { file: "new:Frost_Wyrm", scale: 2, rotateY: 180 },
+  // (bug_fix_88: 0 turns the wyrm's head to the party and shows its body from the side; 90, the value before, showed the head in profile looking past the party. An explicit 0 counts in the pipeline: it replaces the turn that the file carries on its root node)
+  114: { file: "new:Frost_Wyrm", scale: 2, rotateY: 0 },
   115: { file: "new:Treant_King", scale: 2.2 },
   116: { file: "new:Void_Horror", scale: 2.34 },
 };
