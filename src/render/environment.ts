@@ -56,29 +56,15 @@ export const CEILING_RELIEF: Readonly<Record<string, number>> = {
   blk_cave_ceiling: 0.5,
 };
 
-/** Wall textures that have a 3D wall piece (one per wall face, in front of the flat wall). The cave and the spaceship have none: flat. */
+/** Wall textures that have a 3D wall piece (one per wall face, in front of the flat wall). The castle, the cave and the spaceship have none: flat. */
 export const WALL_MODELS: Readonly<Record<string, string>> = {
   tex_dungeon_wall: "blk_dungeon_wall",
   tex_city_wall: "blk_city_wall",
-  // the castles' and the towers' stone wall (1.3.2, the user's `Towerwall_and_broken_wall2.glb`)
-  tex_fortress_wall: "blk_fort_wall",
 };
 
-/**
- * Wall pieces whose lowest part stands below the floor (the share of the piece's height): the file's bottom edge is a ragged half stone, the piece should begin with its first whole stone.
- * The rest is stretched to the wall's height.
- */
-export const WALL_SINK: Readonly<Record<string, number>> = {
-  // measured on both files: the mortar groove under the first whole stone lies 0.042 above the lowest point of 0.853 (the strip below it is a cut half stone)
-  blk_fort_wall: 0.049,
-  blk_fort_wall_broken: 0.049,
-};
-export const wallSinkOf = (model: string): number => WALL_SINK[model] ?? 0;
-
-/** The wall piece a wall that gave way turns into, by the wall piece it was part of: the dungeon's and the fortress' wall with a hole in it (the city's broken wall stays the old model). */
+/** The wall piece a wall that gave way turns into, by the wall piece it was part of: the dungeon's wall with a hole in it (the city's broken wall stays the old model). */
 export const BROKEN_PIECES: Readonly<Record<string, string>> = {
   blk_dungeon_wall: "blk_dungeon_wall_broken",
-  blk_fort_wall: "blk_fort_wall_broken",
 };
 
 export const floorModelOfTexture = (file: string | null | undefined): { model: string; replacesQuad: boolean } | undefined => FLOOR_MODELS[textureName(file)];

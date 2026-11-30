@@ -16,7 +16,7 @@ import type { StaticModelInfo, TextureCache } from "./assets";
 import { faceOpenYaw } from "./facing";
 import { groundTexture, type FlatTileSet } from "./flatGround";
 import { InteriorDoors } from "./interiorDoors";
-import { BROKEN_PIECES, CEILING_RELIEF, floorModelOfTexture, hasGroundModels, hasWallModels, wallModelOfTexture, wallSinkOf, type Environment } from "./environment";
+import { BROKEN_PIECES, CEILING_RELIEF, floorModelOfTexture, hasGroundModels, hasWallModels, wallModelOfTexture, type Environment } from "./environment";
 import { CELL_SIZE, ceilingDropOf, ceilingWindow, ceilingHeightOf, cellCenterX, cellCenterZ, cellX, cellZ, ceilingModelAt, environmentModels, floorModelAt, meshInterior, modelCeilingCells, modelFloorCells, wallHeightOf, type DoorFrame, type WallPanel } from "./interiorMesher";
 import { DECO_MODELS } from "../data/wall-deco";
 import { ALTAR_SCALE, decoSink, shownItem, themedProp, wallHolderDistance, WALL_HUNG } from "./interiorProps";
@@ -179,12 +179,14 @@ const brokenWallLook =(map: InteriorMap) => (map.theme.id === "cyber" ? undefine
  */
 const FORT_WALL = "tex_fortress_wall";
 const FORT_BROKEN = "blk_fort_wall_broken";
+/** How deep the stretched piece stands across the edge of its cell: the hole's wall and the rubble at its foot (the file is 0.9 deep with the rubble, the wall itself a third of that). */
+const FORT_BROKEN_DEPTH = 0.5;
 /**
- * How deep the stretched piece stands across the edge of its cell. The piece (the broken half of `Towerwall_and_broken_wall.glb`, 1.3.2) is a slab 0.11 deep without rubble; it is stretched 6.8 times
- * in width and 4.9 times in height, so 0.3 keeps its relief about as deep as the walls' texture is drawn, and its outer face lies on the cell's edge like the walls beside it
- * (bug_fix_85: the old piece with its rubble stood a hand's breadth behind them and "jumped" when the wall broke).
+ * bug_fix_85: the wall of `Broken_Fort_wall.glb` is a slab 0.37 deep in the middle of the file's 0.91 (z -0.18 to 0.18), the rubble lies mostly on its -z side. The piece is turned by half a circle, so that
+ * the rubble spills towards the party, and stands with the face of its wall (not the outer end of the rubble) on the cell's edge: before, the hole stood a hand's breadth behind the walls beside it and
+ * "jumped" when the wall broke.
  */
-const FORT_BROKEN_DEPTH = 0.3;
+const FORT_BROKEN_HALF_WALL = 0.18;
 
 /** The model a map needs for its broken walls (loaded with the others, before the first frame). */
 export function brokenWallModelKeys(map: InteriorMap, content: MapContent): string[] {
@@ -644,8 +646,7 @@ export class InteriorView {
       // whatever its own relief (the banners hang a hand's breadth from the wall; a deeper piece cut through them). An end that closes a corner reaches over the notch (`WallPanel.grow`)
       const thick = PANEL_DEPTH;
       const sx = (CELL_SIZE + thick * p.grow.length) / (b[3] - b[0]);
-      const sink = wallSinkOf(p.model) * (b[4] - b[1]);
-      const sy = height / (b[4] - b[1] - sink);
+      const sy = height / (b[4] - b[1]);
       const sz = thick / (b[5] - b[2]);
       // the face looks into the cell: its normal is the opposite of the direction of the wall
       const d = FACING_DELTA[p.dir];
@@ -660,7 +661,7 @@ export class InteriorView {
         cx += FACING_DELTA[side].dx * thick * 0.5;
         cz -= FACING_DELTA[side].dy * thick * 0.5;
       }
-      list.push({ model: p.model, x: cx, y: -(b[1] + sink) * sy, z: cz, rotY: Math.atan2(nx, nz) + PANEL_YAW, scale: sx, scaleXYZ: [sx, sy, sz], atOrigin: true });
+      list.push({ model: p.model, x: cx, y: -b[1] * sy, z: cz, rotY: Math.atan2(nx, nz) + PANEL_YAW, scale: sx, scaleXYZ: [sx, sy, sz], atOrigin: true });
     }
     this.props.setInstances(owner, list);
     this.props.flush();
@@ -794,20 +795,18 @@ export class InteriorView {
 
   private pushBrokenPiece(instances: PropInstance[], map: InteriorMap, alongX: boolean, x: number, z: number, cx: number, cy: number): boolean {
     const fort = map.theme.wall === FORT_WALL;
-    // the castles and the towers show the hole in every environment; in "Full 3D" it stands in the 3D wall like the dungeon's
-    const panelled = hasWallModels(this.environment) && wallModelOfTexture(map.theme.wall) !== undefined;
-    const piece = panelled ? BROKEN_PIECES[wallModelOfTexture(map.theme.wall) ?? ""] : fort ? FORT_BROKEN : undefined;
+    const piece = fort ? FORT_BROKEN : hasWallModels(this.environment) ? BROKEN_PIECES[wallModelOfTexture(map.theme.wall) ?? ""] : undefined;
     const b = piece ? this.staticInfo[piece]?.bounds : undefined;
     if (!piece || !b || !this.props.has(piece)) return false;
-    const thick = fort && !panelled ? FORT_BROKEN_DEPTH : PANEL_DEPTH * 2;
-    // the lowest part of the file stands below the floor (`WALL_SINK`): the piece starts with its first whole stone
-    const sink = wallSinkOf(piece) * (b[4] - b[1]);
+    const thick = fort ? FORT_BROKEN_DEPTH : PANEL_DEPTH * 2;
     const sx = CELL_SIZE / (b[3] - b[0]);
-    const sy = wallHeightOf(map) / (b[4] - b[1] - sink);
+    const sy = wallHeightOf(map) / (b[4] - b[1]);
     const sz = thick / (b[5] - b[2]);
-    const shift = this.brokenWallShift(map, cx, cy, alongX, thick);
+    // the fortress piece stands with the face of its wall on the edge (`FORT_BROKEN_HALF_WALL`), the others with their outer face
+    const shift = this.brokenWallShift(map, cx, cy, alongX, thick, fort ? thick / 2 - FORT_BROKEN_HALF_WALL * sz : 0);
     // the broken side faces the side the slab stands on (the party's): turned by the side, not by the axis alone, which put the hole's slopes towards the pocket when the street lay on the other side
-    instances.push({ model: piece, x: x + shift.dx, y: -(b[1] + sink) * sy, z: z + shift.dz, rotY: Math.atan2(shift.sx, shift.sz), scale: sx, scaleXYZ: [sx, sy, sz], atOrigin: true });
+    // (the fortress piece by half a circle more, bug_fix_85)
+    instances.push({ model: piece, x: x + shift.dx, y: -b[1] * sy, z: z + shift.dz, rotY: Math.atan2(shift.sx, shift.sz) + (fort ? Math.PI : 0), scale: sx, scaleXYZ: [sx, sy, sz], atOrigin: true });
     return true;
   }
 
