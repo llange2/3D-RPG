@@ -4320,21 +4320,21 @@
  },
  "blk_fort_wall_broken": {
   "file": "models-original/blk_fort_wall_broken.glb",
-  "tris": 3199,
-  "bytes": 2101356,
+  "tris": 3200,
+  "bytes": 1808220,
   "bounds": [
-   -0.2199704945087433,
-   -0.4279789924621582,
-   -0.055907998234033585,
-   0.2199704945087433,
-   0.42553699016571045,
-   0.055907998234033585
+   -0.7022719979286194,
+   -0.951710045337677,
+   -0.4584881663322449,
+   0.699508011341095,
+   0.9503791332244873,
+   0.45650994777679443
   ],
   "animations": [],
-  "groundTop": -0.4,
-  "surface": 0.4225,
+  "groundTop": -0.9,
+  "surface": 0.9475,
   "fromObj": false,
-  "mean": 0.461
+  "mean": 0.508
  },
  "poi_castle_ruin": {
   "file": "models-original/poi_castle_ruin.glb",
