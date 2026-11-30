@@ -65,8 +65,14 @@ const DARK_LEVEL = 1.1;
 /** The lowest level a texture may be brought to when it is brighter than the walls it stands in (a fortress frame in a dungeon). */
 const MIN_DARK_LEVEL = 0.3;
 
+/**
+ * Models that are a piece of the flat wall itself (the hole of a castle or tower wall, 30. 11. 2026): they carry the wall's own texture and are lit exactly like the wall quads beside them,
+ * texture at level 1 times the place's tint (`setWallTint`). A prop's texture is only brought to the wall's brightness in grey (`setReference`), which left the piece cold grey among warm walls.
+ */
+const WALL_PIECES: ReadonlySet<string> = new Set(["blk_fort_wall_broken"]);
+
 /** Models that keep one level in every light: the 3D floor was calibrated under the torch, effects are unlit. */
-const FIXED_LEVEL = (key: string): boolean => key === "blk_floor" || key.startsWith("proj_") || key === "ci_92" || QUEST_MODELS.has(key);
+const FIXED_LEVEL = (key: string): boolean => key === "blk_floor" || key.startsWith("proj_") || key === "ci_92" || QUEST_MODELS.has(key) || WALL_PIECES.has(key);
 
 /**
  * The models of the quest keys and key cards. They are drawn unlit: under the torch a key was a dark speck above its golden glow (`GOLD_LAMP`),
@@ -203,6 +209,21 @@ export class PropRenderer {
     for (const e of this.exposed) e.texture.level = this.levelOf(e.day, e.mean);
   }
 
+  /** The tint of the walls of the shown interior (their material's diffuse colour: the theme's ambient colour), or null for white. Applies to the `WALL_PIECES`, also those loaded later. */
+  private wallTint: Color3 | null = null;
+
+  setWallTint(hex: string | null): void {
+    this.wallTint = hex ? Color3.FromHexString(hex) : null;
+    for (const key of WALL_PIECES) this.applyWallTint(key);
+  }
+
+  private applyWallTint(key: string): void {
+    for (const mesh of this.models.get(key)?.meshes ?? []) {
+      const mat = mesh.material;
+      if (mat instanceof StandardMaterial) mat.diffuseColor = this.wallTint ? this.wallTint.clone() : Color3.White();
+    }
+  }
+
   /** The brightness of the walls the objects stand among (`reference`), or null where there is no such thing. */
   setReference(brightness: number | null): void {
     if (this.reference === brightness) return;
@@ -304,6 +325,8 @@ export class PropRenderer {
         if (dim !== undefined) std.diffuseColor = std.diffuseColor.scale(dim);
         const tint = MODEL_TINT[key];
         if (tint) std.diffuseColor = std.diffuseColor.multiply(new Color3(...tint));
+        // like the wall's texture: level 1, the tint comes from the diffuse colour (`setWallTint`)
+        if (WALL_PIECES.has(key) && std.diffuseTexture) std.diffuseTexture.level = 1;
         const stretch = TEXTURE_STRETCH[key];
         if (stretch && std.diffuseTexture) {
           (std.diffuseTexture as Texture).uScale = stretch[0];
@@ -334,6 +357,7 @@ export class PropRenderer {
       buffers: new Map(),
       dirty: false,
     });
+    if (WALL_PIECES.has(key)) this.applyWallTint(key);
   }
 
   /**

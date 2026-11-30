@@ -312,6 +312,8 @@ export class InteriorView {
     this.content = content;
     // the objects are lit like the walls around them (`PropRenderer.setReference`); the hand-built maps mix their own blocks and keep the old levels
     this.props.setReference(map.styles ? null : wallBrightness(map));
+    // the pieces of the flat wall (the hole of a castle or tower wall) are tinted like the wall's material
+    this.props.setWallTint(map.styles ? null : map.theme.ambient);
     this.brokenWalls = new Set(broken);
     this.opened = opened;
     this.owner = `interior:${map.key}`;
@@ -1298,6 +1300,7 @@ export class InteriorView {
   dispose(): void {
     for (const stop of [...this.sinking]) stop();
     this.props.setReference(null);
+    this.props.setWallTint(null);
     this.props.setRise(null);
     this.rise = 0;
     if (this.owner) {
