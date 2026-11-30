@@ -18,7 +18,8 @@ describe("bug_fix_90", () => {
 
   it("replaces exactly the classic monsters 1 to 26 (and four more, bug_fix_91), none of the extension's", () => {
     // (bug_fix_91 added the Ghoul, the Lich, the Mad Dwarf and the Serpent Prophet)
-    expect(replaced).toEqual([...Array.from({ length: 26 }, (_, i) => i + 1), 29, 38, 39, 81]);
+    // (1.3.4 added the Silver Dragon, the Guardian, the Pit Demon, the Devil, Medusa, the Minotaur, the Abyss Kraken, the Curse Witch, the Nightmarish Octopus and the Minotaur King)
+    expect([...replaced].sort((a, b) => a - b)).toEqual([...Array.from({ length: 26 }, (_, i) => i + 1), 29, 33, 34, 38, 39, 41, 42, 43, 45, 50, 77, 81, 84, 85]);
     for (const id of replaced) expect(FANTASTIC_MONSTER_MODELS[id], `monster ${id}`).toBeUndefined();
   });
 
@@ -44,7 +45,10 @@ describe("bug_fix_90", () => {
   it("names the monsters in Fantastic Islands as the workbook's second name column does, in the pack only", () => {
     const names = json<Record<string, string>>("tools", "assets", "sources-packs", "fantastic", "names.json");
     expect(pack.names).toEqual(names);
-    expect(Object.keys(names).map(Number).every((id) => id >= 1 && id <= 26)).toBe(true);
+    // (1.3.4: the workbook's second name column renames monsters up to 91; the 25 of the extension carry their own names in the table)
+    expect(Object.keys(names).map(Number).every((id) => id >= 1 && id <= 91)).toBe(true);
+    expect(names["50"]).toBe("Abyss Kraken");
+    expect(names["37"]).toBe("Colossus Crab");
     expect(names["4"]).toBe("Water Imp");
     expect(names["19"]).toBe("No-Tail-Rex");
     expect(names["26"]).toBe("Blaze Elemental");

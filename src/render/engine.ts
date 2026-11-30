@@ -100,6 +100,8 @@ export function createRenderer(canvas: HTMLCanvasElement, resolution: Resolution
   engine.setHardwareScalingLevel(RESOLUTION_SCALING[resolution]);
   const scene = new Scene(engine);
   scene.skipPointerMovePicking = true;
+  // 1.3.4: the models glow a little from within (`MODEL_AMBIENT` of `props.ts`, the material's ambient colour times this): no surface is ever black, whatever way it faces. Materials without an ambient colour (the world's own) are not affected
+  scene.ambientColor = new Color3(1, 1, 1);
   scene.autoClearDepthAndStencil = true;
   scene.fogMode = Scene.FOGMODE_EXP2;
 

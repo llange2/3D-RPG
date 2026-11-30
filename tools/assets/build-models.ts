@@ -47,6 +47,8 @@ export interface ModelSpec {
   keepNormalMap?: boolean;
   /** Turns the model about the vertical axis (degrees), for a model that was made facing another way than the old one. */
   rotateY?: number;
+  /** Grows the model about its origin by this factor (1.3.4: the user's weapon files come half as long as the old ones, 0.95 against 1.9 high, and the grips of the monsters are measured for the long ones). */
+  scale?: number;
   /** Turns the model about the z axis (degrees) first of all, before `rotateX` and `rotateY`: the bow of the Archer comes out of the modelling tool slanted by 45 degrees. */
   rotateZ?: number;
   /**
@@ -320,6 +322,17 @@ async function processDoc(doc: Document, spec: ModelSpec, profile: ModelProfile)
     ];
     const q = mul([0, sy, 0, cy], mul([sx, 0, 0, cx], [0, 0, sz, cz]));
     for (const scene of doc.getRoot().listScenes()) for (const node of scene.listChildren()) node.setRotation(q);
+  }
+  if (spec.scale !== undefined && spec.scale !== 1) {
+    // the nodes under the scene grow about the origin (translation and scale both), so the model keeps its shape and the grip point of a weapon stays where its own origin is
+    for (const scene of doc.getRoot().listScenes()) {
+      for (const node of scene.listChildren()) {
+        const [tx, ty, tz] = node.getTranslation();
+        const [kx, ky, kz] = node.getScale();
+        node.setTranslation([tx * spec.scale, ty * spec.scale, tz * spec.scale]);
+        node.setScale([kx * spec.scale, ky * spec.scale, kz * spec.scale]);
+      }
+    }
   }
   if (spec.groundIt) {
     // an animated figure stands with its feet at the origin (the renderer lifts only the static ones): a file that is centred on its middle sinks half into the floor, so its lowest point is brought to 0
@@ -790,6 +803,18 @@ const REPLACED_ITEMS: Record<number, Pick<ModelSpec, "source" | "rotateY" | "dro
   67: { source: "new:Power_crystal.glb" },
 };
 
+/**
+ * Items whose model a pack replaces (built with `--pack=<id> --only=ci_<n>`; the pack's register is merged over Classic's, so Classic keeps its own): 1.3.4, Fantastic Islands' lion statue (27) and
+ * obsidian dragon statue (34), the user's files of 30. 11. 2026.
+ */
+const PACK_ITEMS: Record<string, Record<number, Pick<ModelSpec, "source" | "rotateY" | "dropSkin" | "scale">>> = {
+  fantastic: {
+    // (the new lion is 1.9 high against the old 1.6 and the new dragon 1.5 against 2.0 with its wings spread: grown or shrunk to the old height, as the item table's scales are made for it)
+    27: { source: "new:Lion_Statue.glb", scale: 0.85 },
+    34: { source: "new:Obsidian_Dragon_Statue.glb", scale: 1.3 },
+  },
+};
+
 function campaignItemModels(): ModelSpec[] {
   const path = join(ROOT, "src", "data", "item-models.json");
   if (!existsSync(path)) return [];
@@ -803,7 +828,7 @@ function campaignItemModels(): ModelSpec[] {
     const big = [26, 41, 42, 43, 44, 45, 47, 101, 102].includes(n);
     const closeUp = [2, 6, 27, 28, 29, 30, 33, 34, 61, 95].includes(n);
     // the bone pile (70) keeps its 10 000 triangles: its texture is a baked atlas, any simplification (even to 3000) shatters it
-    const spec = { ...S(`ci_${n}`, item.source, n === 70 ? 10000 : closeUp ? 3000 : big ? 1800 : 800, big || closeUp ? 512 : 256), ...REPLACED_ITEMS[n] };
+    const spec = { ...S(`ci_${n}`, item.source, n === 70 ? 10000 : closeUp ? 3000 : big ? 1800 : 800, big || closeUp ? 512 : 256), ...REPLACED_ITEMS[n], ...(PACK ? PACK_ITEMS[PACK]?.[n] : undefined) };
     // the rounded corners of the spaceship: their .mtl points at a path on the author's disk (the outer one at the dungeon ceiling by mistake); both wear the cyber wall
     // (the inner one without its flat caps: they lay in the ceiling and the floor of the curve and showed the wall's texture there)
     specs.push(n === 84 || n === 85 ? { ...spec, texture: "textures/tex_cyber_wall.jpg", ...(n === 84 ? { dropFlat: true } : {}) } : spec);
@@ -999,13 +1024,18 @@ export const STATIC_MODELS: ModelSpec[] = [
   S("wpn_shield2", "Shield 2.glb", 600, 256),
   S("wpn_shield3", "Shield 3.glb", 600, 256),
   S("wpn_axe", "Axe.glb", 600, 256),
-  S("wpn_hammer", "Battle Hammer.glb", 600, 256),
+  // 1.3.4: the Mad Dwarf's hammer is the user's `Hammer.glb` in both versions (0.35 x 0.95 x 0.20, the head on top; grown by 2 it is as long as the old one, which was 2 high, so the grips stay)
+  { ...S("wpn_hammer", "new:Hammer.glb", 2500, 512), scale: 2 },
   // the Archer's bow (the user's file, 8. 11. 2026): it comes slanted, its long axis along (-1, 1) with the belly towards (1, 1); turned by -45 degrees about z it stands upright with the belly towards +x
   { ...S("wpn_bow", "new:Bow.glb", 1500, 512), rotateZ: -45 },
   // the Evil Ranger's staff (the user's file, 22. 11. 2026): 1.91 long, its middle at the origin, its long axis along y, a plain cylinder of 0.05 radius
   S("wpn_stick", "new:Wooden_Stick.glb", 1500, 512),
   // the Hollow Scarecrow's scythe (Fantastic Islands only, the user's file of 27. 11. 2026, built with `--pack=fantastic --only=wpn_scythe`; Classic has no such source and skips it): 0.99 x 2.01 x 0.18, middle at the origin, the shaft along y with the blade at the top
   { ...S("wpn_scythe", "new:Scythe.glb", 2500, 512), modulate: { brightness: 0.62, saturation: 0.55 } },
+  // 1.3.4, Fantastic Islands only (the user's files of 30. 11. 2026, built with `--pack=fantastic --only=wpn_`): the Lich's skull staff (0.30 x 1.90 x 0.36), the Guardian's sapphire sword and the Devil's dagger (both 0.95 long: grown by 2 to the length of the old items)
+  S("wpn_skull_staff", "new:Skull_Staff.glb", 2500, 512),
+  { ...S("wpn_saphire_sword", "new:Saphire_Sword.glb", 2500, 512), scale: 2 },
+  { ...S("wpn_devil_dagger", "new:Devils_Dagger.glb", 2500, 512), scale: 2 },
   // the snakes of Summon Snakes (spell 37, the user's file, 22. 11. 2026): a coil of three snakes, 1.62 high and about 2 across, middle at the origin; a projectile model (`PROJECTILE_MODELS`), so it is loaded with the game
   S("proj_snakes", "new:Snakes.glb", 3000, 512),
   // the insects of Deadly Swarm (spell 49, the user's file, 22. 11. 2026): one flying insect, wings spread, 0.96 x 0.31 x 0.89 around its middle; ten of them fly round the monster, so it keeps 800 triangles
@@ -1043,6 +1073,7 @@ export interface MonsterModel extends ModelInfo {
   weapon?: string;
   grips?: UserMonsterModel["grips"];
   attackTurn?: number;
+  waterline?: number;
 }
 
 /** One model per monster: the animated glb where the old game had one, else the static obj. */
@@ -1111,7 +1142,7 @@ export async function buildFantasticMonsters(profile: ModelProfile = "original",
     const animated = (await io.readBinary(new Uint8Array(readFileSync(sourcePath(source))))).getRoot().listSkins().length > 0;
     const info = await buildModel({ ...S(`monster_${job.id}`, source, 3500, 512, animated), ...(job.rotateY !== undefined ? { rotateY: job.rotateY } : {}), ...(job.clips ? { renameClips: job.clips } : {}), ...(job.groundIt && animated ? { groundIt: true } : {}) }, profile);
     if (!info) return;
-    result[job.id] = { ...info, animated, scale: job.scale, y: 0, ...(job.weapon ? { weapon: job.weapon } : {}), ...(job.grips ? { grips: job.grips } : {}), ...(job.attackTurn !== undefined ? { attackTurn: job.attackTurn } : {}) };
+    result[job.id] = { ...info, animated, scale: job.scale, y: 0, ...(job.weapon ? { weapon: job.weapon } : {}), ...(job.grips ? { grips: job.grips } : {}), ...(job.attackTurn !== undefined ? { attackTurn: job.attackTurn } : {}), ...(job.waterline !== undefined ? { waterline: job.waterline } : {}) };
   });
   return result;
 }

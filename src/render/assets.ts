@@ -34,6 +34,8 @@ export interface MonsterModelInfo extends StaticModelInfo {
   grips?: Partial<Record<"right" | "left", MonsterGrip>>;
   /** The turn (degrees) this model's attack clip is drawn with, in place of `ATTACK_TURN` of the clip's name. */
   attackTurn?: number;
+  /** See `UserMonsterModel.waterline`. */
+  waterline?: number;
 }
 
 /**
