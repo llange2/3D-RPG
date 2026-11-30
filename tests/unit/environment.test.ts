@@ -56,9 +56,9 @@ describe("what each place draws in 3D", () => {
     expect(environmentModels(map("dungeon"), "floor").sort()).toEqual(["blk_dungeon_ceiling", "blk_floor"]);
     expect(environmentModels(map("cave"), "floor").sort()).toEqual(["blk_cave_ceiling", "gndx_dirt"]);
     expect(environmentModels(map("town"), "floor")).toEqual(["blk_city_floor"]);
-    // the castle lies under the open sky: its floor has a model, its walls only in Full 3D (1.3.2, the user's tower wall and its broken variant), and it has no ceiling
+    // the castle lies under the open sky: its floor has a model, its walls stay flat (also in Full 3D), and it has no ceiling
     expect(environmentModels(map("castle"), "floor")).toEqual(["blk_fortress_floor"]);
-    expect(environmentModels(map("castle"), "full").sort()).toEqual(["blk_fort_wall", "blk_fort_wall_broken", "blk_fortress_floor"]);
+    expect(environmentModels(map("castle"), "full")).toEqual(["blk_fortress_floor"]);
     // the dungeon's and the town's walls have a piece (Full 3D), the dungeon's also the one of a wall that gave way; the cave's walls are its rock models
     expect(environmentModels(map("dungeon"), "full").sort()).toEqual(["blk_dungeon_ceiling", "blk_dungeon_wall", "blk_dungeon_wall_broken", "blk_floor"]);
     expect(environmentModels(map("town"), "full").sort()).toEqual(["blk_city_floor", "blk_city_wall"]);
