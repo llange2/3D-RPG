@@ -21,6 +21,11 @@ export interface UserMonsterModel {
   grips?: Partial<Record<"right" | "left", MonsterGrip>>;
   /** The turn (degrees, clockwise seen from above) an attack clip is drawn with so that the shot points at the party (`ATTACK_TURN` of `render/monsters.ts` holds the old Archer's 120): measured as the direction from the draw hand to the bow hand in the clip. */
   attackTurn?: number;
+  /**
+   * A static model that stands in water (the Abyss Kraken, 1.3.4): the share of its height (0 = the lowest point, 1 = the top) at which the water reaches in the deepest position of its bob. The model is sunk by
+   * that much, so the lower edge of its beak stays at the surface and never goes under it. Only where the monster stands at the water height (`WATER_HEIGHT`), not on the floor of the showcase.
+   */
+  waterline?: number;
   /** World scale of the model (the old `anim_scale`). */
   scale: number;
   /** Turns the model about the vertical axis (degrees) when it is built, for a file whose figure does not face +z (every monster model must; check with `tools/dev/check-new-monsters.ts`). */
@@ -113,16 +118,33 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
   },
   21: { file: "new:Bilge_Wyrm", scale: 1.95 },
   22: { file: "new:Pulse_Sentinel", scale: 1.8 },
-  23: { file: "new:Lunatic_Eye", scale: 0.8 },
+  // (1.3.4: the Nightmarish Jellyfish replaces the Lunatic Eye; the file `Lunatic_Eye.glb` is no longer used)
+  23: { file: "new:Nightmarish_Jellyfish", scale: 1.5 },
   // (the staff stands in the fist and leans out, its upper end away from the body)
   24: { file: "new:Evil_Ranger", scale: 1.4, grips: { right: { rotation: [0.8478, 0.3249, 0.4092, -0.0906], position: [0, 6, 0], scale: 0.8 } } },
   25: { file: "new:Fire_Lizard", scale: 1.6 },
   26: { file: "new:Blaze_Elemental", scale: 1.7 },
   // bug_fix_91 (1.3.2): four more of Classic's monsters get new figures in Fantastic Islands (the Ghoul, the Lich, the Mad Dwarf and the Serpent Prophet, Classic's Cult Leader; the user's files `.ignore/029_ghoul.glb`, `038_lich.glb`, `039_mad_dwarf.glb`, `081_serpent_prophet.glb`)
   29: { file: "new:Ghoul", scale: 1.3, rotateY: 45 },
-  38: { file: "new:Lich", scale: 1.4 },
-  39: { file: "new:Mad_Dwarf", scale: 1.0 },
+  // (1.3.4: the Lich holds the user's skull staff, `wpn_skull_staff`, in the right fist)
+  38: { file: "new:Lich", scale: 1.4, weapon: "wpn_skull_staff", grips: { right: { rotation: [0.8478, 0.3249, 0.4092, -0.0906], position: [0, 6, 0], scale: 0.8 } } },
+  // (1.3.4: the user's `Hammer.glb`, held upright by the haft's lower end like the staffs; the old fit left the new hammer's head floating beside him)
+  39: { file: "new:Mad_Dwarf", scale: 1.0, grips: { right: { rotation: [0.8478, 0.3249, 0.4092, -0.0906], position: [4.16, -6.88, 8.93], scale: 0.64 } } },
   81: { file: "new:Serpent_Prophet", scale: 1.4, weapon: "wpn_stick", grips: { right: { rotation: [0.8313, 0.3876, 0.3967, -0.037], position: [0, 6, 0], scale: 0.8 } } },
+  // 1.3.4 (30. 11. 2026, the user's files `.ignore/20261130_monster`; the numbers in their file names are partly wrong, the names are right: `040_Abyss_Kraken` is the Octobeast (50), `075_nightmarish_octopus` the
+  // Eye Master (84), `084_nightmarish_jellyfish` the Evil Eye (23)). Scales start at those of the old models; the figures with a rig are 1.7 high at scale 1, the static ones (dragon, kraken, octopus, jellyfish) fill about 1.
+  33: { file: "new:Silver_Dragon", scale: 4 },
+  // (the Guardian holds the sapphire sword, the Devil the devil's dagger: the grips start at the Castle Guard's sword and are tuned with `tools/dev/check-grip.ts`)
+  34: { file: "new:Guardian", scale: 1.6, weapon: "wpn_saphire_sword", grips: { right: { rotation: [0.7512, 0.6259, 0.1373, 0.1584], position: [18, 6.8, 11], scale: 0.72 } } },
+  41: { file: "new:Pit_Demon", scale: 1.6 },
+  42: { file: "new:Devil", scale: 1.4, weapon: "wpn_devil_dagger", grips: { right: { rotation: [0.7512, 0.6259, 0.1373, 0.1584], position: [22.48, 0.33, 11.58], scale: 0.4 } } },
+  43: { file: "new:Medusa", scale: 1.3 },
+  45: { file: "new:Minotaur", scale: 1.6 },
+  // (the lower edge of the beak lies at 69 % of the model's height, measured in front views; 68 % keeps it a hair above the water at the bottom of the bob)
+  50: { file: "new:Abyss_Kraken", scale: 2.7, waterline: 0.68 },
+  77: { file: "new:Curse_Witch", scale: 1.3 },
+  84: { file: "new:Nightmarish_Octopus", scale: 1.9 },
+  85: { file: "new:Minotaur_King", scale: 1.9 },
 };
 
 export const USER_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>> = {

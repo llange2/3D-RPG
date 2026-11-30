@@ -57,7 +57,13 @@ export const ATTACK_NAMES: readonly string[] = [
   "Sweeping_Kick",
 ];
 
-export const EQUIPMENT_MODELS: readonly string[] = [...Object.values(MODEL_OF_FILE), BOW_MODEL, STICK_MODEL, SCYTHE_MODEL];
+/**
+ * The weapons that only Fantastic Islands' pack has (1.3.4: the Lich's skull staff, the Guardian's sapphire sword, the Devil's dagger): a monster names one in its registry entry (`weapon`),
+ * never in the old table, and Classic's registry has no such model.
+ */
+export const PACK_WEAPON_MODELS: readonly string[] = ["wpn_skull_staff", "wpn_saphire_sword", "wpn_devil_dagger"];
+
+export const EQUIPMENT_MODELS: readonly string[] = [...Object.values(MODEL_OF_FILE), BOW_MODEL, STICK_MODEL, SCYTHE_MODEL, ...PACK_WEAPON_MODELS];
 
 /** The registry key of an old equipment path (`resources/objects/Sword 2.glb`), or null for none or an unknown model. */
 export function equipmentModel(path: string | undefined | null): string | null {

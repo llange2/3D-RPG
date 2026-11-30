@@ -143,9 +143,20 @@ function liftNormals(mesh: Mesh): void {
   mesh.setVerticesData(VertexBuffer.NormalKind, out, false);
 }
 
+/**
+ * 1.3.4: every model (monsters, their weapons, props) glows from within by this share of its own colour, in daylight and under the torch alike: the faces that look away from every light (the back of a
+ * monster, the underside of a chest, an arm in the shadow of the body) stayed black and the figure fell apart into a dark shape with a lit rim. It is the material's ambient colour (the scene's is white,
+ * `createRenderer`), so it is multiplied with the texture and follows `monsterBoost` and the daylight levels. Not for the models that are drawn unlit or that match the flat walls and floors (`NO_GLOW`).
+ */
+export const MODEL_AMBIENT = 0.14;
+
+/** The models that do not glow from within: effects and quest models (drawn unlit already), and the pieces of the ground and the walls (`blk_*`, `gnd*`, `veg_*`, `mtn_*`), whose look is matched to the flat textures round them. */
+const noGlow = (key: string): boolean => key.startsWith("proj_") || key === "ci_92" || QUEST_MODELS.has(key) || key.startsWith("blk_") || key.startsWith("gnd") || key.startsWith("veg_") || key.startsWith("mtn_");
+
 export function toStandardMaterial(mat: PBRMaterial | StandardMaterial, scene: Scene, boost = 1): StandardMaterial {
   if (mat instanceof StandardMaterial) return mat;
   const std = new StandardMaterial(mat.name, scene);
+  std.ambientColor = new Color3(MODEL_AMBIENT, MODEL_AMBIENT, MODEL_AMBIENT);
   std.diffuseTexture = mat.albedoTexture;
   if (std.diffuseTexture) std.diffuseTexture.level = boost;
   std.diffuseColor = mat.albedoColor ?? Color3.White();
@@ -275,6 +286,7 @@ export class PropRenderer {
       if (LIFTED_NORMALS.has(key)) liftNormals(mesh);
       if (mesh.material) {
         const std = toStandardMaterial(mesh.material as PBRMaterial | StandardMaterial, this.scene, boost);
+        if (noGlow(key)) std.ambientColor = Color3.Black();
         // models converted from OBJ have patches that face inward (the simplifier and the old authoring tools do not care):
         // showing both sides keeps those from vanishing. They are not lit from both sides (`twoSidedLighting`): after `flipWinding`
         // the outer faces count as back faces, so that lit the model with its normals turned around, which under a point light

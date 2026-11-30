@@ -751,7 +751,7 @@ export class InteriorView {
    * towards the more open side (a street, not the one-cell pocket behind a brittle wall; a tie takes the lower coordinate). Returns the offset of the slab's middle from the
    * cell's middle for a slab `thick` deep: its outer face lies on the edge.
    */
-  private brokenWallShift(map: InteriorMap, cx: number, cy: number, alongX: boolean, thick: number, out = 0): { dx: number; dz: number; sx: number; sz: number } {
+  private brokenWallShift(map: InteriorMap, cx: number, cy: number, alongX: boolean, thick: number, out = 0, uid = ""): { dx: number; dz: number; sx: number; sz: number } {
     // the two cells the passage joins, the one at the lower coordinate first; `sign` is the way to it in the world (z runs against y)
     const sides = alongX
       ? [{ x: cx - 1, y: cy, sx: -1, sz: 0 }, { x: cx + 1, y: cy, sx: 1, sz: 0 }]
@@ -766,7 +766,11 @@ export class InteriorView {
     // are reached (a wall that joins two parts of a place), the more open side decides as before.
     const reached = this.reachableWithout(map, cx, cy);
     const reachedSides = reached ? sides.filter((s) => reached.has(s.y * map.width + s.x)) : [];
-    const pick = reachedSides.length === 1 ? reachedSides[0]! : open(sides[1]!) > open(sides[0]!) ? sides[1]! : sides[0]!;
+    // 1.3.4: the side the party broke the wall from comes first (`brokenFrom`): the wall "jumped back" by a cell when the guess below named the other side (a tower's floors are not joined
+    // by floor cells, so from the way in neither side is reached, and the more open side is a coin toss)
+    const from = this.brokenFrom(uid);
+    const stood = from ? sides.find((s) => s.x === from.x && s.y === from.y) : undefined;
+    const pick = stood ?? (reachedSides.length === 1 ? reachedSides[0]! : open(sides[1]!) > open(sides[0]!) ? sides[1]! : sides[0]!);
     // `out`: how far the slab's outer face stands beyond the edge, towards the open side (the wall pieces of "Full 3D" stand that far in front of the wall)
     const reach = CELL_SIZE / 2 + out - thick / 2;
     return { dx: pick.sx * reach, dz: pick.sz * reach, sx: pick.sx, sz: pick.sz };
@@ -794,7 +798,21 @@ export class InteriorView {
     return seen;
   }
 
-  private pushBrokenPiece(instances: PropInstance[], map: InteriorMap, alongX: boolean, x: number, z: number, cx: number, cy: number): boolean {
+  /**
+   * The cell the party stood on when it broke the wall `uid`, from the marker `<uid>@<x>,<y>` that `Game` keeps in the set of broken walls next to the uid itself (it is saved with it), or
+   * undefined for a wall without one (a save from before 1.3.4, a campaign wall).
+   */
+  private brokenFrom(uid: string): { x: number; y: number } | undefined {
+    if (!uid) return undefined;
+    for (const entry of this.brokenWalls) {
+      if (!entry.startsWith(`${uid}@`)) continue;
+      const [x, y] = entry.slice(uid.length + 1).split(",").map(Number);
+      if (Number.isInteger(x) && Number.isInteger(y)) return { x: x!, y: y! };
+    }
+    return undefined;
+  }
+
+  private pushBrokenPiece(instances: PropInstance[], map: InteriorMap, alongX: boolean, x: number, z: number, cx: number, cy: number, uid: string): boolean {
     const fort = map.theme.wall === FORT_WALL;
     const piece = fort ? FORT_BROKEN : hasWallModels(this.environment) ? BROKEN_PIECES[wallModelOfTexture(map.theme.wall) ?? ""] : undefined;
     const b = piece ? this.staticInfo[piece]?.bounds : undefined;
@@ -804,7 +822,7 @@ export class InteriorView {
     const sy = wallHeightOf(map) / (b[4] - b[1]);
     const sz = thick / (b[5] - b[2]);
     // the fortress piece stands with the face of its wall on the edge (`FORT_BROKEN_HALF_WALL`), the others with their outer face
-    const shift = this.brokenWallShift(map, cx, cy, alongX, thick, fort ? thick / 2 - FORT_BROKEN_HALF_WALL * sz : 0);
+    const shift = this.brokenWallShift(map, cx, cy, alongX, thick, fort ? thick / 2 - FORT_BROKEN_HALF_WALL * sz : 0, uid);
     // the broken side faces the side the slab stands on (the party's): turned by the side, not by the axis alone, which put the hole's slopes towards the pocket when the street lay on the other side
     // (the fortress piece by half a circle more, bug_fix_85)
     instances.push({ model: piece, x: x + shift.dx, y: -b[1] * sy, z: z + shift.dz, rotY: Math.atan2(shift.sx, shift.sz) + (fort ? Math.PI : 0), scale: sx, scaleXYZ: [sx, sy, sz], atOrigin: true });
@@ -817,9 +835,10 @@ export class InteriorView {
     this.buildMesh();
   }
 
-  /** Rebuilds wall geometry after a wall was broken (the map cell must already be floor). */
-  wallBroken(uid: string): void {
+  /** Rebuilds wall geometry after a wall was broken (the map cell must already be floor). `from` is the cell the party broke it from: the slab stands on that side, where the whole wall's face was. */
+  wallBroken(uid: string, from?: { x: number; y: number }): void {
     this.brokenWalls.add(uid);
+    if (from) this.brokenWalls.add(`${uid}@${from.x},${from.y}`);
     this.buildMesh();
     this.buildObjects();
   }
@@ -923,14 +942,14 @@ export class InteriorView {
           break;
         }
         case "breakable_wall": {
-          if (this.brokenWalls.has(a.uid) && this.pushBrokenPiece(instances, map, a.params.axis === "x", x, z, a.x, a.y)) break;
+          if (this.brokenWalls.has(a.uid) && this.pushBrokenPiece(instances, map, a.params.axis === "x", x, z, a.x, a.y, a.uid)) break;
           const look = brokenWallLook(map);
           if (!look || !this.brokenWalls.has(a.uid) || !this.props.has(look.model)) break;
           // In "Full 3D" the walls beside it wear wall pieces that stand `PANEL_DEPTH` in front of the wall: the slab is as deep as two of them and centred on the edge, so its
           // face is flush with them (from the side it showed a step, and the slab's blue edge, 7. 11. 2026, 47th playtest). Otherwise it is pressed flat across the edge.
           const panelled = hasWallModels(this.environment) && wallModelOfTexture(map.theme.wall) !== undefined;
           const slab = panelled ? PANEL_DEPTH * 2 : BROKEN_SLAB_DEPTH;
-          const shift = this.brokenWallShift(map, a.x, a.y, a.params.axis === "x", panelled ? slab : 0, panelled ? PANEL_DEPTH : 0);
+          const shift = this.brokenWallShift(map, a.x, a.y, a.params.axis === "x", panelled ? slab : 0, panelled ? PANEL_DEPTH : 0, a.uid);
           // The slopes of its hole face the open side (the street), not the pocket: the glTF model's relief lies on its local -x, which has to point to the open side
           // (the first fix turned it by the axis alone, so it faced the pocket whenever the street lay on the other side; 47th playtest, point 9)
           const yaw = Math.atan2(shift.sz, -shift.sx) + (look.glb ? 0 : Math.PI);

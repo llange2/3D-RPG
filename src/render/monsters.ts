@@ -18,6 +18,7 @@ import type { BreathMouth } from "./breath";
 import { ACID_DRIPS, LAVA_DRIPS, type AuraBody } from "./monsterFx";
 import { assetUrl, type MonsterModelInfo, type StaticModelInfo } from "./assets";
 import { GRIP_TWEAK, GRIP_Y, MIXAMO_GRIP, holdInHand, type Hand } from "./equipment";
+import { WATER_HEIGHT, usesTileModels } from "./heights";
 import { FLOAT_AMPLITUDE, floatY } from "./itemProps";
 import { toStandardMaterial } from "./props";
 
@@ -302,6 +303,9 @@ export class MonsterRenderer {
     holder.scaling.setAll(scale);
     const hover = info.animated ? undefined : HOVER[defId];
     const eyes = info.animated ? undefined : EYES_AT[defId];
+    // a static model that stands in water is sunk to its waterline (`UserMonsterModel.waterline`): the bob (0 to 0.1 above `to.y`) never lifts the part below it out and never lowers the edge under the surface
+    // (the game puts a water monster at `WATER_HEIGHT`; the surface of the water itself lies there only on the rolling ground, with the tile models of the default it is level with the land at 0, 0.7 above the monster)
+    const sunk = !info.animated && info.waterline !== undefined && y <= WATER_HEIGHT + 0.001 ? info.waterline * (info.bounds[4] - info.bounds[1]) * scale - ((usesTileModels() ? 0 : WATER_HEIGHT) - y) : 0;
     // a static model's origin is the middle of its mesh: standing means lifting it by its depth below the origin
     const lift = info.animated
       ? 0
@@ -309,7 +313,7 @@ export class MonsterRenderer {
         ? EYE_LEVEL - (info.bounds[1] + eyes * (info.bounds[4] - info.bounds[1])) * scale
         : hover !== undefined
           ? hover - ((info.bounds[1] + info.bounds[4]) / 2) * scale
-          : -info.bounds[1] * scale;
+          : -info.bounds[1] * scale - sunk;
     holder.position.set(x, y + lift, z);
     const view: View = {
       uid,

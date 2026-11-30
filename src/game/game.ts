@@ -3103,7 +3103,10 @@ export class Game {
           if (rt) {
             rt.map.cells[a.y * rt.map.width + a.x] = CELL.FLOOR;
             this.state.broken.add(a.uid);
-            this.interiorView.wallBroken(a.uid);
+            // the broken slab stands on the side the party broke the wall from (1.3.4): kept as a marker `<uid>@<x>,<y>` next to the uid, so a saved game draws it there too
+            const from = Math.abs(this.player.tx - a.x) + Math.abs(this.player.ty - a.y) === 1 ? { x: this.player.tx, y: this.player.ty } : undefined;
+            if (from) this.state.broken.add(`${a.uid}@${from.x},${from.y}`);
+            this.interiorView.wallBroken(a.uid, from);
             // a cave's rock has no broken model: the stone goes down into the floor as long as the sound lasts, like the seal of an end room
             // (a broken wall falls apart with the noise of the pit's stones, 9007, 6. 11. 2026; the end room's seal keeps the grinding of 9050)
             if (rt.map.kind === "cave") {

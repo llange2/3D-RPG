@@ -34,5 +34,95 @@
   "surface": 0.9975,
   "fromObj": false,
   "mean": 0.251
+ },
+ "wpn_saphire_sword": {
+  "file": "models-original/wpn_saphire_sword.glb",
+  "tris": 2037,
+  "bytes": 712144,
+  "bounds": [
+   -0.23193399608135223,
+   -0.9516599774360657,
+   -0.07275400310754776,
+   0.238769993185997,
+   0.9516599774360657,
+   0.07275400310754776
+  ],
+  "animations": [],
+  "groundTop": 0.3,
+  "surface": 0.3525,
+  "fromObj": false,
+  "mean": 0.382
+ },
+ "wpn_skull_staff": {
+  "file": "models-original/wpn_skull_staff.glb",
+  "tris": 2074,
+  "bytes": 1076668,
+  "bounds": [
+   -0.14525699615478516,
+   -0.9509591460227966,
+   -0.18027491867542267,
+   0.15393400192260742,
+   0.9496490955352783,
+   0.17828510701656342
+  ],
+  "animations": [],
+  "groundTop": -0.4,
+  "surface": 0.945,
+  "fromObj": false,
+  "mean": 0.378
+ },
+ "wpn_devil_dagger": {
+  "file": "models-original/wpn_devil_dagger.glb",
+  "tris": 2106,
+  "bytes": 1227460,
+  "bounds": [
+   -0.3676759898662567,
+   -0.9526360034942627,
+   -0.10204999893903732,
+   0.3676759898662567,
+   0.9536139965057373,
+   0.10107400268316269
+  ],
+  "animations": [],
+  "groundTop": 0.2,
+  "surface": 0.4825,
+  "fromObj": false,
+  "mean": 0.291
+ },
+ "ci_27": {
+  "file": "models-original/ci_27.glb",
+  "tris": 10246,
+  "bytes": 1021208,
+  "bounds": [
+   -0.585723927617073,
+   -0.8086068451404571,
+   -0.5954123437404633,
+   0.5860852122306823,
+   0.8066399186849594,
+   0.5953892409801483
+  ],
+  "animations": [],
+  "groundTop": -0.7,
+  "surface": -0.6475,
+  "fromObj": false,
+  "mean": 0.715
+ },
+ "ci_34": {
+  "file": "models-original/ci_34.glb",
+  "tris": 10340,
+  "bytes": 1123864,
+  "bounds": [
+   -1.2360139667987824,
+   -0.9853949844837189,
+   -0.6978986918926239,
+   1.2357357919216156,
+   0.9845967233181,
+   0.6945444762706757
+  ],
+  "animations": [],
+  "groundTop": -0.8,
+  "surface": -0.76,
+  "fromObj": false,
+  "mean": 0.113
  }
 }
