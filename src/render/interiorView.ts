@@ -175,18 +175,17 @@ const brokenWallLook =(map: InteriorMap) => (map.theme.id === "cyber" ? undefine
 
 /**
  * The broken wall of the castles and the towers (56th playtest, point 11: the user's `Broken_Fort_wall.glb`): every map whose walls are the fortress wall shows it where a wall gave way,
- * in every environment (the castle used to show an open cell, the tower the old dungeon's cracked wall). 1.4 x 1.9 x 0.9 in the file, stretched over the cell's width and the wall's height.
+ * in every environment (the castle used to show an open cell, the tower the old dungeon's cracked wall). Since 1.3.3 it is built from the wall's own texture (see `FORT_BROKEN_HALF_WALL`).
  */
 const FORT_WALL = "tex_fortress_wall";
 const FORT_BROKEN = "blk_fort_wall_broken";
-/** How deep the stretched piece stands across the edge of its cell: the hole's wall and the rubble at its foot (the file is 0.9 deep with the rubble, the wall itself a third of that). */
-const FORT_BROKEN_DEPTH = 0.5;
 /**
- * bug_fix_85: the wall of `Broken_Fort_wall.glb` is a slab 0.37 deep in the middle of the file's 0.91 (z -0.18 to 0.18), the rubble lies mostly on its -z side. The piece is turned by half a circle, so that
- * the rubble spills towards the party, and stands with the face of its wall (not the outer end of the rubble) on the cell's edge: before, the hole stood a hand's breadth behind the walls beside it and
- * "jumped" when the wall broke.
+ * Since 1.3.3 the file is `tools/assets/make-fort-wall-broken.ts`' own, modelled in world units (3 wide, 4.2 high, 1.07 deep with the rubble): its wall is a slab 0.24 deep whose face lies at z = -0.12,
+ * the rubble lies on its -z side. It is not stretched in depth (`sz` = 1); only the height follows the wall of the map (4.5 in a tower, 4.2 in a castle).
+ * bug_fix_85: the piece is turned by half a circle, so that the rubble spills towards the party, and stands with the face of its wall (not the outer end of the rubble) on the cell's edge: before,
+ * the hole stood a hand's breadth behind the walls beside it and "jumped" when the wall broke.
  */
-const FORT_BROKEN_HALF_WALL = 0.18;
+const FORT_BROKEN_HALF_WALL = 0.12;
 
 /** The model a map needs for its broken walls (loaded with the others, before the first frame). */
 export function brokenWallModelKeys(map: InteriorMap, content: MapContent): string[] {
@@ -798,7 +797,7 @@ export class InteriorView {
     const piece = fort ? FORT_BROKEN : hasWallModels(this.environment) ? BROKEN_PIECES[wallModelOfTexture(map.theme.wall) ?? ""] : undefined;
     const b = piece ? this.staticInfo[piece]?.bounds : undefined;
     if (!piece || !b || !this.props.has(piece)) return false;
-    const thick = fort ? FORT_BROKEN_DEPTH : PANEL_DEPTH * 2;
+    const thick = fort ? b[5] - b[2] : PANEL_DEPTH * 2;
     const sx = CELL_SIZE / (b[3] - b[0]);
     const sy = wallHeightOf(map) / (b[4] - b[1]);
     const sz = thick / (b[5] - b[2]);
