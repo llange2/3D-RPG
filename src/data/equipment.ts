@@ -65,6 +65,14 @@ export const PACK_WEAPON_MODELS: readonly string[] = ["wpn_skull_staff", "wpn_sa
 
 export const EQUIPMENT_MODELS: readonly string[] = [...Object.values(MODEL_OF_FILE), BOW_MODEL, STICK_MODEL, SCYTHE_MODEL, ...PACK_WEAPON_MODELS];
 
+/**
+ * What the debug showcase shows in its equipment room (1.3.5): every weapon and shield a monster can hold in the version being played. Fantastic Islands' pack has weapons that Classic's registry
+ * does not know (`SCYTHE_MODEL`, `PACK_WEAPON_MODELS`), so a Classic showcase leaves them out.
+ */
+export function showcaseEquipment(ruleset: "classic" | "fantastic"): readonly string[] {
+  return ruleset === "fantastic" ? EQUIPMENT_MODELS : EQUIPMENT_MODELS.filter((k) => k !== SCYTHE_MODEL && !PACK_WEAPON_MODELS.includes(k));
+}
+
 /** The registry key of an old equipment path (`resources/objects/Sword 2.glb`), or null for none or an unknown model. */
 export function equipmentModel(path: string | undefined | null): string | null {
   if (!path) return null;

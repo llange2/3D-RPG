@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FANTASTIC_MONSTER_MODELS, FANTASTIC_REPLACEMENT_MODELS } from "../../src/data/monster-models";
+import { FANTASTIC_MONSTER_MODELS, FANTASTIC_REPLACEMENT_MODELS, USER_MONSTER_MODELS } from "../../src/data/monster-models";
 import { BASE_MONSTER_NAMES, MONSTERS, monsterIdsOf } from "../../src/data/tables";
 
 const root = join(__dirname, "../..");
@@ -18,8 +18,9 @@ describe("bug_fix_90", () => {
 
   it("replaces exactly the classic monsters 1 to 26 (and four more, bug_fix_91), none of the extension's", () => {
     // (bug_fix_91 added the Ghoul, the Lich, the Mad Dwarf and the Serpent Prophet)
+    // (1.3.5: the Cyclops (13) went to both versions, the Colossus Crab (37) and the Paladin's grips (54) came)
     // (1.3.4 added the Silver Dragon, the Guardian, the Pit Demon, the Devil, Medusa, the Minotaur, the Abyss Kraken, the Curse Witch, the Nightmarish Octopus and the Minotaur King)
-    expect([...replaced].sort((a, b) => a - b)).toEqual([...Array.from({ length: 26 }, (_, i) => i + 1), 29, 33, 34, 38, 39, 41, 42, 43, 45, 50, 77, 81, 84, 85]);
+    expect([...replaced].sort((a, b) => a - b)).toEqual([...Array.from({ length: 26 }, (_, i) => i + 1).filter((id) => id !== 13), 29, 33, 34, 37, 38, 39, 41, 42, 43, 45, 50, 54, 77, 81, 84, 85]);
     for (const id of replaced) expect(FANTASTIC_MONSTER_MODELS[id], `monster ${id}`).toBeUndefined();
   });
 
@@ -31,7 +32,10 @@ describe("bug_fix_90", () => {
       expect(entry.scale, `monster ${id}`).toBe(FANTASTIC_REPLACEMENT_MODELS[id]!.scale);
       // (the pack's file has the path of Classic's and is read first; Classic's own file and register entry stay)
       expect(existsSync(join(root, "public", "assets", classic[String(id)]!.file))).toBe(true);
-      expect(readFileSync(join(root, "public", "assets-packs", "fantastic", entry.file)).equals(readFileSync(join(root, "public", "assets", classic[String(id)]!.file))), `monster ${id}`).toBe(false);
+      // (a monster whose figure is Classic's too, the Paladin, is built again from the same file with the grips of Fantastic Islands: its file is the same, its grips differ)
+      const own = FANTASTIC_REPLACEMENT_MODELS[id]!.file.replace("new:", "");
+      const shared = USER_MONSTER_MODELS[id]?.file === FANTASTIC_REPLACEMENT_MODELS[id]!.file && !existsSync(join(root, "tools", "assets", "sources-packs", "fantastic", "models", own + ".glb"));
+      expect(readFileSync(join(root, "public", "assets-packs", "fantastic", entry.file)).equals(readFileSync(join(root, "public", "assets", classic[String(id)]!.file))), `monster ${id}`).toBe(shared);
     }
   });
 

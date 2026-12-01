@@ -699,6 +699,33 @@ export class Effects implements PropWatcher {
         }
         break;
       }
+      case "slimedrip": {
+        // a green drop of slime now and then (about one every two seconds for the whole monster) from the end of one of its threads (`ACID_DRIPS`)
+        const points = body.drips ?? [];
+        if (points.length > 0 && roll(0.5)) {
+          const at = points[Math.floor(r() * points.length)]!;
+          add(PARTICLE_CELLS.drop_teardrop, { x: at.x + (r() - 0.5) * 0.04, y: at.y, z: at.z + (r() - 0.5) * 0.04 }, 0, 0, 0, 4, 0.13 + 0.03 * size, 0.11 + 0.02 * size, 1, [0.5, 1, 0.25], 0.9);
+        }
+        break;
+      }
+      case "sparkle": {
+        // motes of light round the body like those of a portal (`emitLamp`): they leave the skin, drift up and turn about the body, the blue of the portal
+        if (roll(8)) {
+          const a = r() * Math.PI * 2;
+          const rad = body.radius * (0.9 + 0.35 * r());
+          add(PARTICLE_CELLS.soft_star, { x: body.x + Math.cos(a) * rad, y: body.floor + body.height * (0.1 + 0.85 * r()), z: body.z + Math.sin(a) * rad }, -Math.sin(a) * 0.35, 0.3 + r() * 0.3, Math.cos(a) * 0.35, 1.4, 0.2, 0.06, 0.9, [0.6, 0.72, 1]);
+        }
+        break;
+      }
+      case "tentacle": {
+        // turquoise motes at the places of the monster that glow (`SPARKLE_POINTS`: the feelers of the Nightmarish Octopus), they drift up and fade
+        const points = body.drips ?? [];
+        if (points.length > 0 && roll(5)) {
+          const at = points[Math.floor(r() * points.length)]!;
+          add(PARTICLE_CELLS.soft_star, { x: at.x + (r() - 0.5) * 0.08, y: at.y + (r() - 0.5) * 0.08, z: at.z + (r() - 0.5) * 0.08 }, drift(), 0.2 + r() * 0.25, drift(), 1.2 + r() * 0.5, 0.18, 0.05, 0.9, [0.28, 0.95, 0.85]);
+        }
+        break;
+      }
       case "bubbles": {
         if (roll(1)) add(PARTICLE_CELLS.acid_bubble, spot(0.05, 0.9, 0.9), drift(), 0.35 + r() * 0.35, drift(), 1.3 + r() * 0.7, 0.12 * size, 0.22 * size, 0.75, [0.55, 1, 0.25]);
         break;
