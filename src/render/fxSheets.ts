@@ -24,6 +24,11 @@ export const FX_FILES = {
   foam: "fx/foam.webp",
   /** The user's cogwheel (`.ignore/cogwheel.png`, cut out and turned grey, 256 x 256), drawn by its alpha: what flies off a robot that is hit (`fx.ts` `hit`). */
   cog: "fx/cog.webp",
+  /**
+   * The flame flipbook of Fantastic Islands (`tools/assets/fx/flame_tex.py`, made from noise, in the pack only: Classic has no such file and no monster that burns): `FLAME_FRAMES` frames of one tongue of fire
+   * that loop seamlessly, coloured (white-yellow core, orange, deep red), added.
+   */
+  flame: "fx/flame_loop.webp",
   impact: {
     fire: "fx/impact_fire.webp",
     ice: "fx/impact_ice.webp",
@@ -56,6 +61,14 @@ export type ParticleName = keyof typeof PARTICLE_CELLS;
 /** The impact flipbooks: 4 x 4 frames of 512 px (2048 px sheet), played once from the first to the last frame; the middle of a frame is the point of impact. */
 export const IMPACT_GRID = 4;
 export const IMPACT_FRAMES = 16;
+
+/**
+ * The flame flipbook: 4 x 4 frames of 256 px, played in a loop (the last frame leads into the first). The flame stands in the middle of a frame, its foot `FLAME_FOOT` of the frame's height above the bottom edge
+ * (so that a flame can be set down on a point), and it fills the frame's height up to the tip.
+ */
+export const FLAME_GRID = 4;
+export const FLAME_FRAMES = 16;
+export const FLAME_FOOT = 0.08;
 
 /** The corners of a cell in texture coordinates, `v` growing upwards (textures are loaded flipped, so the top row of the picture is at v = 1). */
 export interface CellUv {
