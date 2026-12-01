@@ -15,7 +15,8 @@ import "@babylonjs/loaders/glTF";
 import { ATTACK_NAMES, BOW_MODEL, BOW_MONSTERS, SCYTHE_MODEL, SCYTHE_MONSTERS, STICK_MODEL, STICK_MONSTERS, equipmentModel } from "../data/equipment";
 import { MONSTERS } from "../data/tables";
 import type { BreathMouth } from "./breath";
-import { ACID_DRIPS, LAVA_DRIPS, type AuraBody } from "./monsterFx";
+import { ACID_DRIPS, LAVA_DRIPS, SPARKLE_POINTS, type AuraBody } from "./monsterFx";
+import { activePackId } from "../assets/pack";
 import { assetUrl, type MonsterModelInfo, type StaticModelInfo } from "./assets";
 import { GRIP_TWEAK, GRIP_Y, MIXAMO_GRIP, holdInHand, type Hand } from "./equipment";
 import { WATER_HEIGHT, usesTileModels } from "./heights";
@@ -58,6 +59,20 @@ const HOVER: Record<number, number> = { 62: 1.6, 74: 1.7, 75: 1.7 };
  * so the registry says 1 and he stood well below the Dark Pegasus (1.3), which the old game drew smaller than him (32nd playtest, point 6).
  */
 const SIZE_FACTOR: Record<number, number> = { 91: 1.4, 89: 1.7 };
+/** The same for Fantastic Islands only (1.3.5): the Ninja (49) keeps Classic's old model and is drawn 15 % bigger there. */
+const FANTASTIC_SIZE_FACTOR: Record<number, number> = { 49: 1.15 };
+
+/**
+ * Monsters that stand further from the party than their cell (units, along the line from the party to them; 1.3.5, the user: the heroes' portraits at the bottom of the screen covered the face of the low Crypt Rat
+ * and Cinder Beetle). Further away they stand higher in the picture. Only the drawing moves: the cell, the aim and the reach of a blow stay.
+ */
+const BACK_OFF: Readonly<Record<number, number>> = { 93: 0.8, 94: 0.8 };
+
+/**
+ * The Abyss Kraken in the debug showcase (1.3.5, the user: "lower the Abyss Kraken to the red line" on a picture of it standing on the showcase's floor): the share of its height (0 the lowest point, 1 the top) that goes
+ * into the floor there. The red line lies 36 of 317 pixels under the lower edge of the beak (69 % of the height, `waterline` of its registry entry), so at 65 %: the beak and the roots of the tentacles stand out, the rest is "in the water".
+ */
+const SHOWCASE_WATERLINE: Readonly<Record<number, number>> = { 50: 0.653 };
 
 /** The height of the party's eyes above the floor (the camera in `engine.ts`). */
 const EYE_LEVEL = 1.7;
@@ -132,6 +147,8 @@ interface View {
   aim: number | null;
   /** The lowest point of the drawn body over the holder's origin, measured with `aim`; unknown until a hit asks (`hitSpot`). */
   feet?: number;
+  /** How far the drawing stands from the cell's place (`BACK_OFF`), in the world; none for a monster that stands on its cell. */
+  back?: { x: number; z: number };
   /** The drawn body for the particles it throws off (`bodies`): the lowest point over the holder's origin, its height and how far from the middle its skin is; measured once, when its meshes are there. */
   box?: { feet: number; height: number; radius: number };
 }
@@ -299,13 +316,20 @@ export class MonsterRenderer {
         root.dispose();
       }
     }
-    const scale = info.scale * (SIZE_FACTOR[defId] ?? 1);
+    const scale = info.scale * (SIZE_FACTOR[defId] ?? 1) * (activePackId() === "fantastic" ? (FANTASTIC_SIZE_FACTOR[defId] ?? 1) : 1);
     holder.scaling.setAll(scale);
     const hover = info.animated ? undefined : HOVER[defId];
     const eyes = info.animated ? undefined : EYES_AT[defId];
     // a static model that stands in water is sunk to its waterline (`UserMonsterModel.waterline`): the bob (0 to 0.1 above `to.y`) never lifts the part below it out and never lowers the edge under the surface
     // (the game puts a water monster at `WATER_HEIGHT`; the surface of the water itself lies there only on the rolling ground, with the tile models of the default it is level with the land at 0, 0.7 above the monster)
-    const sunk = !info.animated && info.waterline !== undefined && y <= WATER_HEIGHT + 0.001 ? info.waterline * (info.bounds[4] - info.bounds[1]) * scale - ((usesTileModels() ? 0 : WATER_HEIGHT) - y) : 0;
+    // (the debug showcase has no water: the Abyss Kraken stands in the floor up to the line the user drew, `SHOWCASE_WATERLINE`, 1.3.5)
+    const showcaseLine = this.showcase && !info.animated ? SHOWCASE_WATERLINE[defId] : undefined;
+    const sunk =
+      showcaseLine !== undefined
+        ? showcaseLine * (info.bounds[4] - info.bounds[1]) * scale
+        : !info.animated && info.waterline !== undefined && y <= WATER_HEIGHT + 0.001
+          ? info.waterline * (info.bounds[4] - info.bounds[1]) * scale - ((usesTileModels() ? 0 : WATER_HEIGHT) - y)
+          : 0;
     // a static model's origin is the middle of its mesh: standing means lifting it by its depth below the origin
     const lift = info.animated
       ? 0
@@ -439,7 +463,8 @@ export class MonsterRenderer {
     if (!v) return null;
     // `to.y` is the height of the model's origin (the feet of an animated model, the middle of a static one): the shot goes to the middle of the body that is drawn, whatever its origin is
     v.aim ??= this.bodyMiddle(v);
-    return { x: v.to.x, y: v.to.y + v.aim, z: v.to.z };
+    // (a monster that is drawn further back than its cell, `BACK_OFF`, is hit where it is drawn)
+    return { x: v.to.x + (v.back?.x ?? 0), y: v.to.y + v.aim, z: v.to.z + (v.back?.z ?? 0) };
   }
 
   /**
@@ -474,9 +499,9 @@ export class MonsterRenderer {
    * The bodies of the living monsters whose model is in `kinds` (`MONSTER_AURAS`), for what they throw off (`Effects.aura`): where they stand, how tall they are and how far from the middle their skin is
    * (`measureBox`). A monster that is dying or in another dimension has none.
    */
-  bodies(kinds: ReadonlySet<number> | Readonly<Record<number, unknown>>): (AuraBody & { uid: string; defId: number })[] {
+  bodies(kinds: ReadonlySet<number> | Readonly<Record<number, unknown>> | ((id: number) => boolean)): (AuraBody & { uid: string; defId: number })[] {
     const out: (AuraBody & { uid: string; defId: number })[] = [];
-    const wanted = (id: number): boolean => (kinds instanceof Set ? kinds.has(id) : id in kinds);
+    const wanted = (id: number): boolean => (typeof kinds === "function" ? kinds(id) : kinds instanceof Set ? kinds.has(id) : id in kinds);
     for (const [uid, v] of this.views) {
       if (!wanted(v.defId) || v.dying !== null || v.phased) continue;
       const box = v.box ?? this.measureBox(v);
@@ -487,7 +512,7 @@ export class MonsterRenderer {
       const sin = Math.sin(turn);
       const cos = Math.cos(turn);
       const scale = v.holder.scaling.x;
-      const drips = (ACID_DRIPS[v.defId] ?? LAVA_DRIPS[v.defId])?.map((p) => ({ x: v.holder.position.x + (p.z * sin + p.x * cos) * scale, y: v.holder.position.y + p.y * scale, z: v.holder.position.z + (p.z * cos - p.x * sin) * scale }));
+      const drips = (ACID_DRIPS[v.defId] ?? LAVA_DRIPS[v.defId] ?? SPARKLE_POINTS[v.defId])?.map((p) => ({ x: v.holder.position.x + (p.z * sin + p.x * cos) * scale, y: v.holder.position.y + p.y * scale, z: v.holder.position.z + (p.z * cos - p.x * sin) * scale }));
       out.push({ uid, defId: v.defId, x: v.holder.position.x, z: v.holder.position.z, floor: v.holder.position.y + box.feet, height: box.height, radius: box.radius, ...(drips ? { drips } : {}) });
     }
     return out;
@@ -654,7 +679,11 @@ export class MonsterRenderer {
     this.views.delete(uid);
   }
 
+  /** True while the debug showcase is the scene (the game sets it before it adds the showcase's monsters; `clear` puts it back): the Abyss Kraken stands in the floor there, `SHOWCASE_WATERLINE`. */
+  showcase = false;
+
   clear(): void {
+    this.showcase = false;
     // the models still on their way belong to the scene that is going away: they build nothing in the next one
     this.wanted.clear();
     for (const uid of [...this.views.keys()]) this.remove(uid);
@@ -683,6 +712,19 @@ export class MonsterRenderer {
       } else if (!v.animated && v.dying === null && !v.phased) {
         // one that stands on the ground rises from it and sinks back onto it; only a flyer swings around its height (else the feet went into the floor, Wild Fungus on the 3D ground)
         v.holder.position.y = v.to.y + floatY(this.time, v.bobSeed) + (v.hovers ? 0 : FLOAT_AMPLITUDE);
+      }
+      const back = BACK_OFF[v.defId];
+      if (back !== undefined) {
+        // (the cell's own place is `from` to `to`; the drawing stands `back` further along the line from the party)
+        const e = Math.min(1, v.t);
+        const bx = v.from.x + (v.to.x - v.from.x) * e;
+        const bz = v.from.z + (v.to.z - v.from.z) * e;
+        const d = Math.hypot(bx - camX, bz - camZ);
+        const ox = d > 0.01 ? ((bx - camX) / d) * back : 0;
+        const oz = d > 0.01 ? ((bz - camZ) / d) * back : 0;
+        v.holder.position.x = bx + ox;
+        v.holder.position.z = bz + oz;
+        v.back = { x: ox, z: oz };
       }
       if (v.attackUntil > 0 && this.time > v.attackUntil && v.dying === null && !v.phased) {
         v.attackUntil = 0;

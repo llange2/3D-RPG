@@ -19,7 +19,7 @@ describe("bug_fix_91", () => {
 
   it("sizes the figures as asked (Fantastic Islands only)", () => {
     expect(all[21]!.scale).toBeCloseTo(1.3 * 1.5, 3); // Bilge Wyrm, 50 % bigger
-    expect(all[3]!.scale).toBeCloseTo(2.2 * 0.6, 3); // Black Knight, 40 % smaller
+    expect(all[3]!.scale).toBeCloseTo(2.2 * 0.6 * 1.1, 3); // Black Knight, 40 % smaller (1.3.5: 10 % bigger again)
     expect(all[113]!.scale).toBeCloseTo(2.34 * 0.9, 3); // Elder Treant, 10 % smaller
     expect(all[92]!.scale).toBeCloseTo(0.88 * 1.15, 3); // Frost Imp, 15 % bigger
     expect(all[111]!.scale).toBeCloseTo(2.16 * 0.9, 3); // Magma Titan, 10 % smaller
@@ -50,12 +50,14 @@ describe("bug_fix_91", () => {
 
   it("gives the Archer the clip name of the bow logic, and its own turn for the shot", () => {
     expect(registry["1"]!.animations).toContain("Archery_Shot_1");
-    expect(registry["1"]!.attackTurn).toBe(100);
+    expect(registry["1"]!.attackTurn).toBe(80); // (1.3.5: 20 degrees back counter-clockwise, so that part of the face shows)
   });
 
   it("arms the Hexed Jester with the Goblin's sword and the Serpent Prophet with a staff, in Fantastic Islands only", () => {
     expect(registry["12"]!.weapon).toBe("wpn_sword1");
-    expect(registry["81"]!.weapon).toBe("wpn_stick");
+    // (1.3.5: the Prophet holds the skull staff, the stick went to the Serpent Hypnotist)
+    expect(registry["81"]!.weapon).toBe("wpn_skull_staff");
+    expect(registry["10"]!.weapon).toBe("wpn_stick");
     expect(classic["12"]!.weapon).toBeUndefined();
     expect(classic["81"]!.weapon).toBeUndefined();
     expect(STICK_MONSTERS.has(81)).toBe(false);
@@ -79,8 +81,9 @@ describe("bug_fix_91", () => {
     expect(BREATH_MOUTHS[94]).toBeUndefined();
   });
 
-  it("has the prompt file in its version 2.2 (the user's edits of the prompts of 29. 11. 2026)", () => {
-    expect(existsSync(join(root, "docs", "MONSTER_2.2_Prompts.md"))).toBe(true);
+  it("has the prompt file in its version 2.3 (1.3.5: the user deleted 2.2 and 2.1, 2.3 replaces them as the source of the names)", () => {
+    expect(existsSync(join(root, "docs", "MONSTER_2.3_Prompts.md"))).toBe(true);
+    expect(existsSync(join(root, "docs", "MONSTER_2.2_Prompts.md"))).toBe(false);
     expect(existsSync(join(root, "docs", "MONSTER_2.1_Prompts.md"))).toBe(false);
   });
 });

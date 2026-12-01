@@ -50,38 +50,51 @@ export const FANTASTIC_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>
   96: { file: "new:Hollow_Scarecrow", scale: 1.3, grips: { right: { rotation: [0.2003, -0.0038, 0.9746, -0.0999], position: [12.81, 25.19, -14.46], scale: 0.72 } } },
   // (1.3.2: a new file with a rig; its clips are named after the animals they come from, so they are given the names the renderer looks for: the walk, the run, the pounce as the attack, the squat as the idle, the death)
   97: { file: "new:Rime_Wolf", scale: 1.3, clips: { dog_walk: "Walking", deer_run: "Running", wolf_dead: "Dead", leopard_skill_feipu: "Left_Slash", dog_dog_squat: "Alert" }, groundIt: true },
-  98: { file: "new:Ash_Cultist", scale: 1.2 },
+  // (1.3.5: 10 % bigger)
+  98: { file: "new:Ash_Cultist", scale: 1.32 },
   99: { file: "new:Bog_Toad", scale: 1.2 },
   100: { file: "new:Magma_Crawler", scale: 1.2 },
   101: { file: "new:Frost_Shade", scale: 1.4 },
   102: { file: "new:Venom_Bloom", scale: 1.5 },
   103: { file: "new:Frost_Giant", scale: 2 },
   104: { file: "new:Frost_Golem", scale: 2.2 },
-  105: { file: "new:Hellhound", scale: 1.4 },
+  // (1.3.5: a new file with a rig, its clips named after the animals like the Rime Wolf's: the walk, the pounce as the attack, the squat as the idle, the death)
+  105: { file: "new:Hellhound", scale: 1.4, clips: { dog_walk: "Walking", wolf_dead: "Dead", leopard_skill_feipu: "Left_Slash", dog_dog_squat: "Alert" }, groundIt: true },
   106: { file: "new:Frost_Giant_King", scale: 2.34 },
   107: { file: "new:Hex_Warlock", scale: 1.3 },
   108: { file: "new:Swamp_Basilisk", scale: 1.3 },
   109: { file: "new:Winter_Queen", scale: 1.5 },
-  110: { file: "new:Doom_Knight", scale: 1.8 },
+  // (1.3.5: the Paladin's sword, `wpn_sword3`, in the right hand, held like the Castle Guard's)
+  110: { file: "new:Doom_Knight", scale: 1.8, weapon: "wpn_sword3", grips: { right: { rotation: [0.7512, 0.6259, 0.1373, 0.1584], position: [22.48, 0.33, 11.58], scale: 0.4 } } },
   111: { file: "new:Magma_Titan", scale: 1.944 },
   112: { file: "new:Storm_Giant", scale: 2.4 },
   113: { file: "new:Elder_Treant", scale: 2.106 },
   // (bug_fix_88: 0 turns the wyrm's head to the party and shows its body from the side; 90, the value before, showed the head in profile looking past the party. An explicit 0 counts in the pipeline: it replaces the turn that the file carries on its root node)
   114: { file: "new:Frost_Wyrm", scale: 2, rotateY: 0 },
   115: { file: "new:Treant_King", scale: 2.2 },
-  116: { file: "new:Void_Horror", scale: 2.34 },
+  // (1.3.5: 20 % smaller)
+  116: { file: "new:Void_Horror", scale: 1.872 },
 };
 
 /**
- * The models that Fantastic Islands draws in place of those of Classic's monsters 1 to 26 (version 1.3.2, `.ignore/fantastic_island_monsters`, prompts in `docs/MONSTER_2.2_Prompts.md`): new figures with
+ * The models that Fantastic Islands draws in place of those of Classic's monsters 1 to 26 (version 1.3.2, `.ignore/fantastic_island_monsters`, prompts in `docs/MONSTER_2.3_Prompts.md`, which replaced 2.2): new figures with
  * new names (`names.json` of the pack). Same build as `FANTASTIC_MONSTER_MODELS` (pack only, `--monster=<ids>`); the pack's register is merged over Classic's, so Classic keeps its models. The scales start at
  * those of the old models and are tuned to the new figures (a skeleton's figure is 1.7 high at scale 1, a static one fills about 1.9).
  */
 export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterModel>> = {
   // (1.3.2, bug_fix_91: the Archer's new file names its shot `Archery_Shot_3`; the renderer's bow logic looks for `Archery_Shot_1`)
-  1: { file: "new:Archer", scale: 1.3, rotateY: 0, attackTurn: 100, clips: { Archery_Shot_3: "Archery_Shot_1" } },
+  // (1.3.5: the shot is turned 20 degrees back counter-clockwise, so that part of his face shows; the bow stands upright in the left fist, its belly away from him and the string towards him)
+  1: {
+    file: "new:Archer",
+    scale: 1.3,
+    rotateY: 0,
+    attackTurn: 80,
+    clips: { Archery_Shot_3: "Archery_Shot_1" },
+    grips: { left: { rotation: [-0.5134, 0.2258, 0.7493, 0.3522], position: [4.48, 0.1, 18.51], scale: 0.4 } },
+  },
   2: { file: "new:Barbarian", scale: 1.6 },
-  3: { file: "new:Black_Knight", scale: 1.32 },
+  // (1.3.5: 10 % bigger, and the Paladin's sword in the right hand, held like the Castle Guard's)
+  3: { file: "new:Black_Knight", scale: 1.452, weapon: "wpn_sword3", grips: { right: { rotation: [0.7512, 0.6259, 0.1373, 0.1584], position: [22.48, 0.33, 11.58], scale: 0.4 } } },
   4: { file: "new:Water_Imp", scale: 1 },
   5: { file: "new:Gloom_Prowler", scale: 1.8 },
   6: { file: "new:Tallow_Husk", scale: 1.1 },
@@ -91,16 +104,17 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
     file: "new:Castle_Guard",
     scale: 1.4,
     grips: {
-      right: { rotation: [0.7512, 0.6259, 0.1373, 0.1584], position: [22.48, 0.33, 11.58], scale: 0.4 },
-      left: { rotation: [0.7071, 0.0974, -0.6876, -0.1334], position: [-7.94, 7.38, 0.17], scale: 0.4 },
+      // 1.3.5: the hilt lies in front of the fist (the blade crosses in front of the hand), the shield is turned a quarter circle about its own vertical axis: it stands on edge at his side and no longer covers his body in the attack
+      right: { rotation: [0.7512, 0.6259, 0.1373, 0.1584], position: [28.94, 8.25, 11.11], scale: 0.4 },
+      left: { rotation: [0.9862, -0.0255, 0.0138, -0.1632], position: [-7.94, 7.38, 0.17], scale: 0.4 },
     },
   },
   9: { file: "new:Moon_Cleric", scale: 1.4 },
-  10: { file: "new:Serpent_Hypnotist", scale: 1.4 },
+  // (1.3.5: the Serpent Prophet's former staff, `wpn_stick`, in the right fist)
+  10: { file: "new:Serpent_Hypnotist", scale: 1.4, weapon: "wpn_stick", grips: { right: { rotation: [0.8313, 0.3876, 0.3967, -0.037], position: [0, 6, 0], scale: 0.8 } } },
   11: { file: "new:Cryo_Spore", scale: 1 },
   // (the Jester holds the Goblin's sword, `wpn_sword1`; Classic's Cursed Fool holds nothing)
   12: { file: "new:Hexed_Jester", scale: 1.4, weapon: "wpn_sword1", grips: { right: { rotation: [0.8543, 0.4841, 0.165, -0.093], position: [21.26, -8.81, 0.49], scale: 0.4 } } },
-  13: { file: "new:Cyclops", scale: 1.9 },
   14: { file: "new:Nightmare_Steed", scale: 1.3 },
   15: { file: "new:Venom_Homunculus", scale: 1.4 },
   16: { file: "new:Plague_Locust", scale: 1.5 },
@@ -112,8 +126,9 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
     file: "new:Dragonkin",
     scale: 1.4,
     grips: {
-      right: { rotation: [0.8476, 0.5049, 0.1506, -0.0631], position: [21.75, -7.98, 1.73], scale: 0.4 },
-      left: { rotation: [0.7071, 0.1649, -0.6875, 0.0112], position: [-8, 5, -0.22], scale: 0.24 },
+      // (1.3.5: the sword turned 20 degrees further out, the shield 40 degrees upright)
+      right: { rotation: [0.7834, 0.5929, 0.0698, -0.1726], position: [24.32, -1.85, -4.3], scale: 0.4 },
+      left: { rotation: [0.6645, 0.3666, -0.5996, -0.2541], position: [-8.05, 5.78, -0.44], scale: 0.24 },
     },
   },
   21: { file: "new:Bilge_Wyrm", scale: 1.95 },
@@ -125,29 +140,49 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
   25: { file: "new:Fire_Lizard", scale: 1.6 },
   26: { file: "new:Blaze_Elemental", scale: 1.7 },
   // bug_fix_91 (1.3.2): four more of Classic's monsters get new figures in Fantastic Islands (the Ghoul, the Lich, the Mad Dwarf and the Serpent Prophet, Classic's Cult Leader; the user's files `.ignore/029_ghoul.glb`, `038_lich.glb`, `039_mad_dwarf.glb`, `081_serpent_prophet.glb`)
-  29: { file: "new:Ghoul", scale: 1.3, rotateY: 45 },
+  // (1.3.5: 10 % bigger)
+  29: { file: "new:Ghoul", scale: 1.43, rotateY: 45 },
   // (1.3.4: the Lich holds the user's skull staff, `wpn_skull_staff`, in the right fist)
   38: { file: "new:Lich", scale: 1.4, weapon: "wpn_skull_staff", grips: { right: { rotation: [0.8478, 0.3249, 0.4092, -0.0906], position: [0, 6, 0], scale: 0.8 } } },
   // (1.3.4: the user's `Hammer.glb`, held upright by the haft's lower end like the staffs; the old fit left the new hammer's head floating beside him)
   39: { file: "new:Mad_Dwarf", scale: 1.0, grips: { right: { rotation: [0.8478, 0.3249, 0.4092, -0.0906], position: [4.16, -6.88, 8.93], scale: 0.64 } } },
-  81: { file: "new:Serpent_Prophet", scale: 1.4, weapon: "wpn_stick", grips: { right: { rotation: [0.8313, 0.3876, 0.3967, -0.037], position: [0, 6, 0], scale: 0.8 } } },
+  // (1.3.5: the skull staff in place of the stick; the stick went to the Serpent Hypnotist)
+  81: { file: "new:Serpent_Prophet", scale: 1.4, weapon: "wpn_skull_staff", grips: { right: { rotation: [0.8153, 0.4515, 0.2561, -0.2568], position: [0, 6, 0], scale: 0.8 } } },
   // 1.3.4 (30. 11. 2026, the user's files `.ignore/20261130_monster`; the numbers in their file names are partly wrong, the names are right: `040_Abyss_Kraken` is the Octobeast (50), `075_nightmarish_octopus` the
   // Eye Master (84), `084_nightmarish_jellyfish` the Evil Eye (23)). Scales start at those of the old models; the figures with a rig are 1.7 high at scale 1, the static ones (dragon, kraken, octopus, jellyfish) fill about 1.
   33: { file: "new:Silver_Dragon", scale: 4 },
   // (the Guardian holds the sapphire sword, the Devil the devil's dagger: the grips start at the Castle Guard's sword and are tuned with `tools/dev/check-grip.ts`)
-  34: { file: "new:Guardian", scale: 1.6, weapon: "wpn_saphire_sword", grips: { right: { rotation: [0.7512, 0.6259, 0.1373, 0.1584], position: [18, 6.8, 11], scale: 0.72 } } },
+  // (1.3.5: the sword was held by its blade; turned over, the hilt in the fist, the tip up and out)
+  34: { file: "new:Guardian", scale: 1.6, weapon: "wpn_saphire_sword", grips: { right: { rotation: [-0.1782, 0.813, -0.3581, -0.4231], position: [15.35, -7.1, 23.09], scale: 0.72 } } },
   41: { file: "new:Pit_Demon", scale: 1.6 },
-  42: { file: "new:Devil", scale: 1.4, weapon: "wpn_devil_dagger", grips: { right: { rotation: [0.7512, 0.6259, 0.1373, 0.1584], position: [22.48, 0.33, 11.58], scale: 0.4 } } },
+  // (1.3.5: the dagger was upside down and hung above the hand; blade up, the hilt in the fist)
+  42: { file: "new:Devil", scale: 1.4, weapon: "wpn_devil_dagger", grips: { right: { rotation: [0.1953, -0.4573, 0.0153, 0.8674], position: [17.59, -2.23, 18.83], scale: 0.4 } } },
   43: { file: "new:Medusa", scale: 1.3 },
-  45: { file: "new:Minotaur", scale: 1.6 },
+  // (1.3.5: the axe stands up, its head above the fist, tipped out; the haft ends in the hand)
+  45: { file: "new:Minotaur", scale: 1.6, grips: { right: { rotation: [0.7776, -0.0288, 0.4562, -0.4317], position: [18.27, -6.63, -21.74], scale: 0.4 } } },
   // (the lower edge of the beak lies at 69 % of the model's height, measured in front views; 68 % keeps it a hair above the water at the bottom of the bob)
   50: { file: "new:Abyss_Kraken", scale: 2.7, waterline: 0.68 },
-  77: { file: "new:Curse_Witch", scale: 1.3 },
+  // (1.3.5: 10 % bigger)
+  // (1.3.5: the Paladin, a model of Classic too (`USER_MONSTER_MODELS`), holds his sword and shield like the Castle Guard in Fantastic Islands)
+  54: {
+    file: "new:Evil_Paladin",
+    scale: 1.4,
+    grips: {
+      right: { rotation: [0.7512, 0.6259, 0.1373, 0.1584], position: [22.48, 0.33, 11.58], scale: 0.4 },
+      left: { rotation: [0.9862, -0.0255, 0.0138, -0.1632], position: [-7.94, 7.38, 0.17], scale: 0.4 },
+    },
+  },
+  77: { file: "new:Curse_Witch", scale: 1.43 },
   84: { file: "new:Nightmarish_Octopus", scale: 1.9 },
-  85: { file: "new:Minotaur_King", scale: 1.9 },
+  85: { file: "new:Minotaur_King", scale: 1.9, grips: { right: { rotation: [0.7776, -0.0288, 0.4562, -0.4317], position: [18.27, -6.63, -21.74], scale: 0.4 } } },
+  // 1.3.5 (1. 12. 2026, `.ignore/20261201_monster`): the Colossus Crab replaces the Kudo Crab; a static model, 0.86 wide (the old crab was 2 wide at scale 1.8)
+  37: { file: "new:Colossus_Crab", scale: 3 },
 };
 
 export const USER_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>> = {
+  // 1.3.5 (1. 12. 2026, `.ignore/20261201_monster`, both versions): the Cyclops and the Cyclops King (new files with a Mixamo rig) keep the scales of their old models (1.9, 2.1)
+  13: { file: "new:Cyclops", scale: 1.9 },
+  82: { file: "new:Cyclops_King", scale: 2.1 },
   // 62nd playtest, points 1 and 2 (15. 11. 2026): the Evil Paladin (54) and the Evil Wizard (79, a static cloud-rider before)
   54: { file: "new:Evil_Paladin", scale: 1.4 },
   79: { file: "new:Evil_Wizard", scale: 1.3 },

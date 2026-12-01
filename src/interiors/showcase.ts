@@ -1,3 +1,4 @@
+import { showcaseEquipment } from "../data/equipment";
 import { INTERIOR_THEMES } from "../data/interior-themes";
 import { COTTAGE_HEIGHT_FACTOR, COTTAGE_SCALE, tunedItemModels } from "../data/item-tuning";
 import { PERSONAS } from "../data/personas";
@@ -11,8 +12,8 @@ import type { InteriorMap, ShowcaseLayout } from "./types";
 
 /**
  * The debug showcase (Esc > Debug > Teleport to Level, the first entry): an entrance hall with portals (1.3.2; before, one hall held everything and lines of light and a torch lit it).
- * Portal 1 leads to the objects, the next ones to the monsters ten at a time in the order of their names (each of them twice: standing, and attacking in a loop), the last to the
- * people. The cell in front of every portal names what lies behind it (the line at the bottom left). Everything stands on a cell of its own, none of it with a function.
+ * Portal 1, the leftmost, leads to the equipment the monsters hold (1.3.5: weapons and shields), portal 2 to the objects, the next ones to the monsters ten at a time in the order of their names
+ * (each of them twice: standing, and attacking in a loop), the last to the people. The cell in front of every portal names what lies behind it (the line at the bottom left). Everything stands on a cell of its own, none of it with a function.
  *
  * THE RULE: everything that is new in the game is shown here. A new monster is a row of the monster table and a new person a row of `PERSONAS`; a new old
  * item is a row of `item-models.json` with a model; they come in by themselves (`tests/unit/showcase.test.ts` checks it). A model that no item stands for
@@ -64,6 +65,9 @@ export const SHOWCASE_EXTRAS: readonly { model: string; scale: number; height?: 
   // the wall reliefs of the dungeons (45th playtest, point 4): they stand upright on their cell here, nothing hangs
   ...Object.values(DECO_MODELS).map((model) => ({ model, scale: DECO_SCALE })),
 ];
+
+/** How big a weapon or shield of the equipment room stands (the models are about 1.9 high: 0.8 makes a sword the height of a man's chest). */
+export const EQUIPMENT_SCALE = 0.8;
 
 /** Places, huge buildings and the like get a wide slot of their own (the pyramid is the largest). */
 const LANDMARKS: ReadonlySet<number> = new Set([41, 42, 43, 44, 45, 47, 100, 101, 102]);
@@ -130,8 +134,8 @@ export function generateShowcase(ruleset: Ruleset = "classic"): InteriorMap {
   const order = showcaseMonsterOrder(ruleset);
   const groups: number[][] = [];
   for (let i = 0; i < order.length; i += MONSTERS_PER_ROOM) groups.push(order.slice(i, i + MONSTERS_PER_ROOM));
-  // portal 0: the objects, then the monsters, the last one: the people
-  const portalCount = groups.length + 2;
+  // portal 0: the monsters' equipment, then the objects, the monsters, the last one: the people
+  const portalCount = groups.length + 3;
   const roomWidth = PITCH * COLUMNS + 3;
   const width = Math.max(roomWidth, PITCH * portalCount + 3);
 
@@ -160,7 +164,13 @@ export function generateShowcase(ruleset: Ruleset = "classic"): InteriorMap {
     top += h + 1;
   };
 
-  room(0, roomWidth - 2, "Portal 1: Objects", (y0) => {
+  room(0, roomWidth - 2, "Portal 1: Monster equipment", (y0) => {
+    // every weapon and shield a monster of the version holds, upright on a cell of its own (1.3.5)
+    const gear = slots(showcaseEquipment(ruleset).length, y0 + 1, PITCH, COLUMNS, 2);
+    layout.extras.push(...showcaseEquipment(ruleset).map((model, i) => ({ model, scale: EQUIPMENT_SCALE, ...gear.cells[i]! })));
+    return gear.next;
+  });
+  room(1, roomWidth - 2, "Portal 2: Objects", (y0) => {
     const big = slots(items.landmarks.length, y0 + 1, WIDE, Math.floor(COLUMNS / (WIDE / PITCH)), 3);
     const small = slots(items.ordinary.length + SHOWCASE_EXTRAS.length, big.next, PITCH, COLUMNS, 2);
     layout.items.push(...items.landmarks.map((item, i) => ({ item, ...big.cells[i]! })), ...items.ordinary.map((item, i) => ({ item, ...small.cells[i]! })));
@@ -169,7 +179,7 @@ export function generateShowcase(ruleset: Ruleset = "classic"): InteriorMap {
   });
   groups.forEach((ids, g) => {
     const names = ids.map((id) => MONSTERS[id]!.name).join(", ");
-    room(g + 1, PITCH * MONSTERS_PER_ROOM + 1, `Portal ${g + 2}: Monsters ${g + 1} of ${groups.length}: ${names}`, (y0) => {
+    room(g + 2, PITCH * MONSTERS_PER_ROOM + 1, `Portal ${g + 3}: Monsters ${g + 1} of ${groups.length}: ${names}`, (y0) => {
       // the monsters of the room stand in the first row (the Alert clip), the same ones in the second row four cells behind it (the attack clip); the party walks between them
       ids.forEach((defId, i) => {
         layout.monsters.push({ defId, x: 2 + PITCH * i, y: y0 + 1, attack: false });
@@ -178,7 +188,7 @@ export function generateShowcase(ruleset: Ruleset = "classic"): InteriorMap {
       return y0 + 8;
     });
   });
-  room(groups.length + 1, roomWidth - 2, `Portal ${groups.length + 2}: People`, (y0) => {
+  room(groups.length + 2, roomWidth - 2, `Portal ${groups.length + 3}: People`, (y0) => {
     const people = slots(personas.length, y0 + 1, PITCH, COLUMNS, 2);
     layout.personas.push(...personas.map((persona, i) => ({ persona, ...people.cells[i]! })));
     return people.next;

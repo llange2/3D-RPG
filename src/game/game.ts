@@ -14,8 +14,8 @@ import type { ActionInstance, MapContent } from "../actions/types";
 import { AudioManager } from "../audio/audio";
 import { LAYER, Rng, rngFor, seedFromString } from "../core/rng";
 import { parseRuleset } from "../core/ruleset";
-import { ATTACK_CLOUDS, BREATH_EVERY, BREATH_MOUTHS } from "../render/breath";
-import { AURA_REACH, MONSTER_AURAS } from "../render/monsterFx";
+import { ATTACK_CLOUDS, BREATH_EVERY, breathMouths } from "../render/breath";
+import { AURA_REACH, auraKinds } from "../render/monsterFx";
 import { FANTASTIC_GEN_VERSION, GEN_VERSION } from "../core/version";
 import { OVERWORLD_THEMES } from "../data/overworld-themes";
 import { endFlag, isEndBoss, ringBlocked } from "../actions/quests";
@@ -1297,6 +1297,7 @@ export class Game {
   private spawnShowcase(): void {
     const showcase = this.interior?.map.showcase;
     if (!showcase) return;
+    this.monsters.showcase = true;
     for (const m of showcase.monsters) {
       if (!this.monsters.knows(m.defId)) continue;
       const p = this.worldPos(m.x, m.y);
@@ -4343,7 +4344,8 @@ export class Game {
       }
     }
     const seen = new Set<string>();
-    for (const b of this.monsters.breathers(BREATH_MOUTHS)) {
+    const mouths = breathMouths(this.world.ruleset);
+    for (const b of this.monsters.breathers(mouths)) {
       if (Math.hypot(b.at.x - this.player.x, b.at.z - this.player.z) > BREATH_REACH) continue;
       seen.add(b.uid);
       let left = this.breathClock.get(b.uid);
@@ -4354,7 +4356,7 @@ export class Game {
       }
       left -= dt;
       if (left <= 0) {
-        this.effects.breath(b.at, b.dir, b.size);
+        this.effects.breath(b.at, b.dir, b.size, mouths[b.defId]?.tint);
         left += BREATH_EVERY;
       }
       this.breathClock.set(b.uid, left);
@@ -4365,9 +4367,10 @@ export class Game {
   /** What the monsters of `MONSTER_AURAS` throw off their bodies (flames, drops of lava, clouds of cold, drops and bubbles of acid, wisps), for the ones within `AURA_REACH` of the party. */
   private auraFx(dt: number): void {
     if (this.mode === "title") return;
-    for (const b of this.monsters.bodies(MONSTER_AURAS)) {
+    const ruleset = this.world.ruleset;
+    for (const b of this.monsters.bodies((id) => auraKinds(id, ruleset).length > 0)) {
       if (Math.hypot(b.x - this.player.x, b.z - this.player.z) > AURA_REACH) continue;
-      for (const kind of MONSTER_AURAS[b.defId] ?? []) this.effects.aura(kind, b, dt);
+      for (const kind of auraKinds(b.defId, ruleset)) this.effects.aura(kind, b, dt);
     }
   }
 
