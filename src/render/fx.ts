@@ -6,12 +6,13 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { Scene } from "@babylonjs/core/scene";
 import { ShoreFoam } from "./foam";
+import { packBrings } from "../assets/pack";
 import { type Blend, additiveMaterial, sheetTexture } from "./fxMaterials";
 import { lightAt } from "./fxLight";
 import { BLOOD_COLOURS, COG_COLOURS, HIT_COUNTS, type HitKind } from "./hitFx";
 import type { LampFx } from "./lamps";
 import type { AuraBody, AuraKind } from "./monsterFx";
-import { type CellUv, EFFECT_LEVELS, type EffectsLevel, FOUNTAIN_SHAPES, FX_FILES, IMPACT_FRAMES, IMPACT_GRID, IMPACT_KINDS, type ImpactKind, PARTICLE_CELLS, PARTICLE_GRID, type FountainShape, cellUv } from "./fxSheets";
+import { type CellUv, EFFECT_LEVELS, type EffectsLevel, FLAME_FOOT, FLAME_FRAMES, FLAME_GRID, FOUNTAIN_SHAPES, FX_FILES, IMPACT_FRAMES, IMPACT_GRID, IMPACT_KINDS, type ImpactKind, PARTICLE_CELLS, PARTICLE_GRID, type FountainShape, cellUv } from "./fxSheets";
 import type { PropInstance } from "./terrainMesher";
 import type { World } from "../world/world";
 
@@ -58,6 +59,10 @@ const STORM_LOOKS: Readonly<Record<"fire" | "ice" | "acid", { cells: readonly nu
 };
 /** Never more particles alive than this when Toxic Cloud adds its own (a crowd of poisoned monsters sends wisps every 0.15 s): what does not fit into the smoke batch (320 quads) is skipped when drawn. */
 const MAX_PARTICLES = 1200;
+/** The flames of the burning monsters: quads in one mesh, and how fast the loop of the flipbook runs (loops per second: 16 frames at about 18 a second). */
+const FLAME_CAPACITY = 160;
+const FLAME_LOOPS_PER_SECOND = 1.15;
+const FLAME_STRETCH = 1.3;
 
 /** The elements a ray has particles for (Cold Ray ice, Moon Ray magic, Sun Ray fire, Acid Spray acid; Prismatic Light every one of them). */
 export type RayKind = "ice" | "magic" | "fire" | "acid";
@@ -228,7 +233,7 @@ export interface FxLamp {
 }
 
 interface Particle {
-  kind: "drop" | "puff" | "ring" | "smoke";
+  kind: "drop" | "puff" | "ring" | "smoke" | "flame";
   cell: number;
   x: number;
   y: number;
@@ -258,6 +263,9 @@ interface Particle {
   kill?: number;
   /** A drop of lava or acid off a monster (`Effects.aura`): the share of gravity it falls with; it ends where it reaches `floor`. */
   fall?: number;
+  /** A flame (`kind: "flame"`): where in the loop of the flipbook it starts (0 to 1, so that the flames of one monster do not all move alike) and whether its picture is mirrored. */
+  phase?: number;
+  mirror?: boolean;
 }
 
 /** A bit that flies off a monster that is hit (`Effects.hit`): a drop of blood, a cogwheel or a chunk, thrown out of the point of impact and falling to the floor. */
@@ -397,6 +405,8 @@ export class Effects implements PropWatcher {
   /** The bits that fly off a monster: drops and chunks (the particle sheet), cogwheels (their own picture), both drawn by their alpha. */
   private chips: QuadBatch | null = null;
   private cogs: QuadBatch | null = null;
+  /** The flipbook flames of the burning monsters (`aura` "flame"); only a pack that brings the picture has them (Fantastic Islands), in Classic nothing burns and this stays empty. */
+  private flames: QuadBatch | null = null;
   private debris: Debris[] = [];
   private lamps: readonly FxLamp[] = [];
   /** How bright the sky is (0 night, 1 day): by day the halos of the lamps are faint. */
@@ -703,6 +713,27 @@ export class Effects implements PropWatcher {
         if (roll(1)) add(PARTICLE_CELLS.acid_bubble, spot(0.05, 0.9, 0.9), drift(), 0.35 + r() * 0.35, drift(), 1.3 + r() * 0.7, 0.12 * size, 0.22 * size, 0.75, [0.55, 1, 0.25]);
         break;
       }
+      case "flame": {
+        // a monster that burns (Fantastic Islands, bug_fix_92): tongues of the flame flipbook set down on its body at every height, rising a little and burning out, so that a fire stands round it
+        // that never looks the same twice (own start in the loop, mirrored half of the time, sizes differ); sparks climb out of it, thin smoke leaves from above. In Classic there is no picture, and nothing burns.
+        if (!this.flames) break;
+        if (roll(11)) {
+          const base = body.height * (0.2 + 0.16 * r());
+          this.particles.push({
+            kind: "flame", cell: 0, ...spot(0.04, 0.7, 0.55), vx: drift() * 0.5, vy: 0.25 + r() * 0.3, vz: drift() * 0.5, age: 0, life: 0.85 + r() * 0.5, size0: base, size1: base * 0.75, peak: 0.95,
+            floor: -1e9, lands: "none", scale: 1, site: null, phase: r(), mirror: r() < 0.5,
+          });
+        }
+        if (roll(4)) add(PARTICLE_CELLS.spark, spot(0.3, 1, 0.9), drift() * 2, 0.7 + r() * 1.1, drift() * 2, 0.9 + r() * 0.9, 0.13, 0.04, 0.95, [1, 0.72, 0.36]);
+        if (roll(0.9) && !this.smoke!.full) {
+          const at = spot(0.9, 1.05, 0.4);
+          this.particles.push({
+            kind: "smoke", cell: Math.floor(r() * SMOKE_PUFFS), x: at.x, y: at.y, z: at.z, vx: drift(), vy: 0.45 + r() * 0.3, vz: drift(), age: 0, life: 2.2 + r() * 1.2, size0: 0.3 * size, size1: 1.1 * size, peak: 0.3,
+            floor: -1e9, lands: "none", scale: 1, site: null, lit: lightAt(this.scene, at.x, at.y, at.z),
+          });
+        }
+        break;
+      }
       case "wisps": {
         if (roll(1.6)) add(PARTICLE_CELLS.magic_wisp, spot(0.1, 0.9, 0.8), drift(), 0.25 + r() * 0.3, drift(), 1.5 + r() * 0.8, 0.3 * size, 0.18 * size, 0.7, [0.7, 0.85, 1]);
         if (roll(0.8)) add(PARTICLE_CELLS.soft_star, spot(0.1, 1, 0.9), drift(), 0.1 + r() * 0.2, drift(), 1.2, 0.18, 0.06, 0.8, [0.75, 0.88, 1]);
@@ -807,6 +838,7 @@ export class Effects implements PropWatcher {
     this.smoke?.clear();
     this.chips?.clear();
     this.cogs?.clear();
+    this.flames?.clear();
     for (const b of this.impactBatches.values()) b.clear();
   }
 
@@ -836,6 +868,7 @@ export class Effects implements PropWatcher {
     this.smoke = new QuadBatch(this.scene, "fx:smoke", sheetTexture(this.scene, FX_FILES.smoke, false), 320, "combine", true);
     this.chips = new QuadBatch(this.scene, "fx:chips", sheetTexture(this.scene, FX_FILES.particles, false), 160, "combine", true);
     this.cogs = new QuadBatch(this.scene, "fx:cogs", sheetTexture(this.scene, FX_FILES.cog, false), 48, "combine", true);
+    if (packBrings(FX_FILES.flame)) this.flames = new QuadBatch(this.scene, "fx:flames", sheetTexture(this.scene, FX_FILES.flame, false), FLAME_CAPACITY);
     for (const kind of IMPACT_KINDS) this.impactBatches.set(kind, new QuadBatch(this.scene, `fx:impact:${kind}`, sheetTexture(this.scene, FX_FILES.impact[kind], false), 12, "combine"));
     this.rippleTexture = sheetTexture(this.scene, FX_FILES.ripple, true);
     this.flowTexture = sheetTexture(this.scene, FX_FILES.flow, true);
@@ -888,6 +921,7 @@ export class Effects implements PropWatcher {
     smoke.start();
     this.chips!.start();
     this.cogs!.start();
+    this.flames?.start();
     for (const b of this.impactBatches.values()) b.start();
     const view = viewAxes(camera);
     this.updateSites(dt, camera);
@@ -900,6 +934,7 @@ export class Effects implements PropWatcher {
     smoke.finish();
     this.chips!.finish();
     this.cogs!.finish();
+    this.flames?.finish();
     for (const b of this.impactBatches.values()) b.finish();
     // the water of the basin shines with its own picture, which slides over it; the sheet of water runs down
     if (this.rippleTexture) {
@@ -1251,7 +1286,7 @@ export class Effects implements PropWatcher {
           this.land(p);
           continue;
         }
-      } else if (p.kind === "puff" || p.kind === "smoke") {
+      } else if (p.kind === "puff" || p.kind === "smoke" || p.kind === "flame") {
         if (p.fall !== undefined) p.vy -= GRAVITY * p.fall * dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
@@ -1291,6 +1326,23 @@ export class Effects implements PropWatcher {
           (view.rx * dx + view.ux * dy) * hh, (view.ry * dx + view.uy * dy) * hh, (view.rz * dx + view.uz * dy) * hh,
           FULL_PICTURE, lit, lit, lit, DROP_ALPHA,
         );
+        continue;
+      }
+      if (p.kind === "flame") {
+        // a tongue of fire of the flipbook: the loop runs on while it lives (its own start in the loop, `phase`), it grows in quickly and burns out over the last third; its foot (`FLAME_FOOT` over the bottom edge of the
+        // picture) stands on the point it was set down on, so the quad is lifted by what lies between its middle and the foot. The colour is in the picture, the tint only dims it.
+        const flames = this.flames;
+        if (!flames || flames.full) continue;
+        const burn = p.peak * smooth(0, 0.1, t) * (1 - smooth(0.55, 1, t)) * (p.kill === undefined ? 1 : 1 - p.kill / GROUP_FADE);
+        const frame = Math.floor((((p.phase ?? 0) + p.age * FLAME_LOOPS_PER_SECOND) % 1) * FLAME_FRAMES);
+        const uv = cellUv(frame, FLAME_GRID);
+        const size = p.size0 + (p.size1 - p.size0) * t;
+        // (the quad is taller than it is wide: the picture is a slender tongue, and a square one made the small flames look like drops)
+        const h = size / 2;
+        const hv = h * FLAME_STRETCH;
+        const lift = hv * (1 - 2 * FLAME_FOOT);
+        const [fr, fg, fb] = p.tint ?? [1, 1, 1];
+        flames.quad(p.x + view.ux * lift, p.y + view.uy * lift, p.z + view.uz * lift, view.rx * h, view.ry * h, view.rz * h, view.ux * hv, view.uy * hv, view.uz * hv, p.mirror ? { ...uv, u0: uv.u1, u1: uv.u0 } : uv, fr * burn, fg * burn, fb * burn);
         continue;
       }
       if (main.full) continue;
@@ -1406,6 +1458,8 @@ export class Effects implements PropWatcher {
     this.chips = null;
     this.cogs?.mesh.dispose(false, true);
     this.cogs = null;
+    this.flames?.mesh.dispose(false, true);
+    this.flames = null;
     for (const b of this.impactBatches.values()) b.mesh.dispose(false, true);
     this.waterMaterial?.dispose(false, true);
     this.flowMaterial?.dispose(false, true);

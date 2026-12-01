@@ -84,6 +84,7 @@ describe("particles on the monsters", () => {
 
   it("bug_fix_89: no flames on the monsters, and the three slimy ones drip from where their slime ends", () => {
     const kinds = new Set(Object.values(MONSTER_AURAS).flat() as string[]);
+    // (`flames` was the first kind: standing pictures of the particle sheet, which did not look good. The animated `flame` of the flipbook in Fantastic Islands is another one, `tests/unit/flameFx.test.ts`)
     expect(kinds.has("flames")).toBe(false);
     for (const id of [95, 99, 108]) {
       expect(MONSTER_AURAS[id]).toEqual(["drip", "bubbles"]);

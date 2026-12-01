@@ -3,7 +3,7 @@
  * Pure data: the table says which kind each monster of the monster table has, `Effects.aura` (`render/fx.ts`) makes the particles, `Game.auraFx` hands it the body of every monster in reach. The ids of the
  * extension (92 and up) only ever meet a view in Fantastic Islands, so one table serves both versions.
  */
-export type AuraKind = "lava" | "lavadrip" | "cold" | "acid" | "drip" | "bubbles" | "wisps";
+export type AuraKind = "lava" | "lavadrip" | "cold" | "acid" | "drip" | "bubbles" | "wisps" | "flame";
 
 /** The box of a monster's body in the world: where its feet stand, how tall it is, and how far from its middle its skin is. */
 export interface AuraBody {
@@ -41,14 +41,15 @@ export const LAVA_DRIPS: Readonly<Record<number, readonly { x: number; y: number
 export const AURA_REACH = 24;
 
 /**
- * The kinds by id in the monster table (the flames of the fire monsters were taken out again in bug_fix_89). Cold: the Cryo Spore and the cold creatures of Fantastic Islands that do not
+ * The kinds by id in the monster table (the first flames of the fire monsters, standing pictures, were taken out again in bug_fix_89; the Blaze Elemental burns again with the animated flipbook of Fantastic Islands, `flame`). Cold: the Cryo Spore and the cold creatures of Fantastic Islands that do not
  * breathe a cloud (Frost Imp, Frost Shade, Frost Giant, Frost Golem, Frost Giant King, Winter Queen: the Rime Wolf and the Frost Wyrm have `BREATH_MOUTHS`); acid: what spits, oozes or stings poison (Dragon Worm,
  * Scorpia, Plasmoid, Toxic worm, Venom Bloom); drip and bubbles: Thorn Creeper, Bog Toad and Swamp Basilisk, whose drops fall from where their slime ends (`ACID_DRIPS`); wisps: the ghosts (Ghost, Phantom, Mystic cloud, Sprite); lava: Cinder Beetle, Magma Crawler, Hellhound, Magma Titan.
  */
 export const MONSTER_AURAS: Readonly<Record<number, readonly AuraKind[]>> = {
-  // Classic
+  // Classic (26 is the Fire Stalker there and the Blaze Elemental in Fantastic Islands: only that version has the flame picture, `Effects.aura` "flame" draws nothing without it)
   11: ["cold"],
   21: ["acid"],
+  26: ["flame"],
   28: ["wisps"],
   48: ["wisps"],
   55: ["wisps"],
