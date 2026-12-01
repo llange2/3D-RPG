@@ -28,7 +28,13 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 
 /** `new:` in front of a source names a file of the user's own models folder, anything else lies in the old game's objects. */
 const NEW_PREFIX = "new:";
-const sourcePath = (source: string): string => (source.startsWith(NEW_PREFIX) ? join(NEW_DIR, source.slice(NEW_PREFIX.length)) : join(OBJ_DIR, source));
+const CLASSIC_NEW_DIR = join(ROOT, "tools", "assets", "sources", "models");
+/** A pack build looks in its own folder first and then in Classic's (1.3.5: the Paladin's file is Classic's and is only built again with the grips of Fantastic Islands). */
+const sourcePath = (source: string): string => {
+  if (!source.startsWith(NEW_PREFIX)) return join(OBJ_DIR, source);
+  const own = join(NEW_DIR, source.slice(NEW_PREFIX.length));
+  return PACK_SOURCES && !existsSync(own) ? join(CLASSIC_NEW_DIR, source.slice(NEW_PREFIX.length)) : own;
+};
 
 export interface ModelSpec {
   key: string;
@@ -1076,10 +1082,13 @@ export interface MonsterModel extends ModelInfo {
   waterline?: number;
 }
 
+const jobsNeedOldGame = (monsters: Record<string, unknown>, only?: ReadonlySet<number>): boolean => Object.keys(monsters).some((id) => (!only || only.has(Number(id))) && !USER_MONSTER_MODELS[Number(id)]);
+
 /** One model per monster: the animated glb where the old game had one, else the static obj. */
 export async function buildMonsters(profile: ModelProfile = "original", only?: ReadonlySet<number>): Promise<Record<number, MonsterModel>> {
   const monsters = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "src", "data", "raw", "MONSTER_DATA.json"), "utf-8")) as Record<string, { name: string; anim_path?: string; anim_scale?: number }>;
-  const staticMap = readStaticMonsterMap();
+  // (read only for a monster the old game's files make: a build of the user's own models (`--monster=13,82`) works without `../old_code`, which a worktree does not have)
+  const staticMap = jobsNeedOldGame(monsters, only) ? readStaticMonsterMap() : {};
   const result: Record<number, MonsterModel> = {};
   const jobs = Object.entries(monsters)
     .map(([id, m]) => ({ id: Number(id), ...m }))

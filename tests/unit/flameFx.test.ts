@@ -3,7 +3,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { FLAME_FOOT, FLAME_FRAMES, FLAME_GRID, FX_FILES } from "../../src/render/fxSheets";
-import { MONSTER_AURAS } from "../../src/render/monsterFx";
+import { MONSTER_AURAS, auraKinds } from "../../src/render/monsterFx";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const PACK_SOURCE = join(ROOT, "tools", "assets", "sources-packs", "fantastic", "assets", FX_FILES.flame);
@@ -69,7 +69,9 @@ describe("effects: the flame flipbook of Fantastic Islands", () => {
 });
 
 describe("effects: which monsters burn", () => {
-  it("lets the Blaze Elemental (id 26) burn with the flipbook", () => {
-    expect(MONSTER_AURAS[26]).toContain("flame");
+  it("lets the Blaze Elemental (id 26) burn with the flipbook in Fantastic Islands, and the Fire Stalker not at all in Classic", () => {
+    expect(auraKinds(26, "fantastic")).toContain("flame");
+    expect(auraKinds(26, "classic")).not.toContain("flame");
+    expect(MONSTER_AURAS[26]).toBeUndefined();
   });
 });

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildMapContent } from "../../src/actions";
+import { readFileSync } from "node:fs";
+import { showcaseEquipment } from "../../src/data/equipment";
 import { PERSONAS } from "../../src/data/personas";
 import { TORCHLIGHT_ITEM } from "../../src/data/quest-table";
 import { DECO_MODELS } from "../../src/data/wall-deco";
@@ -67,7 +69,24 @@ describe("the debug showcase", () => {
     const rest = INTERIOR_MODELS.filter((m) => !shownByItems.has(m) && !m.startsWith("obj_sign_"));
     // the cottage and the pirate ship belong to the overworld: the showcase loads them itself (`OVERWORLD_EXTRAS`)
     expect([...rest, ...OVERWORLD_EXTRAS, ...SPACESHIP_EXTRAS, ...TOWER_EXTRAS, ...CRYSTAL_EXTRAS, ...Object.values(DECO_MODELS)].sort()).toEqual(SHOWCASE_EXTRAS.map((e) => e.model).sort());
-    expect(showcase.extras.map((e) => e.model).sort()).toEqual(SHOWCASE_EXTRAS.map((e) => e.model).sort());
+    expect(showcase.extras.map((e) => e.model).sort()).toEqual([...SHOWCASE_EXTRAS.map((e) => e.model), ...showcaseEquipment("classic")].sort());
+  });
+
+  it("has a room for the equipment of the monsters (1.3.5): every weapon and shield of the registries stands there, the pack's weapons only in Fantastic Islands", () => {
+    const keysOf = (file: string): string[] => Object.keys(JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>).filter((k) => k.startsWith("wpn_"));
+    const classic = keysOf("public/assets/models.static.original.json");
+    const pack = keysOf("public/assets-packs/fantastic/models.static.original.json");
+    expect([...showcaseEquipment("classic")].sort()).toEqual([...classic].sort());
+    expect([...showcaseEquipment("fantastic")].sort()).toEqual([...classic, ...pack].sort());
+    const fantastic = generateShowcase("fantastic").showcase!;
+    for (const key of showcaseEquipment("fantastic")) expect(fantastic.extras.some((e) => e.model === key), key).toBe(true);
+    // (the room is the first one, behind the leftmost portal)
+    const first = showcase.portals.find((p) => p.y === 2 && p.x === 2)!;
+    expect(showcaseLabelAt(showcase, first.x, 3)).toMatch(/equipment/i);
+    for (const key of showcaseEquipment("classic")) {
+      const e = showcase.extras.find((x) => x.model === key)!;
+      expect(Math.abs(e.y - first.ty), key).toBeLessThan(10);
+    }
   });
 
   it("has no lines of light and no torch", () => {
@@ -75,9 +94,9 @@ describe("the debug showcase", () => {
   });
 
   describe("the portals", () => {
-    const monsterPortals = (): number => Math.ceil(showcaseMonsterOrder().length / MONSTERS_PER_ROOM) + 2;
+    const monsterPortals = (): number => Math.ceil(showcaseMonsterOrder().length / MONSTERS_PER_ROOM) + 3;
 
-    it("are a row in the hall (the first to the objects, the next to the monsters, the last to the people), each with a way back", () => {
+    it("are a row in the hall (the first to the equipment, the second to the objects, the next to the monsters, the last to the people), each with a way back", () => {
       const inHall = showcase.portals.filter((p) => p.y === 2);
       expect(inHall).toHaveLength(monsterPortals());
       expect(showcase.portals).toHaveLength(inHall.length * 2);
@@ -91,18 +110,19 @@ describe("the debug showcase", () => {
       for (const p of inHall) expect(showcase.portals.some((q) => q.tx === p.x && q.ty === 4 && q.x === p.tx && q.y === p.ty + 1), `way back of ${p.x}`).toBe(true);
     });
 
-    it("have a note in front of them: Objects first, then the monsters that lie behind, in the order of their names", () => {
+    it("have a note in front of them: the equipment first, then the objects, then the monsters that lie behind, in the order of their names", () => {
       const inHall = showcase.portals.filter((p) => p.y === 2);
       for (const p of inHall) expect(showcase.notes.some((n) => n.x === p.x && n.y === p.y + 1), `no note in front of ${p.x}`).toBe(true);
-      expect(showcaseLabelAt(showcase, inHall[0]!.x, 3)).toMatch(/Objects/);
+      expect(showcaseLabelAt(showcase, inHall[0]!.x, 3)).toMatch(/equipment/i);
+      expect(showcaseLabelAt(showcase, inHall[1]!.x, 3)).toMatch(/Objects/);
       const order = showcaseMonsterOrder();
       const names = order.map((id) => MONSTERS[id]!.name);
       expect([...names].sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1))).toEqual(names);
-      // portal 2 holds the first ten: they are in its note, and stand in the room that portal leads to, once in each row
+      // portal 3 holds the first ten: they are in its note, and stand in the room that portal leads to, once in each row
       const first = order.slice(0, MONSTERS_PER_ROOM);
-      const note = showcaseLabelAt(showcase, inHall[1]!.x, 3)!;
+      const note = showcaseLabelAt(showcase, inHall[2]!.x, 3)!;
       for (const id of first) expect(note, MONSTERS[id]!.name).toContain(MONSTERS[id]!.name);
-      const [target] = [inHall[1]!];
+      const [target] = [inHall[2]!];
       const here = showcase.monsters.filter((m) => m.y > target.ty - 9 && m.y <= target.ty);
       expect(here.filter((m) => !m.attack).map((m) => m.defId)).toEqual(first);
       expect(here.filter((m) => m.attack).map((m) => m.defId)).toEqual(first);
@@ -113,7 +133,7 @@ describe("the debug showcase", () => {
       const all = generateShowcase("fantastic").showcase!;
       const ids = monsterIdsOf("fantastic");
       expect(all.monsters.filter((m) => !m.attack).map((m) => m.defId).sort(ascending)).toEqual([...ids].sort(ascending));
-      expect(all.portals.filter((p) => p.y === 2)).toHaveLength(Math.ceil(ids.length / MONSTERS_PER_ROOM) + 2);
+      expect(all.portals.filter((p) => p.y === 2)).toHaveLength(Math.ceil(ids.length / MONSTERS_PER_ROOM) + 3);
     });
   });
 

@@ -55,7 +55,11 @@ try {
   const clip = { x: 340, y: 60, width: 600, height: 600 };
   for (const v of variants) {
     const [turn, shift, factor] = v as [number[], number[], number[]];
-    const result = await evalJs<string>(`(() => {
+    // four numbers in front of the first colon (`qx,qy,qz,qw:px,py,pz:scale`) are an explicit grip as `grips` of `data/monster-models.ts` holds it, independent of the pose the clip is in
+    const explicit = turn.length === 4;
+    const result = explicit
+      ? await evalJs<string>(`(() => { for (const it of window.__items) { it.m.rotationQuaternion.copyFrom(new it.q.constructor(${turn.join(",")})); it.m.position.copyFrom(new it.p.constructor(${shift.map((n) => n * 0.01).join(",")})); it.m.scaling.setAll(${factor[0] ?? 1}); } return "explicit"; })()`)
+      : await evalJs<string>(`(() => {
       const items = window.__items;
       if (!items.length) return "no item";
       const M = items[0].m.getWorldMatrix().constructor;
@@ -94,10 +98,13 @@ try {
     })()`);
     console.log(v.map((t) => t.join(",")).join(":"), result);
     for (const phase of phases) {
-      if (phase === "alert") {
-        await evalJs(`(() => { const gs = __game.scene.animationGroups.filter((x) => x.name.startsWith("m:")); gs.forEach((g) => g.stop()); const a = gs.find((x) => x.name.includes("Alert")); if (a) { a.start(true); a.pause(); a.goToFrame(a.from + 0.3 * (a.to - a.from)); } })()`);
-        await sleep(150);
-        tiles.push(await sharpTile((await page.screenshot({ clip })) as Buffer));
+      if (phase.split(":")[0] === "alert") {
+        // `alert` is the idle clip at 30 % of its length, `alert:0,0.5,0.9` at those shares (the idle moves the arms, so the shield turns with it)
+        for (const f of (phase.split(":")[1] ?? "0.3").split(",").map(Number)) {
+          await evalJs(`(() => { const gs = __game.scene.animationGroups.filter((x) => x.name.startsWith("m:")); gs.forEach((g) => g.stop()); const a = gs.find((x) => x.name.includes("Alert")); if (a) { a.start(true); a.pause(); a.goToFrame(a.from + ${f} * (a.to - a.from)); } })()`);
+          await sleep(150);
+          tiles.push(await sharpTile((await page.screenshot({ clip })) as Buffer));
+        }
       } else {
         const fractions = (phase.split(":")[1] ?? "0.5").split(",").map(Number);
         for (const f of fractions) {
