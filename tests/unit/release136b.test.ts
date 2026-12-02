@@ -22,14 +22,14 @@ describe("monster models, barrel and grip editor of 1.3.6 (second batch)", () =>
   const IDS = [2, 3, 8, 18, 19, 26, 38, 51, 53, 63, 64, 65, 99, 104];
   const NEW = [51, 53, 63, 64, 65];
 
-  it("has a source file, a table entry and a built, animated model in the pack for each of the 14 monsters", () => {
+  it("has a source file, a table entry and a built model in the pack for each of the 14 monsters (all animated but the Rhino Beetle, whose file has a skeleton and no clip)", () => {
     for (const id of IDS) {
       const entry = all[id]!;
       expect(entry, `monster ${id}`).toBeDefined();
       expect(existsSync(join(root, "tools", "assets", "sources-packs", "fantastic", "models", `${entry.file.slice(4)}.glb`)), `source ${id}`).toBe(true);
       const built = pack[String(id)]!;
       expect(built.scale, `scale ${id}`).toBe(entry.scale);
-      expect(built.animated, `animated ${id}`).toBe(true);
+      expect(built.animated, `animated ${id}`).toBe(id !== 18);
       expect(existsSync(join(root, "public", "assets-packs", "fantastic", built.file)), `file ${id}`).toBe(true);
     }
   });
@@ -43,9 +43,9 @@ describe("monster models, barrel and grip editor of 1.3.6 (second batch)", () =>
     }
   });
 
-  it("lifts the Rhino Beetle by its lowest point (its file's origin is its middle, the figure sank into the floor) and takes the Bog Toad's file turned to the party", () => {
-    expect(FANTASTIC_REPLACEMENT_MODELS[18]!.groundIt).toBe(true);
-    expect(pack["18"]!.animated).toBe(true);
+  it("builds the Rhino Beetle (a skeleton without a clip) as a static model in its bind pose and turns the Bog Toad's file to the party", () => {
+    expect(pack["18"]!.animated).toBe(false);
+    expect(pack["18"]!.animations ?? []).toEqual([]);
     expect(FANTASTIC_MONSTER_MODELS[99]!.rotateY).toBe(60);
   });
 

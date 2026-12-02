@@ -81,8 +81,9 @@ describe("bug_fix_91", () => {
     expect(BREATH_MOUTHS[94]).toBeUndefined();
   });
 
-  it("has the prompt file in its version 2.3 (1.3.5: the user deleted 2.2 and 2.1, 2.3 replaces them as the source of the names)", () => {
-    expect(existsSync(join(root, "docs", "MONSTER_2.3_Prompts.md"))).toBe(true);
+  it("has the prompt file in its version 2.4 (1.3.6: the user deleted 2.3, 2.4 replaces it; 1.3.5: 2.2 and 2.1 were deleted)", () => {
+    expect(existsSync(join(root, "docs", "MONSTER_2.4_Prompts.md"))).toBe(true);
+    expect(existsSync(join(root, "docs", "MONSTER_2.3_Prompts.md"))).toBe(false);
     expect(existsSync(join(root, "docs", "MONSTER_2.2_Prompts.md"))).toBe(false);
     expect(existsSync(join(root, "docs", "MONSTER_2.1_Prompts.md"))).toBe(false);
   });

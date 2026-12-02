@@ -120,7 +120,7 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
   15: { file: "new:Venom_Homunculus", scale: 1.4, rotateY: 15 },
   16: { file: "new:Plague_Locust", scale: 1.5 },
   17: { file: "new:Stillfang_Viper", scale: 1.3 },
-  18: { file: "new:Rhino_Beetle", scale: 2.4, groundIt: true },
+  18: { file: "new:Rhino_Beetle", scale: 2.4 },
   19: { file: "new:No_Tail_Rex", scale: 1.6 },
   // (the shield is 40 % smaller than the old one, scale 0.24 instead of 0.4)
   20: {
@@ -196,7 +196,8 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
   53: { file: "new:Orc", scale: 1.7 },
   63: { file: "new:Shadow_Rogue", scale: 1.3 },
   64: { file: "new:Skeleton", scale: 1.3 },
-  65: { file: "new:Elite_Ninja", scale: 1.3 },
+  // (the file has two attack clips with names of its own, a spin jump and a high kick: the kick is the attack the renderer plays)
+  65: { file: "new:Elite_Ninja", scale: 1.3, clips: { Step_in_High_Kick: "Left_Slash" } },
 };
 
 export const USER_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>> = {

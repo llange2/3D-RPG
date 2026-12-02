@@ -491,20 +491,21 @@
  "18": {
   "file": "models-original/monster_18.glb",
   "tris": 10521,
-  "bytes": 1318912,
+  "bytes": 1427232,
   "bounds": [
    -0.39770498871803284,
-   0,
+   -0.2805179953575134,
    -0.4748539924621582,
    0.39770498871803284,
-   0.5527350008487701,
+   0.2722170054912567,
    0.4743649959564209
   ],
   "animations": [],
-  "groundTop": 0,
+  "groundTop": -0.25,
+  "surface": 0.2575,
   "fromObj": false,
   "mean": 0.148,
-  "animated": true,
+  "animated": false,
   "scale": 2.4,
   "y": 0
  },
@@ -1333,7 +1334,7 @@
  "65": {
   "file": "models-original/monster_65.glb",
   "tris": 9319,
-  "bytes": 1502640,
+  "bytes": 1502636,
   "bounds": [
    -0.8521890044212341,
    2.8306066379713e-9,
@@ -1348,7 +1349,7 @@
    "_360_Power_Spin_Jump",
    "Alert",
    "Dead",
-   "Step_in_High_Kick"
+   "Left_Slash"
   ],
   "groundTop": 0,
   "fromObj": false,

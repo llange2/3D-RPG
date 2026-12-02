@@ -1191,8 +1191,10 @@ export async function buildFantasticMonsters(profile: ModelProfile = "original",
       return;
     }
     // a file with a skeleton is an animated model (clips, rig); one without is a static model: it keeps its own shape and stands on the floor
-    const animated = (await io.readBinary(new Uint8Array(readFileSync(sourcePath(source))))).getRoot().listSkins().length > 0;
-    const info = await buildModel({ ...S(`monster_${job.id}`, source, 3500, 512, animated), ...(job.rotateY !== undefined ? { rotateY: job.rotateY } : {}), ...(job.clips ? { renameClips: job.clips } : {}), ...(job.groundIt && animated ? { groundIt: true } : {}) }, profile);
+    // (1.3.6: a skeleton without a single clip, the new Rhino Beetle's file, cannot be animated: it stands as a static model in its bind pose, `dropSkin`)
+    const root = (await io.readBinary(new Uint8Array(readFileSync(sourcePath(source))))).getRoot();
+    const animated = root.listSkins().length > 0 && root.listAnimations().length > 0;
+    const info = await buildModel({ ...S(`monster_${job.id}`, source, 3500, 512, animated), ...(!animated && root.listSkins().length > 0 ? { dropSkin: true } : {}), ...(job.rotateY !== undefined ? { rotateY: job.rotateY } : {}), ...(job.clips ? { renameClips: job.clips } : {}), ...(job.groundIt && animated ? { groundIt: true } : {}) }, profile);
     if (!info) return;
     result[job.id] = { ...info, animated, scale: job.scale, y: 0, ...(job.weapon ? { weapon: job.weapon } : {}), ...(job.grips ? { grips: job.grips } : {}), ...(job.attackTurn !== undefined ? { attackTurn: job.attackTurn } : {}), ...(job.waterline !== undefined ? { waterline: job.waterline } : {}) };
   });
