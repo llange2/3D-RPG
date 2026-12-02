@@ -39,6 +39,21 @@ try {
   await page.screenshot({ path: join(outDir, "open.png") });
   console.log("who:", await page.evaluate(`document.getElementById("who").textContent + " | " + document.getElementById("badge").textContent`));
   console.log("states:", await page.evaluate(`JSON.stringify(window.__grip.states.right.item) + " " + JSON.stringify(window.__grip.states.left.item)`));
+  if (process.env.ITEM) {
+    // puts ITEM into the hand HAND (default right) of the opened monster, as the item list of the editor does, and takes the picture "item.png" (front and side)
+    await page.evaluate(`window.__grip.selectItem("${process.env.HAND ?? "right"}", "${process.env.ITEM}")`);
+    await sleep(2500);
+    await page.screenshot({ path: join(outDir, "item.png") });
+    if (process.env.ZOOM) {
+      // a close-up of the item (ZOOM = camera distance in metres) and what the first mesh of it measures
+      console.log(await page.evaluate(`(() => { const g = window.__grip; const m = g.scene.meshes.find((x) => x.name.startsWith("m:${process.env.HAND ?? "right"}:") && x.parent); const w = m.getBoundingInfo().boundingBox.extendSizeWorld; g.camera.target = m.getAbsolutePosition().clone(); g.camera.radius = ${process.env.ZOOM}; return JSON.stringify({ scaling: m.scaling.x, worldHalfExtent: [w.x, w.y, w.z].map((n) => +n.toFixed(3)), verts: m.getTotalVertices() }); })()`));
+      await sleep(400);
+      await page.screenshot({ path: join(outDir, "item-zoom.png") });
+    }
+    await page.evaluate("window.__grip.camera.alpha = 0");
+    await sleep(300);
+    await page.screenshot({ path: join(outDir, "item-side.png") });
+  }
   if (process.env.STEPS) {
     // the drag maths: turn the proxy half a right angle about the world's y axis and see where the item's long axis (its local y) goes in the world
     const result = await page.evaluate(`(() => {

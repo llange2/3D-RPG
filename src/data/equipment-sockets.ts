@@ -20,6 +20,8 @@ export const SOCKETS: Readonly<Record<string, Socket>> = {
   // the sapphire sword and the dagger have a long plain hilt below a wide guard (at 0.3 and 0.4): the fist lies on the middle of the hilt
   wpn_saphire_sword: { kind: "blade", grip: [0, -0.4, 0] },
   wpn_devil_dagger: { kind: "blade", grip: [0, -0.3, 0] },
+  // the dark sword (1.3.7): a long thin handle (-0.95 to 0.25) with the pommel at -y, the winged guard at 0.25 to 0.5 and a short blade above it; the fist lies on the handle just below the guard
+  wpn_dark_sword: { kind: "blade", grip: [0, -0.1, 0] },
   // the staffs stand in the fist with their middle in the palm (`MIXAMO_GRIP` of `render/equipment.ts`)
   wpn_stick: { kind: "staff", grip: [0, 0, 0] },
   wpn_skull_staff: { kind: "staff", grip: [0, 0, 0] },

@@ -8,16 +8,18 @@ import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { MeshoptDecoder } from "meshoptimizer";
 
-const roots = ["public/assets/models-original", "public/assets-packs/fantastic/models-original"];
 const wanted = process.argv.slice(2);
+// a path to a .glb is profiled as it is (a source file that is not in the registry yet); keys name the built models of the registry
+const files = wanted.filter((a) => a.endsWith(".glb"));
+const roots = files.length ? [""] : ["public/assets/models-original", "public/assets-packs/fantastic/models-original"];
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder });
 await MeshoptDecoder.ready;
 const SLICES = 16;
 for (const root of roots) {
-  for (const file of readdirSync(root).filter((f) => f.startsWith("wpn_") && f.endsWith(".glb"))) {
-    const key = file.slice(0, -4);
-    if (wanted.length && !wanted.includes(key)) continue;
-    const doc = await io.readBinary(new Uint8Array(readFileSync(join(root, file))));
+  for (const file of files.length ? files : readdirSync(root).filter((f) => f.startsWith("wpn_") && f.endsWith(".glb"))) {
+    const key = file.replace(/^.*[\/]/, "").slice(0, -4);
+    if (!files.length && wanted.length && !wanted.includes(key)) continue;
+    const doc = await io.readBinary(new Uint8Array(readFileSync(files.length ? file : join(root, file))));
     const pts: [number, number, number][] = [];
     for (const node of doc.getRoot().listNodes()) {
       const mesh = node.getMesh();

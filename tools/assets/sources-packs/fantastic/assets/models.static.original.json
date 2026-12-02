@@ -124,5 +124,23 @@
   "surface": -0.76,
   "fromObj": false,
   "mean": 0.113
+ },
+ "wpn_dark_sword": {
+  "file": "models-original/wpn_dark_sword.glb",
+  "tris": 2094,
+  "bytes": 974820,
+  "bounds": [
+   -0.27197200059890747,
+   -0.9526360034942627,
+   -0.09521400183439255,
+   0.27197200059890747,
+   0.9536139965057373,
+   0.09423799812793732
+  ],
+  "animations": [],
+  "groundTop": 0.35,
+  "surface": 0.3775,
+  "fromObj": false,
+  "mean": 0.376
  }
 }
