@@ -56,6 +56,7 @@ into the backpack when they are put on (one free place more is needed when weapo
 | `npm run assets:report` | Size report plus provenance ledger of `old_code/resources` into `tools/assets/reports/` |
 | `npm run golden:update` | Rewrites `tests/golden/world-hashes.json` (only after bumping `GEN_VERSION` on purpose) |
 | `npm run grip-editor` | Opens the grip editor (`grip-editor.html`, dev server only): move, turn and scale the weapons and shields of the monsters of Fantastic Islands; saves to `src/data/monster-grips.json` |
+| `npm run detect:sockets` | Reads the weapon and shield models, finds their tip, width and grip point (`src/data/equipment-detect.ts`) and writes `src/data/equipment-geometry.json` (run it after adding a `wpn_*` item to `KINDS` in `equipment-sockets.ts`). |
 | `npm run check:chrome` | Hashes of worlds, interiors and actions computed in Node and in Chrome must match (needs `npm run dev`) |
 | `npm run check:render` | In Chrome: all 91 monsters keep their textures after others of their type were removed, a town opened after a dungeon wears its own textures, nothing of a campaign map stays in a generated world (needs `npm run dev`) |
 | `npm run check:effects -- <outDir>` | In Chrome: own mouse pointer, a projectile for ranged attacks and attack spells, the healing picture over a portrait, screenshots (needs `npm run dev`) |

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "grip-editor": "vite --open /grip-editor.html",
+    "detect:sockets": "tsx tools/dev/detect-sockets.ts --write",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

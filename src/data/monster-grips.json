@@ -13,24 +13,27 @@
     },
     "3": {
       "right": {
-        "item": "wpn_sword3",
-        "rotation": [0.6566, 0.4692, -0.2071, 0.553],
-        "position": [18.54, 11.36, 17.33],
-        "size": 40,
+        "item": "wpn_dark_sword",
+        "rotation": [-0.553, 0.2071, 0.4692, 0.6566],
+        "position": [17.53, 11.3, 16.69],
+        "size": 74.5,
         "reference": true
       },
       "left": null
     },
     "8": {
       "right": {
-        "rotation": [0.7512, 0.6259, 0.1373, 0.1584],
-        "position": [28.94, 8.25, 11.11],
+        "item": "wpn_sword2",
+        "rotation": [0.0331, 0.6235, 0.75, -0.2183],
+        "position": [6.47, 10.21, 26.18],
         "size": 40
       },
       "left": {
-        "rotation": [0.9862, -0.0255, 0.0138, -0.1632],
-        "position": [-7.94, 7.38, 0.17],
-        "size": 40
+        "item": "wpn_shield2",
+        "rotation": [0.8035, 0.018, -0.5736, -0.1584],
+        "position": [-6.01, 15.73, 3.8],
+        "size": 40,
+        "reference": true
       }
     },
     "10": {

@@ -6,6 +6,9 @@ import type { GripSlot, Hand } from "../data/monster-grips";
  *
  * A grip is a hand pose: which way the item points and which point of it lies in the palm. The palm point is what an item of the same kind shares with another, so every example is turned into
  * a template (the item's turn, the palm point in the joint's frame, the size), and a template becomes the grip of any item of its kind by putting that item's own grip point on the palm point.
+ *
+ * The turn of a template is the turn of the item's *standard frame* (tip along +y, width along +x, see `equipment-sockets.ts`), not of the model's own axes: the models point every which way (the dark sword's
+ * blade along -y, the Paladin's along +y), and the same turn on both would leave one of them upside down.
  */
 type Quat = readonly [number, number, number, number];
 type Vec = readonly [number, number, number];
@@ -35,17 +38,56 @@ export function rotate(q: Quat, v: Vec): Vec {
 
 const gripPoint = (socket: Socket, size: number): Vec => [socket.grip[0] * size, socket.grip[1] * size, socket.grip[2] * size];
 
+/** a * b: b turns first, then a. */
+export function multiply(a: Quat, b: Quat): Quat {
+  return [
+    a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+    a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+    a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+  ];
+}
+
+const conjugate = (q: Quat): Quat => [-q[0], -q[1], -q[2], q[3]];
+
+/**
+ * The turn that takes the standard frame to the item's own axes (its +x to `width`, +y to `tip`, +z to their cross product): the unit quaternion of the matrix with those three as columns.
+ */
+export function standardFrame(socket: Socket): Quat {
+  const [cx, cy] = [socket.width, socket.tip];
+  const cz: Vec = [cx[1] * cy[2] - cx[2] * cy[1], cx[2] * cy[0] - cx[0] * cy[2], cx[0] * cy[1] - cx[1] * cy[0]];
+  const m = [[cx[0], cy[0], cz[0]], [cx[1], cy[1], cz[1]], [cx[2], cy[2], cz[2]]] as const;
+  const trace = m[0][0] + m[1][1] + m[2][2];
+  let q: Quat;
+  if (trace > 0) {
+    const s = Math.sqrt(trace + 1) * 2;
+    q = [(m[2][1] - m[1][2]) / s, (m[0][2] - m[2][0]) / s, (m[1][0] - m[0][1]) / s, s / 4];
+  } else if (m[0][0] > m[1][1] && m[0][0] > m[2][2]) {
+    const s = Math.sqrt(1 + m[0][0] - m[1][1] - m[2][2]) * 2;
+    q = [s / 4, (m[0][1] + m[1][0]) / s, (m[0][2] + m[2][0]) / s, (m[2][1] - m[1][2]) / s];
+  } else if (m[1][1] > m[2][2]) {
+    const s = Math.sqrt(1 + m[1][1] - m[0][0] - m[2][2]) * 2;
+    q = [(m[0][1] + m[1][0]) / s, s / 4, (m[1][2] + m[2][1]) / s, (m[0][2] - m[2][0]) / s];
+  } else {
+    const s = Math.sqrt(1 + m[2][2] - m[0][0] - m[1][1]) * 2;
+    q = [(m[0][2] + m[2][0]) / s, (m[1][2] + m[2][1]) / s, s / 4, (m[1][0] - m[0][1]) / s];
+  }
+  return q;
+}
+
 /** The template of a grip of an item: its palm point is the grip point's place in the joint's frame. */
 export function templateOf(slot: GripSlot, socket: Socket): Template {
   const g = rotate(slot.rotation, gripPoint(socket, slot.size));
-  return { rotation: slot.rotation, palm: [slot.position[0] + g[0], slot.position[1] + g[1], slot.position[2] + g[2]], size: slot.size };
+  return { rotation: multiply(slot.rotation, standardFrame(socket)), palm: [slot.position[0] + g[0], slot.position[1] + g[1], slot.position[2] + g[2]], size: slot.size };
 }
 
 /** The grip that puts the item's grip point on the template's palm point. */
 export function slotOf(template: Template, item: string, socket: Socket): GripSlot {
-  const g = rotate(template.rotation, gripPoint(socket, template.size));
+  const own = multiply(template.rotation, conjugate(standardFrame(socket)));
+  const g = rotate(own, gripPoint(socket, template.size));
   const r = (n: number): number => Math.round(n * 100) / 100;
-  return { item, rotation: template.rotation, position: [r(template.palm[0] - g[0]), r(template.palm[1] - g[1]), r(template.palm[2] - g[2])], size: template.size };
+  const r4 = (n: number): number => Math.round(n * 10000) / 10000;
+  return { item, rotation: [r4(own[0]), r4(own[1]), r4(own[2]), r4(own[3])], position: [r(template.palm[0] - g[0]), r(template.palm[1] - g[1]), r(template.palm[2] - g[2])], size: template.size };
 }
 
 /** The mean of templates: the turns are averaged on the same side of the sphere (q and -q are one turn), the rest plainly. */

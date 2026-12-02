@@ -1,0 +1,77 @@
+{
+  "wpn_axe": {
+    "grip": [0.02, -0.9, 0],
+    "tip": [0, 1, 0],
+    "width": [1, 0, 0]
+  },
+  "wpn_bow": {
+    "grip": [0, 0, 0],
+    "tip": [0, 1, 0],
+    "width": [1, 0, 0]
+  },
+  "wpn_dark_sword": {
+    "grip": [0, 0.7, 0],
+    "tip": [0, -1, 0],
+    "width": [1, 0, 0]
+  },
+  "wpn_devil_dagger": {
+    "grip": [0, 0.68, 0],
+    "tip": [0, -1, 0],
+    "width": [1, 0, 0]
+  },
+  "wpn_hammer": {
+    "grip": [0, -0.86, 0],
+    "tip": [0, 1, 0],
+    "width": [1, 0, 0]
+  },
+  "wpn_saphire_sword": {
+    "grip": [0, 0.65, 0],
+    "tip": [0, -1, 0],
+    "width": [1, 0, 0]
+  },
+  "wpn_scythe": {
+    "grip": [0.28, -0.4, 0],
+    "tip": [0, 1, 0],
+    "width": [-1, 0, 0]
+  },
+  "wpn_shield1": {
+    "grip": [0, 0, 0],
+    "tip": [0, 1, 0],
+    "width": [1, 0, 0]
+  },
+  "wpn_shield2": {
+    "grip": [0, 0, 0],
+    "tip": [0, 1, 0],
+    "width": [1, 0, 0]
+  },
+  "wpn_shield3": {
+    "grip": [0, 0, 0],
+    "tip": [0, 1, 0],
+    "width": [1, 0, 0]
+  },
+  "wpn_skull_staff": {
+    "grip": [0.02, 0, 0],
+    "tip": [0, 1, 0],
+    "width": [0, 0, 1]
+  },
+  "wpn_stick": {
+    "grip": [0, 0, 0],
+    "tip": [0, 1, 0],
+    "width": [1, 0, 0]
+  },
+  "wpn_sword1": {
+    "grip": [0, -0.87, 0],
+    "tip": [0, 1, 0],
+    "width": [1, 0, 0]
+  },
+  "wpn_sword2": {
+    "grip": [0, -0.73, 0],
+    "tip": [0, 1, 0],
+    "width": [1, 0, 0]
+  },
+  "wpn_sword3": {
+    "grip": [0, -0.73, 0],
+    "tip": [0, 1, 0],
+    "width": [1, 0, 0]
+  }
+}
