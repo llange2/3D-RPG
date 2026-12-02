@@ -1,8 +1,12 @@
 import type { GripSlot, Hand } from "./monster-grips";
+import GEOMETRY from "./equipment-geometry.json";
 
 /**
- * What the grip editor's auto position knows about an item (`wpn_*` of the registry): its kind and where it is gripped. Items are centred on their origin with the long axis along y, the tip or head at +y
- * (read off the models' profiles with `tools/dev/item-profile.ts`: the sword's guard and handle lie at -y, the head of an axe, a hammer and a staff at +y).
+ * What the grip editor's auto position knows about an item (`wpn_*` of the registry): its kind (written by hand here) and its standard axes and grip point (found in the model by `equipment-detect.ts`,
+ * stored in `equipment-geometry.json` by `npm run detect:sockets`; `tests/unit/equipment-geometry.test.ts` says when the file is out of date).
+ *
+ * The models do not agree about their own axes: the blade of the Paladin's sword points to +y, that of the dark sword, the sapphire sword and the dagger to -y, and the guards lie along x or z. So a grip
+ * is never copied from one item to another as it is; it is turned into the standard frame first (`tip` becomes +y, `width` +x) and back into the frame of the item that gets it.
  */
 export type ItemKind = "blade" | "staff" | "axe" | "hammer" | "scythe" | "bow" | "shield";
 
@@ -10,31 +14,39 @@ export interface Socket {
   kind: ItemKind;
   /** The point of the item that lies in the palm, in item units (the item's own size is 1.9 long). */
   grip: readonly [number, number, number];
+  /** The item's own axis that points to the tip of a blade or the head of the others. */
+  tip: readonly [number, number, number];
+  /** The item's own axis along the guard or the head (on the side of the head for an axe or a scythe). */
+  width: readonly [number, number, number];
 }
 
-export const SOCKETS: Readonly<Record<string, Socket>> = {
-  // `GRIP_Y` of `render/equipment.ts` holds the same figures for the old fit: -0.78 puts the fist between the pommel and the cross guard
-  wpn_sword1: { kind: "blade", grip: [0, -0.78, 0] },
-  wpn_sword2: { kind: "blade", grip: [0, -0.78, 0] },
-  wpn_sword3: { kind: "blade", grip: [0, -0.78, 0] },
-  // the sapphire sword and the dagger have a long plain hilt below a wide guard (at 0.3 and 0.4): the fist lies on the middle of the hilt
-  wpn_saphire_sword: { kind: "blade", grip: [0, -0.4, 0] },
-  wpn_devil_dagger: { kind: "blade", grip: [0, -0.3, 0] },
-  // the dark sword (1.3.7): a long thin handle (-0.95 to 0.25) with the pommel at -y, the winged guard at 0.25 to 0.5 and a short blade above it; the fist lies on the handle just below the guard
-  wpn_dark_sword: { kind: "blade", grip: [0, -0.1, 0] },
-  // the staffs stand in the fist with their middle in the palm (`MIXAMO_GRIP` of `render/equipment.ts`)
-  wpn_stick: { kind: "staff", grip: [0, 0, 0] },
-  wpn_skull_staff: { kind: "staff", grip: [0, 0, 0] },
-  wpn_axe: { kind: "axe", grip: [0, -0.95, 0] },
-  wpn_hammer: { kind: "hammer", grip: [0, -0.85, 0] },
-  // the shaft lies 0.28 to the side of the origin (the blade reaches 0.49 to the other side)
-  wpn_scythe: { kind: "scythe", grip: [0.28, 0, 0] },
-  wpn_bow: { kind: "bow", grip: [0, 0, 0] },
+export const KINDS: Readonly<Record<string, ItemKind>> = {
+  wpn_sword1: "blade",
+  wpn_sword2: "blade",
+  wpn_sword3: "blade",
+  wpn_saphire_sword: "blade",
+  wpn_devil_dagger: "blade",
+  wpn_dark_sword: "blade",
+  wpn_stick: "staff",
+  wpn_skull_staff: "staff",
+  wpn_axe: "axe",
+  wpn_hammer: "hammer",
+  wpn_scythe: "scythe",
+  wpn_bow: "bow",
   // a shield is strapped on at its middle
-  wpn_shield1: { kind: "shield", grip: [0, 0, 0] },
-  wpn_shield2: { kind: "shield", grip: [0, 0, 0] },
-  wpn_shield3: { kind: "shield", grip: [0, 0, 0] },
+  wpn_shield1: "shield",
+  wpn_shield2: "shield",
+  wpn_shield3: "shield",
 };
+
+type Found = { grip: [number, number, number]; tip: [number, number, number]; width: [number, number, number] };
+
+/** Kind and measured axes of every item that has both (an item the tool has not seen yet has no socket, and a test says so). */
+export const SOCKETS: Readonly<Record<string, Socket>> = Object.fromEntries(
+  Object.entries(KINDS)
+    .filter(([key]) => key in GEOMETRY)
+    .map(([key, kind]) => [key, { kind, ...(GEOMETRY as unknown as Record<string, Found>)[key]! }]),
+);
 
 /**
  * The grips of the user's Mixamo figures that the auto position starts from where no reference example says otherwise: one accepted grip per kind of item and hand, copied from the figure named
