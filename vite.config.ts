@@ -1,6 +1,7 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
+import { equipmentRoute } from "./tools/dev/equipment-route";
 
 // this folder with forward slashes and a trailing one, as the watcher's glob wants it
 const projectDir = fileURLToPath(new URL(".", import.meta.url)).replace(/\\/g, "/");
@@ -64,7 +65,8 @@ function gripSave(): Plugin {
             writeFileSync(tmp, formatGrips(file));
             renameSync(tmp, GRIPS_FILE);
             // a server that does not watch (VITE_FROZEN) would keep serving the old file to the next page load
-            for (const m of server.moduleGraph.getModulesByFile(GRIPS_FILE) ?? []) server.moduleGraph.invalidateModule(m);
+            // (the module graph keys its files with forward slashes; with the backslashes of a Windows path it finds nothing)
+            for (const m of server.moduleGraph.getModulesByFile(GRIPS_FILE.replace(/\\/g, "/")) ?? []) server.moduleGraph.invalidateModule(m);
             reply(200, { ok: true, file });
           } catch (e) {
             reply(400, { ok: false, error: (e as Error).message });
@@ -80,7 +82,7 @@ function gripSave(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [gripSave()],
+  plugins: [gripSave(), equipmentRoute({ gripsFile: GRIPS_FILE, formatGrips })],
   server: {
     port: Number(process.env.VITE_PORT ?? 5173),
     // the first visit would otherwise wait for the server to transform every module of the game one request at a time

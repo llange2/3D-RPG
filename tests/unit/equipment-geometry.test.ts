@@ -50,7 +50,8 @@ describe("standard axes of the weapons and shields", () => {
 });
 
 // the file is read off the models; the originals are optional (a build without them keeps the file as it is)
-const originals = ["public/assets/models-original", "public/assets-packs/fantastic/models-original"];
+// (the pack first: it replaces sword 1, and the file is the one of Fantastic Islands, the version the grip editor works on)
+const originals = ["public/assets-packs/fantastic/models-original", "public/assets/models-original"];
 describe("equipment-geometry.json against the models", () => {
   for (const key of Object.keys(KINDS)) {
     const file = originals.map((d) => `${d}/${key}.glb`).find((f) => existsSync(f));

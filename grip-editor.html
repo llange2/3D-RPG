@@ -32,11 +32,19 @@
       #msg { min-height: 1.4em; margin-top: 8px; color: #9ac; }
       #msg.err { color: #f88; }
       .hint { color: #77756b; font-size: 11px; margin-top: 4px; }
-      #dialog { position: fixed; inset: 0; background: #000a; display: none; align-items: center; justify-content: center; z-index: 10; }
-      #dialog.open { display: flex; }
-      #dialog .box { background: #23242c; border: 1px solid #d8b45a; border-radius: 8px; padding: 18px 22px; max-width: 420px; }
+      #dialog, .dialog-bg { position: fixed; inset: 0; background: #000a; display: none; align-items: center; justify-content: center; z-index: 10; }
+      #dialog.open, .dialog-bg.open { display: flex; }
+      #dialog .box, .dialog-bg .box { background: #23242c; border: 1px solid #d8b45a; border-radius: 8px; padding: 18px 22px; max-width: 420px; }
       #dialog .box p { margin: 0 0 14px; }
-      #dialog .box .row { justify-content: flex-end; }
+      #dialog .box .row, .dialog-bg .box > .row:last-child { justify-content: flex-end; }
+      #eq-dialog .box { width: 380px; max-width: 90vw; }
+      #eq-dialog .row > label { width: 90px; }
+      #eq-dialog input[type="text"], #eq-dialog input[type="file"] { flex: 1; min-width: 0; }
+      #eq-dialog input[type="number"] { width: 56px; }
+      #eq-dialog .box .hint { margin: 0 0 10px; }
+      #eq-error { color: #f88; min-height: 1.3em; margin: 6px 0 0; }
+      #working { position: fixed; inset: 0; background: #000b; display: none; align-items: center; justify-content: center; z-index: 20; font-size: 15px; }
+      #working.open { display: flex; }
       kbd { background: #2a2c36; border: 1px solid #454856; border-radius: 3px; padding: 0 4px; font-size: 11px; }
     </style>
   </head>
@@ -57,6 +65,10 @@
       <div class="hint">Position in cm und Drehung in Grad im Rahmen des Handgelenks (wie gespeichert).</div>
       <div class="row wide"><input id="reference" type="checkbox" /><label for="reference">Reference Example (Beispiel für die Auto-Position)</label></div>
 
+      <h2>Equipment</h2>
+      <div class="row"><button id="eq-upload" title="Lädt eine .glb-Datei als neues Item hoch (oder ersetzt ein eigenes)">Hochladen …</button><button id="eq-rename" title="Benennt das gewählte eigene Item um">Umbenennen …</button><button id="eq-delete" title="Löscht das gewählte eigene Item samt Modell">Löschen</button></div>
+      <div id="eq-info" class="hint"></div>
+
       <h2>Bewegen</h2>
       <div class="row"><button id="mode-move" class="on" title="Taste G">Verschieben (G)</button><button id="mode-rotate" title="Taste R">Drehen (R)</button><button id="mode-off">Aus</button></div>
       <div class="row"><label>Achsen</label><button id="frame-world" class="on" title="Taste X">Welt</button><button id="frame-hand">Hand</button></div>
@@ -75,6 +87,20 @@
       <div class="row"><button id="save" class="primary" title="Strg+S">Speichern</button><button id="clear" title="Entfernt den gespeicherten Eintrag dieses Monsters">Eintrag löschen</button></div>
       <div id="msg"></div>
     </div>
+    <div id="eq-dialog" class="dialog-bg"><div class="box">
+      <h2 id="eq-title">Equipment</h2>
+      <p id="eq-text" class="hint"></p>
+      <div id="eq-upload-fields">
+        <div class="row"><label for="eq-file">Datei</label><input id="eq-file" type="file" accept=".glb,model/gltf-binary" /></div>
+        <div class="row"><label for="eq-kind">Art</label><select id="eq-kind"><option value="blade">Klinge (Schwert, Dolch)</option><option value="staff">Stab, Zauberstab</option><option value="axe">Axt</option><option value="hammer">Hammer</option><option value="scythe">Sense</option><option value="bow">Bogen</option><option value="shield">Schild</option></select></div>
+        <div class="row"><label for="eq-length">Länge</label><input id="eq-length" type="number" step="0.1" min="0.2" max="6" value="1.9" /><span class="hint">längste Seite; die alten Items sind 1,9 lang</span></div>
+        <div class="row"><label>Vordrehung °</label><input id="eq-rx" type="number" step="5" value="0" title="x" /><input id="eq-ry" type="number" step="5" value="0" title="y" /><input id="eq-rz" type="number" step="5" value="0" title="z" /><span class="hint">x, y, z</span></div>
+      </div>
+      <div class="row" id="eq-name-row"><label for="eq-name">Name</label><input id="eq-name" type="text" spellcheck="false" autocomplete="off" /></div>
+      <div id="eq-error"></div>
+      <div class="row"><button id="eq-ok" class="primary">OK</button><button id="eq-cancel">Abbrechen</button></div>
+    </div></div>
+    <div id="working">Das Modell und das Pack werden gebaut … das dauert etwa eine halbe Minute.</div>
     <div id="dialog"><div class="box"><p id="dialog-text"></p><div class="row"><button id="d-save" class="primary">Speichern</button><button id="d-discard">Verwerfen</button><button id="d-cancel">Abbrechen</button></div></div></div>
     <script type="module" src="/src/editor/grip-editor.ts"></script>
   </body>

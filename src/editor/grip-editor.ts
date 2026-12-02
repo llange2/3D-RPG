@@ -22,7 +22,7 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 import { initPack, packMonsterNames } from "../assets/pack";
 import { applyMonsterNames } from "../data/monsterNames";
-import { EQUIPMENT_MODELS } from "../data/equipment";
+import { EQUIPMENT_MODELS, PACK_EQUIPMENT } from "../data/equipment";
 import { jointUnit, monsterGrips, setMonsterGrips, type GripSlot, type Hand, type HandGrips, type MonsterGripFile } from "../data/monster-grips";
 import { MONSTERS, monsterIdsOf } from "../data/tables";
 import { GRIP_TWEAK, GRIP_Y, handTransform } from "../render/equipment";
@@ -353,6 +353,7 @@ function fillPanel(): void {
   $<HTMLSelectElement>("item").disabled = !joint;
   for (const [id, on] of [["mode-move", mode === "move"], ["mode-rotate", mode === "rotate"], ["mode-off", mode === "off"], ["frame-world", frame === "world"], ["frame-hand", frame === "hand"], ["pivot-item", pivot === "item"], ["pivot-hand", pivot === "hand"]] as const) $(id).className = on ? "on" : "";
   fillNumbers();
+  fillEquipment();
 }
 
 function itemLabel(key: string): string {
@@ -360,7 +361,7 @@ function itemLabel(key: string): string {
 }
 
 function fillItems(): void {
-  const keys = EQUIPMENT_MODELS.filter((k) => staticInfo[k]);
+  const keys = EQUIPMENT_MODELS.filter((k) => staticInfo[k]).sort((a, b) => itemLabel(a).localeCompare(itemLabel(b)));
   $<HTMLSelectElement>("item").innerHTML = `<option value="">(keins)</option>` + keys.map((k) => `<option value="${k}">${itemLabel(k)}</option>`).join("");
 }
 
@@ -495,6 +496,124 @@ function ask(text: string): Promise<"save" | "discard" | "cancel"> {
   });
 }
 
+// ---------------------------------------------------------------- equipment
+
+type EquipmentJob = "upload" | "rename" | "delete";
+let job: { mode: EquipmentJob; key: string | null } = { mode: "upload", key: null };
+
+const ownItem = (key: string | null): key is string => key !== null && key in PACK_EQUIPMENT;
+/** The key the server makes of a name (`Wand 1` is `wpn_wand_1`; `tools/dev/equipment-route.ts` does the same). */
+const idOf = (name: string): string => name.trim().toLowerCase().replace(/^wpn_/, "").replace(/[\s-]+/g, "_");
+
+function fillEquipment(): void {
+  const key = states[activeHand].item;
+  const own = ownItem(key);
+  $<HTMLButtonElement>("eq-rename").disabled = !own;
+  $<HTMLButtonElement>("eq-delete").disabled = !own;
+  $("eq-info").textContent = key === null ? "In dieser Hand liegt kein Item." : own ? `${itemLabel(key)} ist ein eigenes Item: umbenennen und löschen gehen.` : `${itemLabel(key)} ist fest eingebaut: umbenennen und löschen gehen nicht.`;
+}
+
+/** The kind of item that a file name suggests. */
+function guessKind(name: string): string {
+  const table: [RegExp, string][] = [[/shield/, "shield"], [/bow/, "bow"], [/axe/, "axe"], [/hammer|mace/, "hammer"], [/scythe/, "scythe"], [/wand|staff|stick|rod/, "staff"], [/sword|blade|dagger|knife|saber|sabre/, "blade"]];
+  return table.find(([re]) => re.test(name.toLowerCase()))?.[1] ?? "blade";
+}
+
+/** The monsters whose saved grips name an item. */
+function usersOf(key: string): string[] {
+  return Object.entries(saved.monsters)
+    .filter(([, hands]) => HANDS.some((h) => hands[h]?.item === key))
+    .map(([id]) => `${MONSTERS[Number(id)]?.name ?? "?"} (${id})`);
+}
+
+async function openEquipment(mode: EquipmentJob): Promise<void> {
+  const key = states[activeHand].item;
+  if (busy || (mode !== "upload" && !ownItem(key))) return;
+  // the page reloads when the job is done: what is not saved would be lost
+  if (!(await guard())) return;
+  job = { mode, key };
+  const show = (id: string, on: boolean): void => {
+    $(id).style.display = on ? "" : "none";
+  };
+  show("eq-upload-fields", mode === "upload");
+  show("eq-name-row", mode !== "delete");
+  $("eq-error").textContent = "";
+  $<HTMLInputElement>("eq-file").value = "";
+  if (mode === "upload") {
+    $("eq-title").textContent = "Equipment hochladen";
+    $("eq-text").textContent = "Das Modell kommt nach Fantastic Islands (tools/assets/sources-packs/fantastic/models) und wird gebaut. Gibt es den Namen schon als eigenes Item, ersetzt die Datei dessen Modell; die Griffe bleiben.";
+    $<HTMLInputElement>("eq-name").value = "";
+  } else if (mode === "rename") {
+    $("eq-title").textContent = "Equipment umbenennen";
+    $("eq-text").textContent = `Neuer Name für ${itemLabel(key!)}. Die gespeicherten Griffe, die es nennen, ziehen mit um.`;
+    $<HTMLInputElement>("eq-name").value = idOf(key!);
+  } else {
+    const users = usersOf(key!);
+    $("eq-title").textContent = "Equipment löschen";
+    $("eq-text").textContent = `${itemLabel(key!)} samt Quelldatei und gebautem Modell löschen?${users.length ? ` Die gespeicherten Griffe dieses Items bei ${users.join(", ")} werden entfernt (die Hand hält danach wieder, was sie immer hielt).` : ""}`;
+  }
+  $("eq-ok").textContent = mode === "upload" ? "Hochladen" : mode === "rename" ? "Umbenennen" : "Löschen";
+  $("eq-dialog").classList.add("open");
+  $(mode === "upload" ? "eq-file" : "eq-name").focus();
+}
+
+async function submitEquipment(): Promise<void> {
+  const fail = (text: string): void => {
+    $("eq-error").textContent = text;
+  };
+  const value = (id: string): string => $<HTMLInputElement>(id).value;
+  const name = value("eq-name").trim();
+  let request: () => Promise<Response>;
+  let item: string | null = null;
+  if (job.mode === "upload") {
+    const file = $<HTMLInputElement>("eq-file").files?.[0];
+    if (!file) return fail("Bitte eine .glb-Datei wählen.");
+    if (!/\.glb$/i.test(file.name)) return fail("Es geht nur .glb (binäres glTF).");
+    if (!idOf(name)) return fail("Bitte einen Namen eingeben.");
+    const key = `wpn_${idOf(name)}`;
+    item = key;
+    const query = new URLSearchParams({ op: "upload", name, kind: value("eq-kind"), length: value("eq-length"), rx: value("eq-rx"), ry: value("eq-ry"), rz: value("eq-rz"), ...(ownItem(key) ? { replace: "1" } : {}) });
+    request = () => fetch(`/__equipment?${query}`, { method: "POST", body: file });
+  } else if (job.mode === "rename") {
+    if (!idOf(name)) return fail("Bitte einen Namen eingeben.");
+    item = `wpn_${idOf(name)}`;
+    request = () => fetch("/__equipment", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "rename", key: job.key, to: name }) });
+  } else {
+    request = () => fetch("/__equipment", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "delete", key: job.key }) });
+  }
+  $("working").classList.add("open");
+  try {
+    const res = await request();
+    const body = (await res.json()) as { ok: boolean; error?: string };
+    if (!res.ok || !body.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+    // the server has rewritten the lists, the pack and the grips: the page starts again from them (changes that were not saved were dealt with before the dialog)
+    baseline = serialize(states);
+    location.href = `${location.pathname}?monster=${monsterId}&hand=${activeHand}${item ? `&item=${item}` : ""}`;
+  } catch (e) {
+    $("working").classList.remove("open");
+    fail((e as Error).message);
+  }
+}
+
+function wireEquipment(): void {
+  $("eq-upload").addEventListener("click", () => void openEquipment("upload"));
+  $("eq-rename").addEventListener("click", () => void openEquipment("rename"));
+  $("eq-delete").addEventListener("click", () => void openEquipment("delete"));
+  $("eq-cancel").addEventListener("click", () => $("eq-dialog").classList.remove("open"));
+  $("eq-ok").addEventListener("click", () => void submitEquipment());
+  $("eq-name").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") void submitEquipment();
+  });
+  // a file brings its name and a guess of its kind
+  $("eq-file").addEventListener("change", () => {
+    const file = $<HTMLInputElement>("eq-file").files?.[0];
+    if (!file) return;
+    const name = idOf(file.name.replace(/\.glb$/i, ""));
+    if (!$<HTMLInputElement>("eq-name").value) $<HTMLInputElement>("eq-name").value = name;
+    $<HTMLSelectElement>("eq-kind").value = PACK_EQUIPMENT[`wpn_${idOf($<HTMLInputElement>("eq-name").value)}`]?.kind ?? guessKind(name);
+  });
+}
+
 // ---------------------------------------------------------------- start
 
 async function main(): Promise<void> {
@@ -547,8 +666,14 @@ async function main(): Promise<void> {
   renderer.engine.runRenderLoop(() => scene.render());
 
   wire();
-  const first = Number(new URLSearchParams(location.search).get("monster"));
+  const params = new URLSearchParams(location.search);
+  const first = Number(params.get("monster"));
+  // (after an equipment job the page reloads with the item in the hand it was in)
+  if (params.get("hand") === "left" || params.get("hand") === "right") activeHand = params.get("hand") as Hand;
   await open(order.includes(first) ? first : order[0]!);
+  const wanted = params.get("item");
+  // (a saved grip that names the item has put it there already: a rename keeps the grip, and the page must not count as changed)
+  if (wanted && EQUIPMENT_MODELS.includes(wanted) && staticInfo[wanted] && states[activeHand].item !== wanted) await chooseItem(activeHand, wanted);
   // for checks that run the editor from a script
   (window as unknown as { __grip: unknown }).__grip = {
     get states() {
@@ -668,6 +793,7 @@ function wire(): void {
       if (!busy && (await guard())) await open(monsterId, "standard");
     })();
   });
+  wireEquipment();
   $("save").addEventListener("click", () => void save());
   $("clear").addEventListener("click", () => void clearEntry());
   window.addEventListener("keydown", (e) => {

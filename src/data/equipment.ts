@@ -2,6 +2,7 @@
  * What the animated monsters of the old game hold in their hands: `anim_weapon` (right hand) and `anim_shield` (left hand) of MONSTER_DATA, the
  * skeletons, goblins, castle guards, trolls, ogres and the rest. The models are static ones of the registry (`wpn_*`).
  */
+import packEquipmentFile from "./pack-equipment.json";
 
 /** The old model files by the key of the static registry. */
 const MODEL_OF_FILE: Record<string, string> = {
@@ -58,11 +59,29 @@ export const ATTACK_NAMES: readonly string[] = [
   "Sweeping_Kick",
 ];
 
+/** One weapon of Fantastic Islands' own list (`pack-equipment.json`, which the grip editor writes when the user uploads, deletes or renames an item). */
+export interface PackEquipmentItem {
+  /** The file in `tools/assets/sources-packs/fantastic/models`. */
+  source: string;
+  /** An `ItemKind` of `equipment-sockets.ts` (written by hand, the auto position needs it). */
+  kind: string;
+  /** Grows the model about its origin by this factor (the first files came half as long as the old items). */
+  scale?: number;
+  /** Grows or shrinks the model so that its longest side is this long (the old items are 1.9): for files whose size is not known beforehand; `scale` is ignored then. */
+  length?: number;
+  /** Turns the file before it is sized, in degrees (a wand that was modelled lying at 45 degrees). */
+  rotateX?: number;
+  rotateY?: number;
+  rotateZ?: number;
+}
+
+export const PACK_EQUIPMENT: Readonly<Record<string, PackEquipmentItem>> = (packEquipmentFile as unknown as { items: Record<string, PackEquipmentItem> }).items;
+
 /**
  * The weapons that only Fantastic Islands' pack has (1.3.4: the Lich's skull staff, the Guardian's sapphire sword, the Devil's dagger; 1.3.7: the dark sword, held by no monster yet, it is there for the grip editor and the showcase): a monster names one in its registry entry (`weapon`),
- * never in the old table, and Classic's registry has no such model.
+ * never in the old table, and Classic's registry has no such model. The list is `pack-equipment.json`: the grip editor adds, renames and removes items there (and builds their models).
  */
-export const PACK_WEAPON_MODELS: readonly string[] = ["wpn_skull_staff", "wpn_saphire_sword", "wpn_devil_dagger", "wpn_dark_sword"];
+export const PACK_WEAPON_MODELS: readonly string[] = Object.keys(PACK_EQUIPMENT);
 
 export const EQUIPMENT_MODELS: readonly string[] = [...Object.values(MODEL_OF_FILE), BOW_MODEL, STICK_MODEL, SCYTHE_MODEL, ...PACK_WEAPON_MODELS];
 

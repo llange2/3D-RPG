@@ -142,5 +142,59 @@
   "surface": 0.3775,
   "fromObj": false,
   "mean": 0.376
+ },
+ "wpn_sword1": {
+  "file": "models-original/wpn_sword1.glb",
+  "tris": 1880,
+  "bytes": 1228452,
+  "bounds": [
+   -0.24407758428528906,
+   -1.2395187424868346,
+   -0.09110255470871925,
+   0.24407758428528906,
+   0.6604925724864006,
+   0.09110255470871925
+  ],
+  "animations": [],
+  "groundTop": -1.15,
+  "surface": -0.455,
+  "fromObj": false,
+  "mean": 0.278
+ },
+ "wpn_wand1": {
+  "file": "models-original/wpn_wand1.glb",
+  "tris": 2102,
+  "bytes": 692192,
+  "bounds": [
+   -0.08876789421421749,
+   -0.9310594366977218,
+   -0.07097150614261628,
+   0.048924241667912816,
+   0.9688868257872216,
+   0.07311157845258713
+  ],
+  "animations": [],
+  "groundTop": -0.85,
+  "surface": -0.825,
+  "fromObj": false,
+  "mean": 0.284
+ },
+ "wpn_wand2": {
+  "file": "models-original/wpn_wand2.glb",
+  "tris": 2018,
+  "bytes": 413736,
+  "bounds": [
+   -0.103717992099002,
+   -0.9500162544846534,
+   -0.06476341179013252,
+   0.10274467240273952,
+   0.9500162544846534,
+   0.06281478113308549
+  ],
+  "animations": [],
+  "groundTop": -0.75,
+  "surface": 0.5225,
+  "fromObj": false,
+  "mean": 0.091
  }
 }

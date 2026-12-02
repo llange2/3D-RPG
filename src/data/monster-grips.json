@@ -38,50 +38,89 @@
     },
     "10": {
       "right": {
-        "rotation": [0.8313, 0.3876, 0.3967, -0.037],
-        "position": [0, 6, 0],
-        "size": 80
-      }
+        "item": "wpn_stick",
+        "rotation": [0.2502, 0.5453, 0.6932, -0.3995],
+        "position": [2.2, 14.37, 4.6],
+        "size": 54,
+        "reference": true
+      },
+      "left": null
     },
     "12": {
       "right": {
-        "rotation": [0.8543, 0.4841, 0.165, -0.093],
-        "position": [21.26, -8.81, 0.49],
-        "size": 40
-      }
+        "item": "wpn_sword2",
+        "rotation": [0.6697, 0.4652, -0.0186, 0.5785],
+        "position": [15.25, 14.52, 20.04],
+        "size": 33.5,
+        "reference": true
+      },
+      "left": null
+    },
+    "13": {
+      "right": {
+        "item": "wpn_hammer",
+        "rotation": [0.6083, 0.6006, 0.3381, 0.3937],
+        "position": [10.63, 10.68, 23.76],
+        "size": 98.5,
+        "reference": true
+      },
+      "left": null
     },
     "20": {
       "right": {
-        "rotation": [0.7834, 0.5929, 0.0698, -0.1726],
-        "position": [24.32, -1.85, -4.3],
-        "size": 40
+        "item": "wpn_sword2",
+        "rotation": [0.6612, 0.7153, -0.027, 0.2246],
+        "position": [20.02, 13.81, 9.51],
+        "size": 33.5,
+        "reference": true
       },
       "left": {
-        "rotation": [0.6645, 0.3666, -0.5996, -0.2541],
-        "position": [-8.05, 5.78, -0.44],
-        "size": 24
+        "item": "wpn_shield3",
+        "rotation": [0.9261, -0.0432, -0.3605, -0.1024],
+        "position": [0.02, 14.95, -2.36],
+        "size": 24,
+        "reference": true
       }
     },
     "24": {
       "right": {
-        "rotation": [0.8478, 0.3249, 0.4092, -0.0906],
-        "position": [0, 6, 0],
-        "size": 80
+        "item": "wpn_stick",
+        "rotation": [0.3549, 0.5669, 0.7336, -0.1206],
+        "position": [0.94, 8.84, 6.06],
+        "size": 65.5,
+        "reference": true
+      },
+      "left": null
+    },
+    "31": {
+      "right": {
+        "item": "wpn_sword2",
+        "rotation": [0.6612, 0.7153, -0.027, 0.2246],
+        "position": [20.02, 13.81, 9.51],
+        "size": 33.5,
+        "reference": true
+      },
+      "left": {
+        "item": "wpn_shield1",
+        "rotation": [0.9727, 0.0856, -0.1783, -0.1213],
+        "position": [-1.87, 5.54, -7.11],
+        "size": 32,
+        "reference": true
       }
     },
     "34": {
       "right": {
-        "rotation": [-0.1782, 0.813, -0.3581, -0.4231],
-        "position": [15.35, -7.1, 23.09],
-        "size": 72
-      }
+        "item": "wpn_saphire_sword",
+        "rotation": [-0.3307, -0.1487, 0.6823, 0.6348],
+        "position": [14.54, 14.32, 16.05],
+        "size": 75.5,
+        "reference": true
+      },
+      "left": null
     },
     "38": {
-      "right": {
-        "rotation": [0.8478, 0.3249, 0.4092, -0.0906],
-        "position": [0, 6, 0],
-        "size": 80
-      }
+      "right": null,
+      "left": null
     },
     "39": {
       "right": {
@@ -92,25 +131,34 @@
     },
     "42": {
       "right": {
-        "rotation": [0.1953, -0.4573, 0.0153, 0.8674],
-        "position": [17.59, -2.23, 18.83],
-        "size": 40
-      }
+        "item": "wpn_devil_dagger",
+        "rotation": [0.149, -0.1585, 0.8176, 0.533],
+        "position": [12.43, 12.89, 5.04],
+        "size": 40,
+        "reference": true
+      },
+      "left": null
     },
     "45": {
       "right": {
-        "rotation": [0.7776, -0.0288, 0.4562, -0.4317],
-        "position": [18.27, -6.63, -21.74],
-        "size": 40
-      }
+        "item": "wpn_axe",
+        "rotation": [0.6829, 0.6308, 0.1106, 0.3516],
+        "position": [8.89, 9.76, 9.04],
+        "size": 41.5,
+        "reference": true
+      },
+      "left": null
     },
     "54": {
       "right": {
-        "rotation": [0.7512, 0.6259, 0.1373, 0.1584],
-        "position": [22.48, 0.33, 11.58],
-        "size": 40
+        "item": "wpn_sword3",
+        "rotation": [0.6683, 0.6768, 0.0048, 0.3086],
+        "position": [29.1, 13.29, 16.02],
+        "size": 48.42,
+        "reference": true
       },
       "left": {
+        "item": "wpn_shield2",
         "rotation": [0.9862, -0.0255, 0.0138, -0.1632],
         "position": [-7.94, 7.38, 0.17],
         "size": 40
@@ -118,31 +166,52 @@
     },
     "81": {
       "right": {
-        "rotation": [0.8153, 0.4515, 0.2561, -0.2568],
-        "position": [0, 6, 0],
-        "size": 80
-      }
+        "item": "wpn_skull_staff",
+        "rotation": [0.2231, 0.5764, 0.6459, -0.4482],
+        "position": [1.36, 9.91, 2.27],
+        "size": 54,
+        "reference": true
+      },
+      "left": null
+    },
+    "82": {
+      "right": {
+        "item": "wpn_hammer",
+        "rotation": [0.3246, 0.5152, 0.6484, 0.4569],
+        "position": [-10.76, 11.18, 27.02],
+        "size": 98.5
+      },
+      "left": null
     },
     "85": {
       "right": {
-        "rotation": [0.7776, -0.0288, 0.4562, -0.4317],
-        "position": [18.27, -6.63, -21.74],
-        "size": 40
-      }
+        "item": "wpn_axe",
+        "rotation": [0.6036, 0.7264, 0.2217, 0.2426],
+        "position": [7.64, 10.14, 9.7],
+        "size": 41.5,
+        "reference": true
+      },
+      "left": null
     },
     "96": {
       "right": {
-        "rotation": [0.2003, -0.0038, 0.9746, -0.0999],
-        "position": [12.81, 25.19, -14.46],
-        "size": 72
-      }
+        "item": "wpn_scythe",
+        "rotation": [0.0076, -0.5488, -0.4662, 0.6938],
+        "position": [11.65, 35.57, 3.47],
+        "size": 57.5,
+        "reference": true
+      },
+      "left": null
     },
     "110": {
       "right": {
-        "rotation": [0.7512, 0.6259, 0.1373, 0.1584],
-        "position": [22.48, 0.33, 11.58],
-        "size": 40
-      }
+        "item": "wpn_axe",
+        "rotation": [0.4431, 0.5876, 0.6344, 0.2364],
+        "position": [3.15, 3.52, 23.68],
+        "size": 41.5,
+        "reference": true
+      },
+      "left": null
     }
   }
 }
