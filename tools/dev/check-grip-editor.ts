@@ -1,0 +1,135 @@
+/**
+ * Opens the grip editor (`grip-editor.html`) in Chrome and takes pictures of it; prints the console errors. With STEPS it also runs the drag maths and the navigation guard.
+ *
+ * Usage: GAME_URL=http://localhost:<port>/ MONSTER=8 [STEPS=1] npx tsx tools/dev/check-grip-editor.ts <folder>
+ */
+import { mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import puppeteer from "puppeteer-core";
+
+const base = process.env.GAME_URL ?? "http://localhost:5174/";
+const outDir = process.argv[2] ?? "grip-editor-shots";
+const monster = process.env.MONSTER ?? "8";
+mkdirSync(outDir, { recursive: true });
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const browser = await puppeteer.launch({
+  executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  headless: true,
+  protocolTimeout: 240000,
+  args: ["--window-size=1280,760", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-webgl"],
+  defaultViewport: { width: 1280, height: 760 },
+});
+try {
+  const page = await browser.newPage();
+  const errors: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error" || m.type() === "warn") errors.push(`${m.type()}: ${m.text()}`);
+  });
+  page.on("pageerror", (e) => errors.push(`pageerror: ${(e as Error).message}`));
+  await page.goto(`${base}grip-editor.html?monster=${monster}`, { waitUntil: "load", timeout: 60000 });
+  try {
+    await page.waitForFunction("window.__grip", { timeout: Number(process.env.WAIT ?? 90000) });
+  } catch (e) {
+    await page.screenshot({ path: join(outDir, "failed.png") });
+    console.log(`the editor did not start:\n${errors.join("\n")}`);
+    throw e;
+  }
+  await sleep(2500);
+  await page.screenshot({ path: join(outDir, "open.png") });
+  console.log("who:", await page.evaluate(`document.getElementById("who").textContent + " | " + document.getElementById("badge").textContent`));
+  console.log("states:", await page.evaluate(`JSON.stringify(window.__grip.states.right.item) + " " + JSON.stringify(window.__grip.states.left.item)`));
+  if (process.env.STEPS) {
+    // the drag maths: turn the proxy half a right angle about the world's y axis and see where the item's long axis (its local y) goes in the world
+    const result = await page.evaluate(`(() => {
+      const g = window.__grip;
+      const m = g.scene.meshes.find((x) => x.name.startsWith("m:right:") && x.parent);
+      const V = m.position.constructor;
+      const Q = m.rotationQuaternion.constructor;
+      const axis = () => { m.computeWorldMatrix(true); const w = m.getWorldMatrix(); return V.TransformNormal(new V(0, 1, 0), w).normalize(); };
+      const before = axis();
+      const posBefore = m.getAbsolutePosition().clone();
+      g.applyDrag("rotate", () => { const hand = g.proxy.rotationQuaternion; hand.copyFrom(Q.RotationAxis(new V(0, 1, 0), Math.PI / 4).multiply(hand)); });
+      const after = axis();
+      const posAfter = m.getAbsolutePosition().clone();
+      const angleY = (v) => Math.atan2(v.x, v.z) * 180 / Math.PI;
+      return JSON.stringify({ before: [before.x, before.y, before.z].map((n) => +n.toFixed(3)), after: [after.x, after.y, after.z].map((n) => +n.toFixed(3)), turnedDeg: +(angleY(after) - angleY(before)).toFixed(1), moved: +posAfter.subtract(posBefore).length().toFixed(4) });
+    })()`);
+    console.log("rotate about world y by 45:", result);
+    await page.screenshot({ path: join(outDir, "rotated.png") });
+  }
+  if (process.env.DRAG) {
+    // a real mouse drag on the position gizmo's red arrow (DRAG=x,y of its tip, then 60 pixels to the right) and then on its green one, with the numbers before and after
+    let [x, y] = process.env.DRAG.split(",").map(Number) as [number, number];
+    if (process.env.DRAG === "auto") {
+      // the gizmo's centre on the page, then 70 pixels along the red arrow (world +x runs to the left on the screen for the front view)
+      const c = await page.evaluate(`(() => { const g = window.__grip; const P = g.proxy.position; const M = g.scene.getTransformMatrix(); const cv = document.getElementById("view"); const r = cv.getBoundingClientRect(); const v = P.constructor.Project(P, M.constructor.Identity(), M, { x: 0, y: 0, width: 1, height: 1 }); return [r.left + v.x * r.width, r.top + v.y * r.height]; })()`);
+      [x, y] = [(c as number[])[0]! - 70, (c as number[])[1]!];
+    }
+    const read = () => page.evaluate(`(() => { const s = window.__grip.states.right; return JSON.stringify({ p: [s.position.x, s.position.y, s.position.z].map((n) => +n.toFixed(2)), dirty: document.getElementById("badge").textContent }); })()`);
+    console.log("before drag:", await read());
+    await page.mouse.move(x, y);
+    await sleep(200);
+    await page.mouse.down();
+    await sleep(100);
+    console.log("while down:", await page.evaluate(`(() => { const g = window.__grip.gizmos.pos; return JSON.stringify({ dragging: g.xGizmo.dragBehavior.dragging }); })()`));
+    await page.mouse.move(x + 30, y, { steps: 6 });
+    await page.mouse.move(x + 60, y, { steps: 6 });
+    await page.mouse.up();
+    await sleep(300);
+    console.log("after drag:", await read());
+    await page.screenshot({ path: join(outDir, "dragged.png") });
+  }
+  if (process.env.SAVE) {
+    // saves the monster with Ctrl+S, reloads the page (the file must come back as it was written), then deletes the entry again: the file ends as it began
+    const file = new URL("../../src/data/monster-grips.json", import.meta.url);
+    const before = readFileSync(file, "utf8");
+    const state = () => page.evaluate(`JSON.stringify({ badge: document.getElementById("badge").textContent, right: window.__grip.states.right, reference: window.__grip.states.right.reference })`);
+    await page.evaluate(`(() => { const el = document.getElementById("reference"); el.checked = true; el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+    console.log("marked as reference:", (await state()) as string);
+    await page.evaluate("window.__stay = true");
+    await page.keyboard.down("Control");
+    await page.keyboard.press("s");
+    await page.keyboard.up("Control");
+    await sleep(3000);
+    console.log("page kept (no reload after the save):", await page.evaluate("window.__stay === true"));
+    const after = readFileSync(file, "utf8");
+    console.log("file changed:", after !== before, "| has monster:", after.includes(`"${monster}": {`), "| reference in file:", after.includes('"reference": true'));
+    console.log("badge:", await page.evaluate(`document.getElementById("badge").textContent`), "|", await page.evaluate(`document.getElementById("msg").textContent`));
+    await page.reload({ waitUntil: "load" });
+    await page.waitForFunction("window.__grip", { timeout: 60000 });
+    await sleep(2500);
+    console.log("after reload:", (await state()) as string);
+    await page.click("#clear");
+    await sleep(2500);
+    console.log("after clear:", await page.evaluate(`document.getElementById("badge").textContent`), "| file restored:", readFileSync(file, "utf8") === before);
+  }
+  if (process.env.NAV) {
+    const who = () => page.evaluate(`document.getElementById("who").textContent + " | " + document.getElementById("badge").textContent + " | " + document.getElementById("count").textContent`);
+    // an edit makes the page dirty: the next step asks first
+    await page.evaluate(`(() => { const el = document.getElementById("size-n"); el.value = "47"; el.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+    console.log("after an edit:", await who());
+    await page.keyboard.press("ArrowRight");
+    await sleep(500);
+    console.log("dialog open:", await page.evaluate(`document.getElementById("dialog").classList.contains("open")`), "| still on:", await who());
+    await page.screenshot({ path: join(outDir, "dialog.png") });
+    await page.click("#d-cancel");
+    await sleep(300);
+    console.log("after cancel:", await who());
+    await page.keyboard.press("ArrowRight");
+    await sleep(300);
+    await page.click("#d-discard");
+    await sleep(2500);
+    console.log("after discard:", await who());
+    // the shield of the Castle Guard (8) swapped for a bow
+    await page.evaluate(`window.__grip.open(8)`);
+    await sleep(2500);
+    await page.evaluate(`window.__grip.selectItem("left", "wpn_bow")`);
+    await sleep(2000);
+    console.log("left bow:", await page.evaluate(`JSON.stringify([window.__grip.states.left.item, window.__grip.scene.meshes.filter((m) => m.name.startsWith("m:left:") && m.isEnabled()).length])`));
+    await page.screenshot({ path: join(outDir, "bow.png") });
+  }
+  console.log(errors.length ?`console problems:\n${errors.join("\n")}` : "no console problems");
+} finally {
+  await browser.close();
+}

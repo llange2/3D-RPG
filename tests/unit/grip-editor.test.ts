@@ -1,0 +1,129 @@
+import { readFileSync } from "node:fs";
+import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { describe, expect, it } from "vitest";
+import { EQUIPMENT_MODELS } from "../../src/data/equipment";
+import { BUILTIN_GRIPS, SOCKETS } from "../../src/data/equipment-sockets";
+import { formatGripFile, monsterGrips, type MonsterGripFile } from "../../src/data/monster-grips";
+import { MONSTERS, monsterIdsOf } from "../../src/data/tables";
+import { autoGrip, averageTemplates, rotate, slotOf, templateOf } from "../../src/render/grip-auto";
+import { referenceExamples } from "../../src/editor/auto-position";
+
+/**
+ * The grip editor (`grip-editor.html`): the file it writes (`src/data/monster-grips.json`), the sockets of the items and the auto position. The editor itself is a page and is looked at
+ * in the browser (`tools/dev/check-grip-editor.ts`); what can be wrong in numbers is here.
+ */
+describe("the grip file", () => {
+  const file = monsterGrips();
+  const fantastic = new Set(monsterIdsOf("fantastic"));
+
+  it("holds monsters of Fantastic Islands, items of the registry, unit turns and sizes above zero", () => {
+    for (const [id, hands] of Object.entries(file.monsters)) {
+      expect(fantastic.has(Number(id)), `monster ${id}`).toBe(true);
+      for (const [hand, slot] of Object.entries(hands)) {
+        expect(["right", "left"]).toContain(hand);
+        if (slot === null || slot === undefined) continue;
+        expect(Math.hypot(...slot.rotation), `monster ${id} ${hand}`).toBeGreaterThan(0.99);
+        expect(Math.hypot(...slot.rotation), `monster ${id} ${hand}`).toBeLessThan(1.01);
+        expect(slot.size, `monster ${id} ${hand}`).toBeGreaterThan(0);
+        if (slot.item !== undefined) expect(EQUIPMENT_MODELS, `monster ${id} ${hand}`).toContain(slot.item);
+      }
+    }
+  });
+
+  it("is written the way the editor writes it (a diff shows only what changed)", () => {
+    // (a checkout with CRLF line ends reads the same file)
+    expect(readFileSync(new URL("../../src/data/monster-grips.json", import.meta.url), "utf8").replace(/\r\n/g, "\n")).toBe(formatGripFile(file));
+  });
+
+  it("sorts the monsters by id and keeps the number lists on one line", () => {
+    const text = formatGripFile({ version: 1, monsters: { "20": { left: null }, "3": { right: { rotation: [0, 0, 0, 1], position: [1.5, 2, 3], size: 40, reference: true } } } });
+    expect(text.indexOf('"3"')).toBeLessThan(text.indexOf('"20"'));
+    expect(text).toContain('"rotation": [0, 0, 0, 1]');
+    expect(text).toContain('"position": [1.5, 2, 3]');
+    expect(MONSTERS[3]).toBeDefined();
+  });
+});
+
+describe("the sockets of the items", () => {
+  it("has one for every weapon and shield a monster can hold, so that the auto position knows each", () => {
+    for (const key of EQUIPMENT_MODELS) expect(SOCKETS[key], key).toBeDefined();
+  });
+
+  it("has a built-in grip whose item is of its kind", () => {
+    for (const grips of Object.values(BUILTIN_GRIPS)) for (const [kind, g] of Object.entries(grips)) expect(SOCKETS[g!.item]!.kind, `${g!.from} ${kind}`).toBe(kind);
+  });
+});
+
+describe("the auto position", () => {
+  it("turns a vector the way Babylon's own matrix does", () => {
+    const q = new Quaternion(0.7512, 0.6259, 0.1373, 0.1584).normalize();
+    const v = new Vector3(0.3, -1.2, 0.7);
+    const matrix = Matrix.Compose(new Vector3(1, 1, 1), q, Vector3.Zero());
+    const expected = Vector3.TransformCoordinates(v, matrix);
+    const got = rotate([q.x, q.y, q.z, q.w], [v.x, v.y, v.z]);
+    expect(got[0]).toBeCloseTo(expected.x, 6);
+    expect(got[1]).toBeCloseTo(expected.y, 6);
+    expect(got[2]).toBeCloseTo(expected.z, 6);
+  });
+
+  it("gives the same grip back for the item the template was made from", () => {
+    const castleGuard = BUILTIN_GRIPS.right.blade!;
+    const slot = autoGrip("wpn_sword2", "right", []);
+    expect(slot!.rotation).toEqual(castleGuard.slot.rotation);
+    for (let i = 0; i < 3; i++) expect(slot!.position[i]).toBeCloseTo(castleGuard.slot.position[i]!, 1);
+    expect(slot!.size).toBe(castleGuard.slot.size);
+  });
+
+  it("puts another item of the kind with its grip point on the same palm point", () => {
+    const sword2 = BUILTIN_GRIPS.right.blade!.slot;
+    const dagger = autoGrip("wpn_devil_dagger", "right", [])!;
+    const palm = (slot: typeof sword2, item: string) => templateOf(slot, SOCKETS[item]!).palm;
+    const a = palm(sword2, "wpn_sword2");
+    const b = palm(dagger, "wpn_devil_dagger");
+    for (let i = 0; i < 3; i++) expect(b[i]).toBeCloseTo(a[i]!, 1);
+    expect(dagger.item).toBe("wpn_devil_dagger");
+  });
+
+  it("answers nothing for an unknown item, or a kind that has no built-in grip in that hand", () => {
+    expect(autoGrip("wpn_unknown", "right", [])).toBeNull();
+    expect(autoGrip("wpn_shield2", "right", [])).toBeNull();
+    expect(autoGrip("wpn_sword2", "right", [], false)).toBeNull();
+  });
+
+  it("prefers a reference example of the item to the built-in grip, and of the kind to the built-in", () => {
+    const mine = { item: "wpn_sword3", slot: { item: "wpn_sword3", rotation: [0, 0, 0, 1] as const, position: [1, 2, 3] as const, size: 50 } };
+    const same = autoGrip("wpn_sword3", "right", [mine])!;
+    expect(same.rotation).toEqual([0, 0, 0, 1]);
+    expect(same.position).toEqual([1, 2, 3]);
+    expect(same.size).toBe(50);
+    const kind = autoGrip("wpn_sword1", "right", [mine])!;
+    expect(kind.rotation).toEqual([0, 0, 0, 1]);
+    expect(kind.size).toBe(50);
+  });
+
+  it("averages turns on the same side of the sphere (q and -q are one turn)", () => {
+    const t = (r: [number, number, number, number]) => ({ rotation: r, palm: [0, 0, 0] as const, size: 40 });
+    const mean = averageTemplates([t([0, 0, 0, 1]), t([0, 0, 0, -1])]);
+    expect(Math.abs(mean.rotation[3])).toBeCloseTo(1, 4);
+    const mid = averageTemplates([t([0, 0, 0, 1]), t([0, Math.sin(Math.PI / 8), 0, Math.cos(Math.PI / 8)])]);
+    expect(mid.rotation[1]).toBeCloseTo(Math.sin(Math.PI / 16), 3);
+  });
+
+  it("takes reference examples of the same hand and rig family only, with an item named", () => {
+    const slot = (reference: boolean, item?: string) => ({ ...(item ? { item } : {}), rotation: [0, 0, 0, 1] as const, position: [0, 0, 0] as const, size: 40, ...(reference ? { reference: true } : {}) });
+    const saved: MonsterGripFile = {
+      version: 1,
+      monsters: {
+        // 8 has a Mixamo rig, 53 one of the old skeletons
+        "8": { right: slot(true, "wpn_sword2"), left: slot(true, "wpn_shield2") },
+        "53": { right: slot(true, "wpn_sword1") },
+        "3": { right: slot(false, "wpn_sword3") },
+        "12": { right: slot(true) },
+      },
+    };
+    expect(referenceExamples(saved, "right", true).map((e) => e.item)).toEqual(["wpn_sword2"]);
+    expect(referenceExamples(saved, "right", false).map((e) => e.item)).toEqual(["wpn_sword1"]);
+    expect(referenceExamples(saved, "left", true).map((e) => e.item)).toEqual(["wpn_shield2"]);
+    expect(slotOf({ rotation: [0, 0, 0, 1], palm: [0, 6, 0], size: 40 }, "wpn_stick", SOCKETS.wpn_stick!).position).toEqual([0, 6, 0]);
+  });
+});
