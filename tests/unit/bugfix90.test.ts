@@ -56,7 +56,7 @@ describe("bug_fix_90", () => {
     expect(names["50"]).toBe("Abyss Kraken");
     expect(names["37"]).toBe("Colossus Crab");
     expect(names["4"]).toBe("Water Imp");
-    expect(names["19"]).toBe("No-Tail-Rex");
+    expect(names["19"]).toBe("Terror Saurus");
     expect(names["26"]).toBe("Blaze Elemental");
     // (the table keeps the names of Classic: ids, lamps and the generation read those)
     expect(MONSTERS[4]!.name).toBe("Bubble Man");
