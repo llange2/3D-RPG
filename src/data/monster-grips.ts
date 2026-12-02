@@ -1,0 +1,53 @@
+import file from "./monster-grips.json";
+
+/**
+ * How a monster of Fantastic Islands holds its weapon and shield, as the grip editor (`grip-editor.html`, `src/editor/`) writes it. The editor saves into `monster-grips.json`; the renderer reads it
+ * before every other source (`info.grips` of the registry, `MIXAMO_GRIP`, the old fit), for both kinds of skeleton. A monster without an entry holds what it always held, the way it always held it.
+ */
+export interface GripSlot {
+  /** The registry key of the item (`wpn_*`); without it the monster's own item (`kit` of `render/monsters.ts`). */
+  item?: string;
+  /** The item's turn in the hand joint's frame, a unit quaternion (x, y, z, w). */
+  rotation: readonly [number, number, number, number];
+  /** Where the item's middle lies in the joint's frame, in centimetres. */
+  position: readonly [number, number, number];
+  /** The item's size in centimetres: 40 is the old fit's size (the joint's own units: x 1 for the old skeletons, x 0.01 for the Mixamo rigs, which count in metres). */
+  size: number;
+  /** A grip the user accepted as an example: the auto position learns from these. */
+  reference?: boolean;
+}
+
+export type Hand = "right" | "left";
+
+/** `null` is a hand that holds nothing; an absent hand holds what it always held. */
+export type HandGrips = Partial<Record<Hand, GripSlot | null>>;
+
+export interface MonsterGripFile {
+  version: 1;
+  monsters: Record<string, HandGrips>;
+}
+
+/** The unit of a joint in centimetres: the Mixamo rigs count in metres, the old skeletons in centimetres. */
+export const jointUnit = (mixamo: boolean): number => (mixamo ? 0.01 : 1);
+
+let current: MonsterGripFile = file as unknown as MonsterGripFile;
+
+/** The grips in use. The editor replaces them while it works (`setMonsterGrips`), the game reads the file as it was built. */
+export function monsterGrips(): MonsterGripFile {
+  return current;
+}
+
+export function setMonsterGrips(next: MonsterGripFile): void {
+  current = next;
+}
+
+/** The saved grip of a hand: undefined when nothing is saved (the monster holds what it always did), null when the hand is empty. */
+export function savedGrip(defId: number, hand: Hand): GripSlot | null | undefined {
+  return current.monsters[String(defId)]?.[hand];
+}
+
+/** The file's text: two-space indent, the number lists of a slot on one line, ids ascending (the editor and the seed script write it, so a diff shows only what changed). */
+export function formatGripFile(f: MonsterGripFile): string {
+  const sorted: MonsterGripFile = { version: 1, monsters: Object.fromEntries(Object.entries(f.monsters).sort((a, b) => Number(a[0]) - Number(b[0]))) };
+  return JSON.stringify(sorted, null, 2).replace(/\[\s+(-?[\d.e+-]+(?:,\s+-?[\d.e+-]+)*)\s+\]/g, (_m, list: string) => `[${list.replace(/,\s+/g, ", ")}]`) + "\n";
+}

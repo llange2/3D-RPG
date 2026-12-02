@@ -17,6 +17,7 @@ import { MONSTERS } from "../data/tables";
 import type { BreathMouth } from "./breath";
 import { ACID_DRIPS, LAVA_DRIPS, SPARKLE_POINTS, type AuraBody } from "./monsterFx";
 import { activePackId } from "../assets/pack";
+import { savedGrip, type GripSlot } from "../data/monster-grips";
 import { assetUrl, type MonsterModelInfo, type StaticModelInfo } from "./assets";
 import { GRIP_TWEAK, GRIP_Y, MIXAMO_GRIP, holdInHand, type Hand } from "./equipment";
 import { WATER_HEIGHT, usesTileModels } from "./heights";
@@ -195,20 +196,38 @@ export class MonsterRenderer {
   }
 
   /** What a monster holds, by hand: its weapon in the right, its shield in the left (MONSTER_DATA of the old game). */
-  private async kit(defId: number): Promise<{ hand: Hand; container: AssetContainer; key: string }[]> {
-    const def = MONSTERS[defId];
-    // (a figure of Fantastic Islands may name its own weapon in its registry entry: the Hexed Jester and the Serpent Prophet are armed there and not in Classic)
-    const wanted: [Hand, string | null][] = [
-      ["right", this.info[String(defId)]?.weapon ?? (STICK_MONSTERS.has(defId) ? STICK_MODEL : SCYTHE_MONSTERS.has(defId) ? SCYTHE_MODEL : equipmentModel(def?.anim_weapon))],
-      ["left", BOW_MONSTERS.has(defId) ? BOW_MODEL : equipmentModel(def?.anim_shield)],
-    ];
-    const out: { hand: Hand; container: AssetContainer; key: string }[] = [];
-    for (const [hand, key] of wanted) {
+  private async kit(defId: number): Promise<{ hand: Hand; container: AssetContainer; key: string; slot: GripSlot | null }[]> {
+    const out: { hand: Hand; container: AssetContainer; key: string; slot: GripSlot | null }[] = [];
+    for (const hand of ["right", "left"] as const) {
+      const key = this.heldItem(defId, hand);
       const container = key ? await this.item(key) : null;
-      if (container && key) out.push({ hand, container, key });
+      if (container && key) out.push({ hand, container, key, slot: this.gripsOf(defId, hand) ?? null });
     }
     return out;
   }
+
+  /** What a monster holds in a hand by the old tables alone (the registry entry's `weapon`, the staff, the scythe, `anim_weapon` and `anim_shield`), whatever the grip editor's file says. */
+  ownItem(defId: number, hand: Hand): string | null {
+    const def = MONSTERS[defId];
+    // (a figure of Fantastic Islands may name its own weapon in its registry entry: the Hexed Jester and the Serpent Prophet are armed there and not in Classic)
+    if (hand === "right") return this.info[String(defId)]?.weapon ?? (STICK_MONSTERS.has(defId) ? STICK_MODEL : SCYTHE_MONSTERS.has(defId) ? SCYTHE_MODEL : equipmentModel(def?.anim_weapon));
+    return BOW_MONSTERS.has(defId) ? BOW_MODEL : equipmentModel(def?.anim_shield);
+  }
+
+  /** The item in a hand: the grip editor's file (Fantastic Islands only) comes first, it may name another item for the hand, or none (`null`). */
+  heldItem(defId: number, hand: Hand): string | null {
+    const saved = this.gripsOf(defId, hand);
+    if (saved === null) return null;
+    return saved?.item ?? this.ownItem(defId, hand);
+  }
+
+  /** The grip the editor saved for a hand of a monster: undefined for none (the monster holds what it always did), null for an empty hand. Classic never reads the file. */
+  private gripsOf(defId: number, hand: Hand): GripSlot | null | undefined {
+    return activePackId() === "fantastic" ? savedGrip(defId, hand) : undefined;
+  }
+
+  /** The grip editor keeps the Archer's bow in his hand all the time (the game shows it while he shoots only). */
+  keepBowDrawn = false;
 
   private container(defId: number): Promise<AssetContainer | null> {
     let p = this.containers.get(defId);
@@ -295,7 +314,7 @@ export class MonsterRenderer {
     for (const root of entries.rootNodes) root.parent = holder;
     // the old game's `assign_item`: the weapon in the right hand, the shield in the left, hung under the hand joints of the skeleton so that they follow its clips
     const bow: AbstractMesh[] = [];
-    for (const { hand, container: itemContainer, key } of kit) {
+    for (const { hand, container: itemContainer, key, slot } of kit) {
       const side = hand === "right" ? "RightHand" : "LeftHand";
       // the user's own models carry the Mixamo rig (`mixamorig:RightHand`, joints in metres where the old skeletons count centimetres)
       const joint = holder.getDescendants(false, (n) => n.name === `${uid}:${side}` || n.name === `${uid}:mixamorig:${side}`)[0] as TransformNode | undefined;
@@ -306,9 +325,11 @@ export class MonsterRenderer {
         for (const mesh of root.getChildMeshes(true)) {
           // (the user's Mixamo rigs hold the sword in the right hand by a measured grip, `MIXAMO_GRIP`)
           // (a version's own numbers for this model's hands come first, `info.grips`)
-          holdInHand(mesh, joint, hand, GRIP_Y[key] ?? 0, GRIP_TWEAK[key], unit, unit === 1 ? undefined : (info.grips?.[hand] ?? (hand === "right" ? MIXAMO_GRIP[key] : undefined)));
+          // (the editor's grip beats all of them, on either kind of skeleton: its size is in centimetres, the joint's unit turns it into the joint's own)
+          const fixed = slot ? { rotation: slot.rotation, position: slot.position, scale: slot.size * unit } : unit === 1 ? undefined : (info.grips?.[hand] ?? (hand === "right" ? MIXAMO_GRIP[key] : undefined));
+          holdInHand(mesh, joint, hand, GRIP_Y[key] ?? 0, GRIP_TWEAK[key], unit, fixed);
           // the bow is only there while the Archer shoots
-          if (key === BOW_MODEL) {
+          if (key === BOW_MODEL && !this.keepBowDrawn) {
             mesh.setEnabled(false);
             bow.push(mesh);
           }

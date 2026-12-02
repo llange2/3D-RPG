@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Grip Editor – Fantastic Islands</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body { margin: 0; height: 100%; background: #14151a; color: #d8d2c0; font: 13px/1.35 system-ui, sans-serif; overflow: hidden; }
+      #view { position: fixed; left: 340px; top: 0; right: 0; bottom: 0; width: calc(100% - 340px); height: 100%; outline: none; touch-action: none; }
+      #panel { position: fixed; left: 0; top: 0; bottom: 0; width: 340px; box-sizing: border-box; padding: 10px 12px; overflow-y: auto; background: #1d1e25; border-right: 1px solid #34363f; }
+      h2 { margin: 14px 0 6px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #d8b45a; font-weight: 600; }
+      h2:first-child { margin-top: 0; }
+      .row { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+      .row > label { width: 70px; color: #9a9686; flex: none; }
+      .row.wide > label { width: auto; }
+      button, select, input { font: inherit; color: inherit; background: #2a2c36; border: 1px solid #454856; border-radius: 4px; padding: 3px 7px; }
+      button { cursor: pointer; }
+      button:hover { background: #343744; }
+      button.on { background: #6a5a28; border-color: #d8b45a; }
+      button.primary { background: #3d5a2c; border-color: #7fb35a; }
+      button:disabled, select:disabled, input:disabled { opacity: 0.4; cursor: default; }
+      select { flex: 1; min-width: 0; }
+      input[type="number"] { width: 62px; }
+      input[type="range"] { flex: 1; padding: 0; }
+      .grow { flex: 1; }
+      #who { font-size: 15px; font-weight: 600; flex: 1; text-align: center; }
+      #badge { display: inline-block; padding: 1px 8px; border-radius: 9px; font-size: 11px; background: #444; }
+      #badge.saved { background: #2f5d2f; }
+      #badge.dirty { background: #8a5a14; }
+      #badge.auto { background: #2f4f7a; }
+      #msg { min-height: 1.4em; margin-top: 8px; color: #9ac; }
+      #msg.err { color: #f88; }
+      .hint { color: #77756b; font-size: 11px; margin-top: 4px; }
+      #dialog { position: fixed; inset: 0; background: #000a; display: none; align-items: center; justify-content: center; z-index: 10; }
+      #dialog.open { display: flex; }
+      #dialog .box { background: #23242c; border: 1px solid #d8b45a; border-radius: 8px; padding: 18px 22px; max-width: 420px; }
+      #dialog .box p { margin: 0 0 14px; }
+      #dialog .box .row { justify-content: flex-end; }
+      kbd { background: #2a2c36; border: 1px solid #454856; border-radius: 3px; padding: 0 4px; font-size: 11px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="panel">
+      <h2>Monster</h2>
+      <div class="row"><button id="prev" title="Vorheriges Monster (Pfeil links)">◀</button><div id="who">…</div><button id="next" title="Nächstes Monster (Pfeil rechts)">▶</button></div>
+      <div class="row"><select id="pick"></select></div>
+      <div class="row"><span id="badge">–</span><span class="grow"></span><span id="count" class="hint"></span></div>
+
+      <h2>Hand und Item</h2>
+      <div class="row"><button id="hand-right" class="on">Rechte Hand</button><button id="hand-left">Linke Hand</button></div>
+      <div class="row"><label for="item">Item</label><select id="item"></select></div>
+      <div class="row"><label>Größe</label><input id="size" type="range" min="5" max="160" step="0.5" /><input id="size-n" type="number" step="0.5" /></div>
+      <div class="row"><label>Position</label><input id="px" type="number" step="0.5" title="cm, x" /><input id="py" type="number" step="0.5" title="cm, y" /><input id="pz" type="number" step="0.5" title="cm, z" /></div>
+      <div class="row"><label>Drehung</label><input id="rx" type="number" step="1" title="Grad, x" /><input id="ry" type="number" step="1" title="Grad, y" /><input id="rz" type="number" step="1" title="Grad, z" /></div>
+      <div class="hint">Position in cm und Drehung in Grad im Rahmen des Handgelenks (wie gespeichert).</div>
+      <div class="row wide"><input id="reference" type="checkbox" /><label for="reference">Reference Example (Beispiel für die Auto-Position)</label></div>
+
+      <h2>Bewegen</h2>
+      <div class="row"><button id="mode-move" class="on" title="Taste G">Verschieben (G)</button><button id="mode-rotate" title="Taste R">Drehen (R)</button><button id="mode-off">Aus</button></div>
+      <div class="row"><label>Achsen</label><button id="frame-world" class="on" title="Taste X">Welt</button><button id="frame-hand">Hand</button></div>
+      <div class="row"><label>Drehpunkt</label><button id="pivot-item" class="on">Item</button><button id="pivot-hand">Handfläche</button></div>
+
+      <h2>Animation</h2>
+      <div class="row"><select id="clip"></select><button id="play" title="Leertaste">Pause</button></div>
+      <div class="row"><input id="scrub" type="range" min="0" max="1" step="0.005" value="0" /></div>
+
+      <h2>Ansicht</h2>
+      <div class="row"><button id="v-front">Vorn</button><button id="v-side">Seite</button><button id="v-back">Hinten</button><button id="v-top">Oben</button></div>
+
+      <h2>Speichern</h2>
+      <div class="row"><button id="auto" title="Rechnet die Lage aus den Regeln und Reference Examples">Auto-Position</button><button id="reset" title="Zurück auf den Stand beim Öffnen">Zurücksetzen</button></div>
+      <div class="row"><button id="standard" title="Zeigt die Items so, wie das Spiel sie ohne gespeicherten Eintrag hält (Altpassung)">Standard (Altpassung)</button></div>
+      <div class="row"><button id="save" class="primary" title="Strg+S">Speichern</button><button id="clear" title="Entfernt den gespeicherten Eintrag dieses Monsters">Eintrag löschen</button></div>
+      <div id="msg"></div>
+    </div>
+    <div id="dialog"><div class="box"><p id="dialog-text"></p><div class="row"><button id="d-save" class="primary">Speichern</button><button id="d-discard">Verwerfen</button><button id="d-cancel">Abbrechen</button></div></div></div>
+    <script type="module" src="/src/editor/grip-editor.ts"></script>
+  </body>
+</html>

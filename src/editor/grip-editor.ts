@@ -1,0 +1,733 @@
+/**
+ * The grip editor (`grip-editor.html`, dev server only): shows a monster of Fantastic Islands with the items in its hands and lets the user move, turn and scale them with gizmos like in Blender, in any
+ * clip of the monster. Saving writes `src/data/monster-grips.json` through the dev server (`vite.config.ts`, `/__grips`); the game reads that file before any other source (`MonsterRenderer.kit`).
+ *
+ * Everything is kept in the joint's own frame, the way the game stores it (`GripSlot`): the Mixamo joints are mirrored (a negative scale in their world matrix), so a drag is never decomposed in the
+ * world: the item's new world matrix is multiplied back with the inverse of the joint's world matrix at the start of the drag, which cancels the mirror, and only that local matrix is taken apart.
+ */
+import "@babylonjs/core/Meshes/Builders/groundBuilder";
+// picking (the gizmos' arrows under the mouse) is a side effect that the engine does not pull in by itself
+import "@babylonjs/core/Culling/ray";
+import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import { PositionGizmo } from "@babylonjs/core/Gizmos/positionGizmo";
+import { RotationGizmo } from "@babylonjs/core/Gizmos/rotationGizmo";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { UtilityLayerRenderer } from "@babylonjs/core/Rendering/utilityLayerRenderer";
+import { Scene } from "@babylonjs/core/scene";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
+import { initPack, packMonsterNames } from "../assets/pack";
+import { applyMonsterNames } from "../data/monsterNames";
+import { EQUIPMENT_MODELS } from "../data/equipment";
+import { jointUnit, monsterGrips, setMonsterGrips, type GripSlot, type Hand, type HandGrips, type MonsterGripFile } from "../data/monster-grips";
+import { MONSTERS, monsterIdsOf } from "../data/tables";
+import { GRIP_TWEAK, GRIP_Y, handTransform } from "../render/equipment";
+import { createRenderer } from "../render/engine";
+import { fetchMergedJson, type MonsterModelInfo, type StaticModelInfo } from "../render/assets";
+import { registryFile } from "../render/modelSet";
+import { MonsterRenderer } from "../render/monsters";
+import { autoSlot } from "./auto-position";
+
+const UID = "m";
+const HANDS: readonly Hand[] = ["right", "left"];
+/** The middle of the palm along the fingers, in centimetres of the old rig (`PALM` of `render/equipment.ts`). */
+const PALM_CM = 6;
+
+interface HandState {
+  item: string | null;
+  rotation: Quaternion;
+  /** Centimetres of the old rig, as saved. */
+  position: Vector3;
+  /** Centimetres, 40 is the old fit's size. */
+  size: number;
+  reference: boolean;
+}
+type States = Record<Hand, HandState>;
+type Status = "saved" | "default" | "auto";
+
+const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+const r4 = (n: number): number => Math.round(n * 10000) / 10000;
+const r2 = (n: number): number => Math.round(n * 100) / 100;
+
+/** The file as it is on disk; the preview file the renderer reads is this one with the monster in the editor replaced. */
+let saved: MonsterGripFile = structuredClone(monsterGrips());
+let monsterId = 0;
+let states: States = emptyStates();
+let baseline = "";
+let status: Status = "default";
+let activeHand: Hand = "right";
+let mode: "move" | "rotate" | "off" = "move";
+let frame: "world" | "hand" = "world";
+let pivot: "item" | "hand" = "item";
+let order: number[] = [];
+let monsters!: MonsterRenderer;
+let monsterInfo!: Record<string, MonsterModelInfo>;
+let staticInfo!: Record<string, StaticModelInfo>;
+let scene!: Scene;
+let camera!: ArcRotateCamera;
+let busy = false;
+
+function emptyStates(): States {
+  const one = (): HandState => ({ item: null, rotation: Quaternion.Identity(), position: Vector3.Zero(), size: 40, reference: false });
+  return { right: one(), left: one() };
+}
+
+function slotOf(s: HandState): GripSlot | null {
+  if (s.item === null) return null;
+  return { item: s.item, rotation: [r4(s.rotation.x), r4(s.rotation.y), r4(s.rotation.z), r4(s.rotation.w)], position: [r2(s.position.x), r2(s.position.y), r2(s.position.z)], size: r2(s.size), ...(s.reference ? { reference: true as const } : {}) };
+}
+
+function entryOf(st: States): HandGrips {
+  return { right: slotOf(st.right), left: slotOf(st.left) };
+}
+
+const serialize = (st: States): string => JSON.stringify(entryOf(st));
+const isDirty = (): boolean => serialize(states) !== baseline;
+
+function stateOf(slot: GripSlot | null): HandState {
+  if (!slot) return { item: null, rotation: Quaternion.Identity(), position: Vector3.Zero(), size: 40, reference: false };
+  return { item: slot.item ?? null, rotation: new Quaternion(...slot.rotation).normalize(), position: new Vector3(...slot.position), size: slot.size, reference: slot.reference === true };
+}
+
+/** The file the renderer reads while the editor works: what is on disk, with the unsaved state of the monster on the screen. */
+function previewFile(): MonsterGripFile {
+  return { version: 1, monsters: { ...saved.monsters, [String(monsterId)]: entryOf(states) } };
+}
+
+// ---------------------------------------------------------------- scene
+
+const hit = (what: string): string => `m:${what}`;
+const jointOf = (hand: Hand): TransformNode | null => {
+  const side = hand === "right" ? "RightHand" : "LeftHand";
+  return (scene.getNodeByName(hit(`mixamorig:${side}`)) ?? scene.getNodeByName(hit(side))) as TransformNode | null;
+};
+const unitOf = (joint: TransformNode): number => jointUnit(joint.name.includes("mixamorig:"));
+const itemMeshes = (hand: Hand): AbstractMesh[] => {
+  const joint = jointOf(hand);
+  return joint ? scene.meshes.filter((m) => m.name.startsWith(hit(`${hand}:`)) && m.parent === joint) : [];
+};
+
+/** Writes the state of a hand into its item's meshes (every mesh of an item carries the same transform). */
+function applyState(hand: Hand): void {
+  const joint = jointOf(hand);
+  const s = states[hand];
+  if (!joint || s.item === null) return;
+  const unit = unitOf(joint);
+  for (const m of itemMeshes(hand)) {
+    m.position.set(s.position.x * unit, s.position.y * unit, s.position.z * unit);
+    m.rotationQuaternion = s.rotation.clone();
+    m.scaling.setAll(s.size * unit);
+  }
+}
+
+/** Reads the transform of a hand's item the way the renderer put it. */
+function readState(hand: Hand, item: string | null): HandState {
+  const s: HandState = { item, rotation: Quaternion.Identity(), position: Vector3.Zero(), size: 40, reference: false };
+  const joint = jointOf(hand);
+  const m = itemMeshes(hand)[0];
+  if (!joint || !m || item === null) return s;
+  const unit = unitOf(joint);
+  s.rotation = (m.rotationQuaternion ?? Quaternion.Identity()).clone();
+  s.position = m.position.scale(1 / unit);
+  s.size = m.scaling.x / unit;
+  return s;
+}
+
+/** Removes the monster and builds it again from the preview file: after a change of item (the renderer chooses its meshes when it is built), a reset or a clip-less start. */
+async function rebuild(): Promise<void> {
+  const prev = currentClip();
+  setMonsterGrips(previewFile());
+  monsters.clear();
+  monsters.keepBowDrawn = true;
+  await monsters.add(UID, monsterId, 0, 0, 0);
+  if (prev) selectClip(prev.name, prev.paused, prev.progress);
+  fillClips();
+}
+
+function frameCamera(): void {
+  // the drawn body, items left out (the registry's bounds are in the model's own units: the old skeletons' are a hundredth of what they show)
+  const holder = scene.getTransformNodeByName(`monster:${UID}`);
+  const box = holder?.getHierarchyBoundingVectors(true, (m) => !m.name.startsWith(hit("left:")) && !m.name.startsWith(hit("right:")));
+  const height = box && box.max.y - box.min.y > 0.2 ? box.max.y - box.min.y : 1.8;
+  camera.target = new Vector3(0, box && box.max.y - box.min.y > 0.2 ? (box.min.y + box.max.y) / 2 : height / 2, 0);
+  camera.radius = Math.max(3, height * 2.4);
+}
+
+// ---------------------------------------------------------------- animation
+
+const clipGroups = (): AnimationGroup[] => scene.animationGroups.filter((g) => g.name.startsWith(`${UID}:`));
+const clipName = (g: AnimationGroup): string => g.name.slice(UID.length + 1);
+
+function currentClip(): { name: string; paused: boolean; progress: number } | null {
+  const g = clipGroups().find((x) => x.isStarted) ?? clipGroups().find((x) => x.isPlaying);
+  if (!g) return null;
+  return { name: clipName(g), paused: !g.isPlaying, progress: progressOf(g) };
+}
+
+function progressOf(g: AnimationGroup): number {
+  const frame = g.animatables[0]?.masterFrame ?? g.from;
+  return g.to > g.from ? Math.min(1, Math.max(0, (frame - g.from) / (g.to - g.from))) : 0;
+}
+
+function selectClip(name: string, paused = false, progress = 0): void {
+  const groups = clipGroups();
+  for (const g of groups) g.stop();
+  const g = groups.find((x) => clipName(x) === name);
+  if (!g) return;
+  g.start(true, 1);
+  if (paused || progress > 0) {
+    g.goToFrame(g.from + progress * (g.to - g.from));
+    if (paused) g.pause();
+  }
+  $<HTMLSelectElement>("clip").value = name;
+  $("play").textContent = paused ? "Abspielen" : "Pause";
+}
+
+function fillClips(): void {
+  const sel = $<HTMLSelectElement>("clip");
+  const groups = clipGroups();
+  sel.innerHTML = groups.map((g) => `<option value="${clipName(g)}">${clipName(g)}</option>`).join("");
+  const playing = groups.find((g) => g.isPlaying);
+  if (playing) sel.value = clipName(playing);
+}
+
+function togglePlay(): void {
+  const g = clipGroups().find((x) => x.isStarted);
+  if (!g) return;
+  if (g.isPlaying) {
+    g.pause();
+    $("play").textContent = "Abspielen";
+  } else {
+    g.play(true);
+    $("play").textContent = "Pause";
+  }
+}
+
+// ---------------------------------------------------------------- gizmos
+
+let proxy!: TransformNode;
+let posGizmo!: PositionGizmo;
+let rotGizmo!: RotationGizmo;
+interface Drag {
+  kind: "move" | "rotate";
+  hand: Hand;
+  item: Matrix;
+  joint: Matrix;
+  start: Vector3;
+  startRot: Quaternion;
+  pivot: Vector3;
+  resume: boolean;
+}
+let drag: Drag | null = null;
+
+/** The joint's axes as a right-handed turn (a mirrored joint has a left-handed frame: one axis is flipped back). */
+function jointFrame(joint: TransformNode): Quaternion {
+  const m = joint.computeWorldMatrix(true);
+  const x = m.getRow(0)!.toVector3().normalize();
+  const y = m.getRow(1)!.toVector3().normalize();
+  const z = m.getRow(2)!.toVector3().normalize();
+  if (Vector3.Dot(Vector3.Cross(x, y), z) < 0) x.scaleInPlace(-1);
+  const out = Matrix.Identity();
+  Matrix.FromXYZAxesToRef(x, y, z, out);
+  return Quaternion.FromRotationMatrix(out);
+}
+
+function syncProxy(): void {
+  const joint = jointOf(activeHand);
+  const m = itemMeshes(activeHand)[0];
+  const attach = mode !== "off" && joint && m && states[activeHand].item !== null ? proxy : null;
+  posGizmo.attachedNode = mode === "move" ? attach : null;
+  rotGizmo.attachedNode = mode === "rotate" ? attach : null;
+  if (!attach || !joint || !m) return;
+  proxy.position.copyFrom(m.computeWorldMatrix(true).getTranslation());
+  proxy.rotationQuaternion!.copyFrom(frame === "hand" ? jointFrame(joint) : Quaternion.Identity());
+}
+
+function beginDrag(kind: "move" | "rotate"): void {
+  const joint = jointOf(activeHand);
+  const m = itemMeshes(activeHand)[0];
+  if (!joint || !m) return;
+  const itemWorld = m.computeWorldMatrix(true).clone();
+  const jointWorld = joint.computeWorldMatrix(true).clone();
+  const unit = unitOf(joint);
+  // the animation stands still while the item is moved, or the hand would run away from under the drag
+  const playing = clipGroups().find((g) => g.isPlaying);
+  playing?.pause();
+  drag = {
+    kind,
+    hand: activeHand,
+    item: itemWorld,
+    joint: jointWorld,
+    start: proxy.position.clone(),
+    startRot: proxy.rotationQuaternion!.clone(),
+    pivot: pivot === "item" ? itemWorld.getTranslation() : Vector3.TransformCoordinates(new Vector3(0, PALM_CM * unit, 0), jointWorld),
+    resume: playing !== undefined,
+  };
+}
+
+function endDrag(): void {
+  if (drag?.resume) clipGroups().find((g) => g.isStarted)?.play(true);
+  drag = null;
+  refreshStatus();
+}
+
+/** Moves the item's world matrix by what the gizmo did to the proxy since the drag began, and stores it in the joint's frame. */
+function applyDrag(d: Drag): void {
+  let world = d.item.clone();
+  if (d.kind === "move") {
+    const t = proxy.position.subtract(d.start);
+    world = world.multiply(Matrix.Translation(t.x, t.y, t.z));
+  } else {
+    const r0 = new Matrix();
+    const r1 = new Matrix();
+    d.startRot.toRotationMatrix(r0);
+    proxy.rotationQuaternion!.toRotationMatrix(r1);
+    const delta = Matrix.Invert(r0).multiply(r1);
+    const p = d.pivot;
+    world = world.multiply(Matrix.Translation(-p.x, -p.y, -p.z)).multiply(delta).multiply(Matrix.Translation(p.x, p.y, p.z));
+  }
+  const local = world.multiply(Matrix.Invert(d.joint));
+  const q = new Quaternion();
+  const pos = new Vector3();
+  local.decompose(new Vector3(), q, pos);
+  const joint = jointOf(d.hand);
+  if (!joint) return;
+  const unit = unitOf(joint);
+  const s = states[d.hand];
+  s.rotation = q.normalize();
+  s.position = pos.scale(1 / unit);
+  applyState(d.hand);
+  fillNumbers();
+}
+
+// ---------------------------------------------------------------- panel
+
+const msg = (text: string, error = false): void => {
+  const el = $("msg");
+  el.textContent = text;
+  el.className = error ? "err" : "";
+};
+
+function fillNumbers(): void {
+  const s = states[activeHand];
+  const e = s.rotation.toEulerAngles();
+  const set = (id: string, v: number): void => {
+    const el = $<HTMLInputElement>(id);
+    if (document.activeElement !== el) el.value = String(r2(v));
+  };
+  set("px", s.position.x);
+  set("py", s.position.y);
+  set("pz", s.position.z);
+  set("rx", (e.x * 180) / Math.PI);
+  set("ry", (e.y * 180) / Math.PI);
+  set("rz", (e.z * 180) / Math.PI);
+  $<HTMLInputElement>("size").value = String(s.size);
+  set("size-n", s.size);
+  refreshStatus();
+}
+
+function refreshStatus(): void {
+  const badge = $("badge");
+  const dirty = isDirty();
+  badge.textContent = dirty ? "ungespeichert" : status === "saved" ? "gespeichert" : status === "auto" ? "automatisch (nicht gespeichert)" : "Standard (nicht gespeichert)";
+  badge.className = dirty ? "dirty" : status === "saved" ? "saved" : status === "auto" ? "auto" : "";
+}
+
+function fillPanel(): void {
+  const idx = order.indexOf(monsterId);
+  $("who").textContent = `${MONSTERS[monsterId]?.name ?? "?"} (${monsterId})`;
+  $("count").textContent = `${idx + 1} / ${order.length}`;
+  $<HTMLSelectElement>("pick").value = String(monsterId);
+  for (const h of HANDS) $(`hand-${h}`).className = h === activeHand ? "on" : "";
+  const s = states[activeHand];
+  const joint = jointOf(activeHand);
+  $<HTMLSelectElement>("item").value = s.item ?? "";
+  $<HTMLInputElement>("reference").checked = s.reference;
+  const enabled = joint !== null && s.item !== null;
+  for (const id of ["size", "size-n", "px", "py", "pz", "rx", "ry", "rz", "reference", "auto"]) $<HTMLInputElement>(id).disabled = !enabled && id !== "auto";
+  $<HTMLButtonElement>("auto").disabled = !joint || s.item === null;
+  $<HTMLSelectElement>("item").disabled = !joint;
+  for (const [id, on] of [["mode-move", mode === "move"], ["mode-rotate", mode === "rotate"], ["mode-off", mode === "off"], ["frame-world", frame === "world"], ["frame-hand", frame === "hand"], ["pivot-item", pivot === "item"], ["pivot-hand", pivot === "hand"]] as const) $(id).className = on ? "on" : "";
+  fillNumbers();
+}
+
+function itemLabel(key: string): string {
+  return key.replace(/^wpn_/, "").replace(/_/g, " ");
+}
+
+function fillItems(): void {
+  const keys = EQUIPMENT_MODELS.filter((k) => staticInfo[k]);
+  $<HTMLSelectElement>("item").innerHTML = `<option value="">(keins)</option>` + keys.map((k) => `<option value="${k}">${itemLabel(k)}</option>`).join("");
+}
+
+// ---------------------------------------------------------------- opening a monster
+
+/** The old game's fit for an item in a hand, as a starting grip when the user puts a new item there. */
+function fitSlot(hand: Hand, item: string): HandState {
+  const t = handTransform(hand, GRIP_Y[item] ?? 0, GRIP_TWEAK[item]);
+  return { item, rotation: t.rotation.clone(), position: new Vector3(t.position.x, t.position.y, t.position.z), size: t.scale, reference: false };
+}
+
+async function open(id: number, how: "saved" | "standard" = "saved"): Promise<void> {
+  busy = true;
+  try {
+    monsterId = id;
+    const entry = how === "saved" ? saved.monsters[String(id)] : undefined;
+    status = entry ? "saved" : "default";
+    // what the renderer shows without the editor's entry (the old fit) or with it
+    const shown = entry ? saved : { version: 1 as const, monsters: Object.fromEntries(Object.entries(saved.monsters).filter(([k]) => k !== String(id))) };
+    setMonsterGrips(shown);
+    monsters.clear();
+    monsters.keepBowDrawn = true;
+    await monsters.add(UID, id, 0, 0, 0);
+    const next = emptyStates();
+    for (const h of HANDS) {
+      const item = monsters.heldItem(id, h);
+      next[h] = readState(h, item);
+      const slot = entry?.[h];
+      if (slot) next[h].reference = slot.reference === true;
+    }
+    states = next;
+    if (!entry && how === "saved") {
+      // no saved grip: the rules and the reference examples place the items (the old fit stays where they have nothing to say; "Standard" shows it as it is)
+      for (const h of HANDS) {
+        const joint = jointOf(h);
+        const item = states[h].item;
+        if (!joint || item === null) continue;
+        const slot = await autoSlot({ defId: id, hand: h, item, mixamo: joint.name.includes("mixamorig:"), saved });
+        if (slot) {
+          states[h] = stateOf(slot);
+          status = "auto";
+        }
+      }
+      if (status === "auto") await rebuild();
+    }
+    baseline = serialize(states);
+    if (!activeJoint()) activeHand = HANDS.find((h) => jointOf(h)) ?? "right";
+    frameCamera();
+    fillClips();
+    fillPanel();
+    msg(monsterInfo[String(id)]?.animated ? "" : "Dieses Modell hat kein Skelett: es kann nichts halten.");
+  } finally {
+    busy = false;
+  }
+}
+
+const activeJoint = (): TransformNode | null => jointOf(activeHand);
+
+async function go(id: number, force = false): Promise<void> {
+  if (busy || (id === monsterId && !force)) return;
+  if (!(await guard())) {
+    $<HTMLSelectElement>("pick").value = String(monsterId);
+    return;
+  }
+  await open(id);
+}
+
+function step(delta: number): void {
+  const idx = order.indexOf(monsterId);
+  void go(order[(idx + delta + order.length) % order.length]!);
+}
+
+// ---------------------------------------------------------------- saving
+
+async function post(entry: HandGrips | null): Promise<boolean> {
+  try {
+    const res = await fetch("/__grips", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: monsterId, entry }) });
+    const body = (await res.json()) as { ok: boolean; file?: MonsterGripFile; error?: string };
+    if (!res.ok || !body.ok || !body.file) throw new Error(body.error ?? `HTTP ${res.status}`);
+    saved = body.file;
+    return true;
+  } catch (e) {
+    msg(`Speichern fehlgeschlagen: ${(e as Error).message}`, true);
+    return false;
+  }
+}
+
+async function save(): Promise<boolean> {
+  if (busy) return false;
+  if (!(await post(entryOf(states)))) return false;
+  baseline = serialize(states);
+  status = "saved";
+  refreshStatus();
+  msg(`Gespeichert: ${MONSTERS[monsterId]?.name} (${monsterId}) in src/data/monster-grips.json`);
+  return true;
+}
+
+async function clearEntry(): Promise<void> {
+  if (busy || !saved.monsters[String(monsterId)]) {
+    msg("Für dieses Monster ist nichts gespeichert.");
+    return;
+  }
+  if (!(await post(null))) return;
+  msg("Gespeicherter Eintrag gelöscht.");
+  await open(monsterId);
+}
+
+/** Asks what to do with unsaved changes; false means the user stays. */
+async function guard(): Promise<boolean> {
+  if (!isDirty()) return true;
+  const choice = await ask(`Die Änderungen an „${MONSTERS[monsterId]?.name}“ sind nicht gespeichert.`);
+  if (choice === "cancel") return false;
+  if (choice === "save") return await save();
+  return true;
+}
+
+function ask(text: string): Promise<"save" | "discard" | "cancel"> {
+  $("dialog-text").textContent = text;
+  $("dialog").classList.add("open");
+  return new Promise((resolve) => {
+    const done = (v: "save" | "discard" | "cancel"): void => {
+      $("dialog").classList.remove("open");
+      for (const [id, fn] of handlers) $(id).removeEventListener("click", fn);
+      resolve(v);
+    };
+    const handlers: [string, () => void][] = [
+      ["d-save", () => done("save")],
+      ["d-discard", () => done("discard")],
+      ["d-cancel", () => done("cancel")],
+    ];
+    for (const [id, fn] of handlers) $(id).addEventListener("click", fn);
+  });
+}
+
+// ---------------------------------------------------------------- start
+
+async function main(): Promise<void> {
+  await initPack("fantastic");
+  applyMonsterNames(packMonsterNames());
+  const canvas = $<HTMLCanvasElement>("view");
+  const renderer = createRenderer(canvas);
+  scene = renderer.scene;
+  // the game skips the picking of pointer moves; the gizmos need it to know which arrow the mouse is over
+  scene.skipPointerMovePicking = false;
+  renderer.setAtmosphere({ fogColor: "#23252d", fogDensity: 0, light: 1, ambient: "#ffffff", underground: false, torch: { intensity: 0, range: 10 } });
+  scene.fogMode = Scene.FOGMODE_NONE;
+  camera = new ArcRotateCamera("edit-camera", Math.PI / 2, Math.PI / 2.2, 5, new Vector3(0, 1, 0), scene);
+  camera.minZ = 0.05;
+  camera.wheelPrecision = 60;
+  camera.lowerRadiusLimit = 0.4;
+  camera.attachControl(canvas, true);
+  scene.activeCamera = camera;
+  const ground = CreateGround("edit-ground", { width: 14, height: 14 }, scene);
+  const gm = new StandardMaterial("edit-ground", scene);
+  gm.diffuseColor = new Color3(0.2, 0.21, 0.25);
+  gm.specularColor = Color3.Black();
+  ground.material = gm;
+  ground.isPickable = false;
+
+  [staticInfo, monsterInfo] = await Promise.all([fetchMergedJson<Record<string, StaticModelInfo>>(registryFile("static")), fetchMergedJson<Record<string, MonsterModelInfo>>(registryFile("monsters"))]);
+  monsters = new MonsterRenderer(scene, monsterInfo, staticInfo);
+  order = monsterIdsOf("fantastic").filter((id) => monsterInfo[String(id)]?.animated).sort((a, b) => MONSTERS[a]!.name.localeCompare(MONSTERS[b]!.name));
+  $<HTMLSelectElement>("pick").innerHTML = order.map((id) => `<option value="${id}">${MONSTERS[id]!.name} (${id})</option>`).join("");
+  fillItems();
+
+  proxy = new TransformNode("gizmo-proxy", scene);
+  proxy.rotationQuaternion = Quaternion.Identity();
+  const layer = new UtilityLayerRenderer(scene);
+  posGizmo = new PositionGizmo(layer);
+  rotGizmo = new RotationGizmo(layer);
+  for (const g of [posGizmo, rotGizmo]) g.scaleRatio = 1.4;
+  posGizmo.onDragStartObservable.add(() => beginDrag("move"));
+  posGizmo.onDragEndObservable.add(endDrag);
+  rotGizmo.onDragStartObservable.add(() => beginDrag("rotate"));
+  rotGizmo.onDragEndObservable.add(endDrag);
+  scene.onBeforeRenderObservable.add(() => {
+    posGizmo.updateGizmoRotationToMatchAttachedMesh = frame === "hand";
+    rotGizmo.updateGizmoRotationToMatchAttachedMesh = frame === "hand";
+    if (drag) applyDrag(drag);
+    else syncProxy();
+    const g = clipGroups().find((x) => x.isPlaying);
+    if (g && document.activeElement !== $("scrub")) $<HTMLInputElement>("scrub").value = String(progressOf(g));
+  });
+  renderer.engine.runRenderLoop(() => scene.render());
+
+  wire();
+  const first = Number(new URLSearchParams(location.search).get("monster"));
+  await open(order.includes(first) ? first : order[0]!);
+  // for checks that run the editor from a script
+  (window as unknown as { __grip: unknown }).__grip = {
+    get states() {
+      return states;
+    },
+    scene,
+    camera,
+    monsters,
+    open: (id: number) => go(id, true),
+    selectItem: (hand: Hand, item: string | null) => chooseItem(hand, item),
+    proxy,
+    gizmos: { pos: posGizmo, rot: rotGizmo },
+    applyDrag: (kind: "move" | "rotate", fn: () => void) => {
+      beginDrag(kind);
+      fn();
+      applyDrag(drag!);
+      drag = null;
+    },
+  };
+}
+
+async function chooseItem(hand: Hand, item: string | null): Promise<void> {
+  if (busy || !jointOf(hand)) return;
+  busy = true;
+  try {
+    states[hand] = item === null ? stateOf(null) : fitSlot(hand, item);
+    if (item !== null) {
+      const joint = jointOf(hand);
+      const slot = await autoSlot({ defId: monsterId, hand, item, mixamo: joint?.name.includes("mixamorig:") ?? false, saved });
+      if (slot) states[hand] = stateOf(slot);
+    }
+    await rebuild();
+    fillPanel();
+  } finally {
+    busy = false;
+  }
+}
+
+function wire(): void {
+  $("prev").addEventListener("click", () => step(-1));
+  $("next").addEventListener("click", () => step(1));
+  $("pick").addEventListener("change", (e) => void go(Number((e.target as HTMLSelectElement).value)));
+  for (const h of HANDS)
+    $(`hand-${h}`).addEventListener("click", () => {
+      activeHand = h;
+      fillPanel();
+    });
+  $("item").addEventListener("change", (e) => void chooseItem(activeHand, (e.target as HTMLSelectElement).value || null));
+  const num = (id: string, fn: (v: number) => void): void =>
+    $(id).addEventListener("input", (e) => {
+      const v = Number((e.target as HTMLInputElement).value);
+      if (!Number.isFinite(v)) return;
+      fn(v);
+      applyState(activeHand);
+      refreshStatus();
+    });
+  num("size", (v) => {
+    states[activeHand].size = v;
+    $<HTMLInputElement>("size-n").value = String(v);
+  });
+  num("size-n", (v) => {
+    states[activeHand].size = v;
+    $<HTMLInputElement>("size").value = String(v);
+  });
+  for (const [axis, key] of [["x", "x"], ["y", "y"], ["z", "z"]] as const) num(`p${axis}`, (v) => (states[activeHand].position[key] = v));
+  const euler = (): void => {
+    const d = (id: string): number => (Number($<HTMLInputElement>(id).value) * Math.PI) / 180;
+    states[activeHand].rotation = Quaternion.RotationYawPitchRoll(d("ry"), d("rx"), d("rz"));
+  };
+  for (const id of ["rx", "ry", "rz"]) num(id, euler);
+  $("reference").addEventListener("change", (e) => {
+    states[activeHand].reference = (e.target as HTMLInputElement).checked;
+    refreshStatus();
+  });
+  const setMode = (m: typeof mode): void => {
+    mode = m;
+    fillPanel();
+  };
+  $("mode-move").addEventListener("click", () => setMode("move"));
+  $("mode-rotate").addEventListener("click", () => setMode("rotate"));
+  $("mode-off").addEventListener("click", () => setMode("off"));
+  const setFrame = (f: typeof frame): void => {
+    frame = f;
+    fillPanel();
+  };
+  $("frame-world").addEventListener("click", () => setFrame("world"));
+  $("frame-hand").addEventListener("click", () => setFrame("hand"));
+  $("pivot-item").addEventListener("click", () => {
+    pivot = "item";
+    fillPanel();
+  });
+  $("pivot-hand").addEventListener("click", () => {
+    pivot = "hand";
+    fillPanel();
+  });
+  $("clip").addEventListener("change", (e) => selectClip((e.target as HTMLSelectElement).value));
+  $("play").addEventListener("click", togglePlay);
+  $("scrub").addEventListener("input", (e) => {
+    const g = clipGroups().find((x) => x.isStarted);
+    if (!g) return;
+    g.pause();
+    $("play").textContent = "Abspielen";
+    g.goToFrame(g.from + Number((e.target as HTMLInputElement).value) * (g.to - g.from));
+  });
+  const view = (alpha: number, beta: number): void => {
+    camera.alpha = alpha;
+    camera.beta = beta;
+  };
+  $("v-front").addEventListener("click", () => view(Math.PI / 2, Math.PI / 2.2));
+  $("v-side").addEventListener("click", () => view(0, Math.PI / 2.2));
+  $("v-back").addEventListener("click", () => view(-Math.PI / 2, Math.PI / 2.2));
+  $("v-top").addEventListener("click", () => view(Math.PI / 2, 0.15));
+  $("auto").addEventListener("click", () => void runAuto());
+  $("reset").addEventListener("click", () => void reset());
+  $("standard").addEventListener("click", () => {
+    void (async () => {
+      if (!busy && (await guard())) await open(monsterId, "standard");
+    })();
+  });
+  $("save").addEventListener("click", () => void save());
+  $("clear").addEventListener("click", () => void clearEntry());
+  window.addEventListener("keydown", (e) => {
+    const inField = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      void save();
+      return;
+    }
+    if (inField && !(e.target instanceof HTMLInputElement && e.target.type === "range")) return;
+    if (e.key === "ArrowLeft") step(-1);
+    else if (e.key === "ArrowRight") step(1);
+    else if (e.key.toLowerCase() === "g") setMode("move");
+    else if (e.key.toLowerCase() === "r") setMode("rotate");
+    else if (e.key.toLowerCase() === "x") setFrame(frame === "world" ? "hand" : "world");
+    else if (e.key === " ") {
+      e.preventDefault();
+      togglePlay();
+    }
+  });
+  window.addEventListener("beforeunload", (e) => {
+    if (isDirty()) e.preventDefault();
+  });
+}
+
+async function runAuto(): Promise<void> {
+  if (busy) return;
+  const hand = activeHand;
+  const item = states[hand].item;
+  const joint = jointOf(hand);
+  if (!joint || item === null) return;
+  busy = true;
+  try {
+    const slot = await autoSlot({ defId: monsterId, hand, item, mixamo: joint.name.includes("mixamorig:"), saved });
+    if (!slot) {
+      msg("Für dieses Item gibt es weder ein Reference Example noch eine Regel.");
+      return;
+    }
+    const keepRef = states[hand].reference;
+    states[hand] = stateOf(slot);
+    states[hand].reference = keepRef;
+    applyState(hand);
+    fillPanel();
+    msg("Auto-Position gesetzt (noch nicht gespeichert).");
+  } finally {
+    busy = false;
+  }
+}
+
+async function reset(): Promise<void> {
+  if (busy) return;
+  busy = true;
+  try {
+    const entry = JSON.parse(baseline) as HandGrips;
+    states = { right: stateOf(entry.right ?? null), left: stateOf(entry.left ?? null) };
+    await rebuild();
+    fillPanel();
+  } finally {
+    busy = false;
+  }
+}
+
+void main();
