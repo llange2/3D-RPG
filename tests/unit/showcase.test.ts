@@ -77,7 +77,8 @@ describe("the debug showcase", () => {
     const classic = keysOf("public/assets/models.static.original.json");
     const pack = keysOf("public/assets-packs/fantastic/models.static.original.json");
     expect([...showcaseEquipment("classic")].sort()).toEqual([...classic].sort());
-    expect([...showcaseEquipment("fantastic")].sort()).toEqual([...classic, ...pack].sort());
+    // (the pack may replace a model of Classic, as it does for sword 1: one room entry for it)
+    expect([...showcaseEquipment("fantastic")].sort()).toEqual([...new Set([...classic, ...pack])].sort());
     const fantastic = generateShowcase("fantastic").showcase!;
     for (const key of showcaseEquipment("fantastic")) expect(fantastic.extras.some((e) => e.model === key), key).toBe(true);
     // (the room is the first one, behind the leftmost portal)

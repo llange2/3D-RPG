@@ -1,5 +1,6 @@
 import type { GripSlot, Hand } from "./monster-grips";
 import GEOMETRY from "./equipment-geometry.json";
+import { PACK_EQUIPMENT } from "./equipment";
 
 /**
  * What the grip editor's auto position knows about an item (`wpn_*` of the registry): its kind (written by hand here) and its standard axes and grip point (found in the model by `equipment-detect.ts`,
@@ -24,11 +25,7 @@ export const KINDS: Readonly<Record<string, ItemKind>> = {
   wpn_sword1: "blade",
   wpn_sword2: "blade",
   wpn_sword3: "blade",
-  wpn_saphire_sword: "blade",
-  wpn_devil_dagger: "blade",
-  wpn_dark_sword: "blade",
   wpn_stick: "staff",
-  wpn_skull_staff: "staff",
   wpn_axe: "axe",
   wpn_hammer: "hammer",
   wpn_scythe: "scythe",
@@ -37,6 +34,8 @@ export const KINDS: Readonly<Record<string, ItemKind>> = {
   wpn_shield1: "shield",
   wpn_shield2: "shield",
   wpn_shield3: "shield",
+  // the items of Fantastic Islands' own list (`pack-equipment.json`) bring their kind with them
+  ...Object.fromEntries(Object.entries(PACK_EQUIPMENT).map(([key, item]) => [key, item.kind as ItemKind])),
 };
 
 type Found = { grip: [number, number, number]; tip: [number, number, number]; width: [number, number, number] };

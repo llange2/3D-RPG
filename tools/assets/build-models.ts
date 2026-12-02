@@ -15,6 +15,7 @@ import { dedup, prune, resample, simplify, weld } from "@gltf-transform/function
 import { MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
 import { FANTASTIC_MONSTER_MODELS, FANTASTIC_REPLACEMENT_MODELS, USER_MONSTER_MODELS, type UserMonsterModel } from "../../src/data/monster-models";
+import { PACK_EQUIPMENT } from "../../src/data/equipment";
 import { PERSONAS, personaModelId } from "../../src/data/personas";
 import { OLD, OUT, PACK, PACK_SOURCES, ROOT, ensureDir, mb, pool, upToDate } from "./lib";
 
@@ -55,6 +56,10 @@ export interface ModelSpec {
   rotateY?: number;
   /** Grows the model about its origin by this factor (1.3.4: the user's weapon files come half as long as the old ones, 0.95 against 1.9 high, and the grips of the monsters are measured for the long ones). */
   scale?: number;
+  /** Grows or shrinks the model about its origin until its longest side (after the turns) is this long; replaces `scale`. For the weapons the user uploads in the grip editor: nobody knows their size beforehand. */
+  fitLength?: number;
+  /** Moves the model along y (item units, after it is sized): a new model whose handle lies elsewhere than the old one's takes the old grips of the monsters over when its grip point is brought to the old place. */
+  shiftY?: number;
   /** Turns the model about the z axis (degrees) first of all, before `rotateX` and `rotateY`: the bow of the Archer comes out of the modelling tool slanted by 45 degrees. */
   rotateZ?: number;
   /**
@@ -329,14 +334,30 @@ async function processDoc(doc: Document, spec: ModelSpec, profile: ModelProfile)
     const q = mul([0, sy, 0, cy], mul([sx, 0, 0, cx], [0, 0, sz, cz]));
     for (const scene of doc.getRoot().listScenes()) for (const node of scene.listChildren()) node.setRotation(q);
   }
-  if (spec.scale !== undefined && spec.scale !== 1) {
+  let scale = spec.scale;
+  if (spec.fitLength !== undefined) {
+    // (the bounds read the world matrices, so the turns above are in)
+    const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0]!;
+    const b = getBounds(scene);
+    const longest = Math.max(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]);
+    if (longest > 0) scale = Math.round((spec.fitLength / longest) * 10000) / 10000;
+  }
+  if (scale !== undefined && scale !== 1) {
     // the nodes under the scene grow about the origin (translation and scale both), so the model keeps its shape and the grip point of a weapon stays where its own origin is
     for (const scene of doc.getRoot().listScenes()) {
       for (const node of scene.listChildren()) {
         const [tx, ty, tz] = node.getTranslation();
         const [kx, ky, kz] = node.getScale();
-        node.setTranslation([tx * spec.scale, ty * spec.scale, tz * spec.scale]);
-        node.setScale([kx * spec.scale, ky * spec.scale, kz * spec.scale]);
+        node.setTranslation([tx * scale, ty * scale, tz * scale]);
+        node.setScale([kx * scale, ky * scale, kz * scale]);
+      }
+    }
+  }
+  if (spec.shiftY) {
+    for (const scene of doc.getRoot().listScenes()) {
+      for (const node of scene.listChildren()) {
+        const [x, y, z] = node.getTranslation();
+        node.setTranslation([x, y + spec.shiftY, z]);
       }
     }
   }
@@ -821,6 +842,18 @@ const PACK_ITEMS: Record<string, Record<number, Pick<ModelSpec, "source" | "rota
   },
 };
 
+/**
+ * Static models whose file a pack replaces (built with `--pack=<id> --only=<key>`; the pack's register is merged over Classic's, so Classic keeps its own): Fantastic Islands' sword 1 (the user's `sword1.glb` of
+ * 3. 12. 2026, 0.24 x 0.96 x 0.10 like the old one half as long: grown to the old length 1.9).
+ */
+const PACK_STATIC_OVERRIDES: Record<string, Record<string, Partial<ModelSpec>>> = {
+  fantastic: {
+    // (the hilt of the new sword is thin from -0.84 to -0.30 and its middle, where the fist lies, is at -0.58, that of the old one at -0.87: moved down by the difference, every grip made for the old sword
+    // (Orc Warrior, Skeleton, Troll, the Hexed Jester's) puts the fist on the new hilt as well)
+    wpn_sword1: { source: "new:Sword_1.glb", fitLength: 1.9, shiftY: -0.29 },
+  },
+};
+
 function campaignItemModels(): ModelSpec[] {
   const path = join(ROOT, "src", "data", "item-models.json");
   if (!existsSync(path)) return [];
@@ -1023,7 +1056,8 @@ export const STATIC_MODELS: ModelSpec[] = [
   // the missile of the Titanic Automato (monster 88) instead of the fireball (the user's file, 6. 11. 2026; 5 200 triangles, three 4k textures); its nose is at +y
   S("proj_missile", "new:Missile.glb", 2500, 512),
   // what the animated monsters hold in their hands (MONSTER_DATA `anim_weapon`, `anim_shield`; `src/data/equipment.ts`), 1 000 triangles each in the original
-  S("wpn_sword1", "Sword 1.glb", 600, 256),
+  // (Fantastic Islands' pack builds its own: `PACK_STATIC_OVERRIDES`)
+  { ...S("wpn_sword1", "Sword 1.glb", 600, 256), ...(PACK ? PACK_STATIC_OVERRIDES[PACK]?.["wpn_sword1"] : undefined) },
   S("wpn_sword2", "Sword 2.glb", 600, 256),
   S("wpn_sword3", "Sword 3.glb", 600, 256),
   S("wpn_shield1", "Shield 1.glb", 600, 256),
@@ -1038,12 +1072,17 @@ export const STATIC_MODELS: ModelSpec[] = [
   S("wpn_stick", "new:Wooden_Stick.glb", 1500, 512),
   // the Hollow Scarecrow's scythe (Fantastic Islands only, the user's file of 27. 11. 2026, built with `--pack=fantastic --only=wpn_scythe`; Classic has no such source and skips it): 0.99 x 2.01 x 0.18, middle at the origin, the shaft along y with the blade at the top
   { ...S("wpn_scythe", "new:Scythe.glb", 2500, 512), modulate: { brightness: 0.62, saturation: 0.55 } },
-  // 1.3.4, Fantastic Islands only (the user's files of 30. 11. 2026, built with `--pack=fantastic --only=wpn_`): the Lich's skull staff (0.30 x 1.90 x 0.36), the Guardian's sapphire sword and the Devil's dagger (both 0.95 long: grown by 2 to the length of the old items)
-  S("wpn_skull_staff", "new:Skull_Staff.glb", 2500, 512),
-  { ...S("wpn_saphire_sword", "new:Saphire_Sword.glb", 2500, 512), scale: 2 },
-  { ...S("wpn_devil_dagger", "new:Devils_Dagger.glb", 2500, 512), scale: 2 },
-  // 1.3.7, Fantastic Islands only (the user's file `dark_sword.glb` of 2. 12. 2026): 0.54 x 1.9 x 0.19 once grown, middle at the origin, the pommel at -y, the guard at 0.25 to 0.5 and a short blade above it; grown by 2 to the length of the old swords (1.9)
-  { ...S("wpn_dark_sword", "new:Dark_Sword.glb", 2500, 512), scale: 2 },
+  // Fantastic Islands only, built with `--pack=fantastic --only=wpn_` (Classic has no such source and skips them): the list is `src/data/pack-equipment.json`, which the grip editor writes.
+  // 1.3.4: the Lich's skull staff (0.30 x 1.90 x 0.36), the Guardian's sapphire sword and the Devil's dagger (both 0.95 long: grown by 2 to the length of the old items); 1.3.7: the dark sword
+  // (0.54 x 1.9 x 0.19 once grown, middle at the origin, the pommel at -y, the guard at 0.25 to 0.5 and a short blade above it); files the user uploads are sized to `length` (1.9 like the old items)
+  ...Object.entries(PACK_EQUIPMENT).map(([key, item]) => ({
+    ...S(key, `new:${item.source}`, 2500, 512),
+    ...(item.scale !== undefined ? { scale: item.scale } : {}),
+    ...(item.length !== undefined ? { fitLength: item.length } : {}),
+    ...(item.rotateX !== undefined ? { rotateX: item.rotateX } : {}),
+    ...(item.rotateY !== undefined ? { rotateY: item.rotateY } : {}),
+    ...(item.rotateZ !== undefined ? { rotateZ: item.rotateZ } : {}),
+  })),
   // the snakes of Summon Snakes (spell 37, the user's file, 22. 11. 2026): a coil of three snakes, 1.62 high and about 2 across, middle at the origin; a projectile model (`PROJECTILE_MODELS`), so it is loaded with the game
   S("proj_snakes", "new:Snakes.glb", 3000, 512),
   // the insects of Deadly Swarm (spell 49, the user's file, 22. 11. 2026): one flying insect, wings spread, 0.96 x 0.31 x 0.89 around its middle; ten of them fly round the monster, so it keeps 800 triangles
