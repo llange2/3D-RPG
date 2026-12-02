@@ -39,7 +39,7 @@ export const SCYTHE_MONSTERS: ReadonlySet<number> = new Set([96]);
 
 /**
  * The attack clips of the monster models, in the order the renderer looks for them (`render/monsters.ts`; a model without one never plays an attack). `mage_soell_cast_2` is spelt as the file spells it (the Evil
- * Wizard's own clip). bug_fix_91: `mage_soell_cast_7` (Ash Cultist, Lich), `mage_soell_cast_8` (Hellhound) and `Thrust_Slash` (Venom Homunculus) are the shots of Fantastic Islands' files; without them in the list those
+ * Wizard's own clip). bug_fix_91: `mage_soell_cast_1` (Frost Sorcerer, 1.3.6), `mage_soell_cast_7` (Ash Cultist, Lich), `mage_soell_cast_8` (Hellhound) and `Thrust_Slash` (Venom Homunculus) are the shots of Fantastic Islands' files; without them in the list those
  * monsters never played an attack.
  */
 export const ATTACK_NAMES: readonly string[] = [
@@ -47,6 +47,7 @@ export const ATTACK_NAMES: readonly string[] = [
   "Left_Slash",
   "Axe_Spin_Attack",
   "Archery_Shot_1",
+  "mage_soell_cast_1",
   "mage_soell_cast_2",
   "mage_soell_cast_3",
   "mage_soell_cast_4",
