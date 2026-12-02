@@ -837,6 +837,8 @@ const REPLACED_ITEMS: Record<number, Pick<ModelSpec, "source" | "rotateY" | "dro
 const PACK_ITEMS: Record<string, Record<number, Pick<ModelSpec, "source" | "rotateY" | "dropSkin" | "scale">>> = {
   fantastic: {
     // (the new lion is 1.9 high against the old 1.6 and the new dragon 1.5 against 2.0 with its wings spread: grown or shrunk to the old height, as the item table's scales are made for it)
+    // (1.3.6: the barrel (item 5, the one every level uses) of the user's `barrel.glb` of 2. 12. 2026: 1.64 x 1.91 x 1.61 like the old one, 1.72 x 2.0 x 1.72, so the item table's scale and height stay)
+    5: { source: "new:Barrel.glb" },
     27: { source: "new:Lion_Statue.glb", scale: 0.85 },
     34: { source: "new:Obsidian_Dragon_Statue.glb", scale: 1.3 },
   },
