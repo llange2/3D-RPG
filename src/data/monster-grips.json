@@ -23,10 +23,11 @@
     },
     "8": {
       "right": {
-        "item": "wpn_sword2",
-        "rotation": [0.0331, 0.6235, 0.75, -0.2183],
-        "position": [6.47, 10.21, 26.18],
-        "size": 40
+        "item": "wpn_sword3",
+        "rotation": [0.4131, 0.7037, 0.4217, 0.3954],
+        "position": [4.6, 20, 28.93],
+        "size": 40.5,
+        "reference": true
       },
       "left": {
         "item": "wpn_shield2",
@@ -35,6 +36,16 @@
         "size": 40,
         "reference": true
       }
+    },
+    "9": {
+      "right": {
+        "item": "wpn_wooden_wand",
+        "rotation": [0.0163, -0.1292, -0.2281, 0.9649],
+        "position": [13.34, 14.02, 6.77],
+        "size": 37,
+        "reference": true
+      },
+      "left": null
     },
     "10": {
       "right": {
@@ -49,9 +60,9 @@
     "12": {
       "right": {
         "item": "wpn_sword2",
-        "rotation": [0.6697, 0.4652, -0.0186, 0.5785],
-        "position": [15.25, 14.52, 20.04],
-        "size": 33.5,
+        "rotation": [0.6697, 0.4652, -0.0186, 0.5786],
+        "position": [16.1, 14.08, 20.53],
+        "size": 39,
         "reference": true
       },
       "left": null
@@ -94,10 +105,10 @@
     },
     "31": {
       "right": {
-        "item": "wpn_sword2",
-        "rotation": [0.6612, 0.7153, -0.027, 0.2246],
-        "position": [20.02, 13.81, 9.51],
-        "size": 33.5,
+        "item": "wpn_sword1",
+        "rotation": [0.6443, 0.69, 0.0597, 0.3244],
+        "position": [13.84, 13.87, 11.98],
+        "size": 82.5,
         "reference": true
       },
       "left": {
@@ -149,6 +160,15 @@
       },
       "left": null
     },
+    "53": {
+      "right": {
+        "item": "wpn_sword1",
+        "rotation": [-0.6964, -0.1228, -0.1228, 0.6964],
+        "position": [10.67, 15, -29.32],
+        "size": 97.5
+      },
+      "left": null
+    },
     "54": {
       "right": {
         "item": "wpn_sword3",
@@ -163,6 +183,34 @@
         "position": [-7.94, 7.38, 0.17],
         "size": 40
       }
+    },
+    "63": {
+      "right": {
+        "item": "wpn_dagger",
+        "rotation": [-0.6964, -0.1228, -0.1228, 0.6963],
+        "position": [15.6, 27.55, -12.48],
+        "size": 40
+      },
+      "left": null
+    },
+    "66": {
+      "right": {
+        "item": "wpn_wooden_wand",
+        "rotation": [0.0163, -0.1292, -0.2281, 0.9649],
+        "position": [13.34, 14.02, 6.77],
+        "size": 37,
+        "reference": true
+      },
+      "left": null
+    },
+    "72": {
+      "right": {
+        "item": "wpn_sword1",
+        "rotation": [0.5333, 0.5718, 0.3087, 0.5416],
+        "position": [2.7, 19.33, 19.31],
+        "size": 82.5
+      },
+      "left": null
     },
     "81": {
       "right": {
@@ -201,6 +249,10 @@
         "size": 57.5,
         "reference": true
       },
+      "left": null
+    },
+    "98": {
+      "right": null,
       "left": null
     },
     "110": {

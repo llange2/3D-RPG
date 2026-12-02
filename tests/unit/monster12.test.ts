@@ -242,8 +242,8 @@ describe("the models of Fantastic Islands", () => {
     expect(pack.files).toContain("models-original/obj_capybara.glb");
     const classic = new Set(readdirSync("public/assets/models-original").map((f) => `models-original/${f}`));
     // the Capybara and the new models of Classic's monsters 1 to 26 (1.3.2) are the files the pack has that Classic has too (the pack's version of them: the pack is read first, Classic's file stays as it is); the 25 monsters of the extension are new
-    // (1.3.4: and the lion and the obsidian dragon statue, items 27 and 34, `PACK_ITEMS` of `build-models.ts`; 3. 12. 2026: and sword 1, `PACK_STATIC_OVERRIDES`)
-    const same = ["models-original/obj_capybara.glb", "models-original/ci_27.glb", "models-original/ci_34.glb", "models-original/wpn_sword1.glb", ...Object.keys(FANTASTIC_REPLACEMENT_MODELS).map((id) => `models-original/monster_${id}.glb`)].sort();
+    // (1.3.4: and the lion and the obsidian dragon statue, items 27 and 34, `PACK_ITEMS` of `build-models.ts`; 3. 12. 2026: and sword 1, `PACK_STATIC_OVERRIDES`; 1.3.6: and the barrel, item 5)
+    const same = ["models-original/obj_capybara.glb", "models-original/ci_27.glb", "models-original/ci_34.glb", "models-original/ci_5.glb", "models-original/wpn_sword1.glb", ...Object.keys(FANTASTIC_REPLACEMENT_MODELS).map((id) => `models-original/monster_${id}.glb`)].sort();
     expect(pack.files.filter((f) => f.endsWith(".glb") && classic.has(f)).sort()).toEqual(same);
   });
 

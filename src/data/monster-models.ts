@@ -52,7 +52,7 @@ export const FANTASTIC_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>
   97: { file: "new:Rime_Wolf", scale: 1.3, clips: { dog_walk: "Walking", deer_run: "Running", wolf_dead: "Dead", leopard_skill_feipu: "Left_Slash", dog_dog_squat: "Alert" }, groundIt: true },
   // (1.3.5: 10 % bigger)
   98: { file: "new:Ash_Cultist", scale: 1.32 },
-  99: { file: "new:Bog_Toad", scale: 1.2 },
+  99: { file: "new:Bog_Toad", scale: 1.2, rotateY: 60 },
   100: { file: "new:Magma_Crawler", scale: 1.2 },
   101: { file: "new:Frost_Shade", scale: 1.4 },
   102: { file: "new:Venom_Bloom", scale: 1.5 },
@@ -120,7 +120,7 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
   15: { file: "new:Venom_Homunculus", scale: 1.4, rotateY: 15 },
   16: { file: "new:Plague_Locust", scale: 1.5 },
   17: { file: "new:Stillfang_Viper", scale: 1.3 },
-  18: { file: "new:Rhino_Beetle", scale: 1.1 },
+  18: { file: "new:Rhino_Beetle", scale: 2.4 },
   19: { file: "new:No_Tail_Rex", scale: 1.6 },
   // (the shield is 40 % smaller than the old one, scale 0.24 instead of 0.4)
   20: {
@@ -190,6 +190,14 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
   78: { file: "new:Wild_Fungus", scale: 1.2 },
   87: { file: "new:Mummy_King", scale: 1.6, rotateY: 20 },
   90: { file: "new:Vampire_King", scale: 1.7, rotateY: 40 },
+  // 1.3.6 (2. 12. 2026, `.ignore/20261202_monster_2`): five more of Classic's monsters get new figures in Fantastic Islands (the Ogre, the Orc Warrior, the Shadow Rogue, the Skeleton, the Elite Ninja); the files of 2, 3, 8, 18, 19, 26, 38,
+  // 99 and 104 are new versions of figures that were already here. The scales start at those of the old models.
+  51: { file: "new:Ogre", scale: 1.6 },
+  53: { file: "new:Orc", scale: 1.7 },
+  63: { file: "new:Shadow_Rogue", scale: 1.3 },
+  64: { file: "new:Skeleton", scale: 1.3 },
+  // (the file has two attack clips with names of its own, a spin jump and a high kick: the kick is the attack the renderer plays)
+  65: { file: "new:Elite_Ninja", scale: 1.3, clips: { Step_in_High_Kick: "Left_Slash" } },
 };
 
 export const USER_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>> = {

@@ -837,6 +837,8 @@ const REPLACED_ITEMS: Record<number, Pick<ModelSpec, "source" | "rotateY" | "dro
 const PACK_ITEMS: Record<string, Record<number, Pick<ModelSpec, "source" | "rotateY" | "dropSkin" | "scale">>> = {
   fantastic: {
     // (the new lion is 1.9 high against the old 1.6 and the new dragon 1.5 against 2.0 with its wings spread: grown or shrunk to the old height, as the item table's scales are made for it)
+    // (1.3.6: the barrel (item 5, the one every level uses) of the user's `barrel.glb` of 2. 12. 2026: 1.64 x 1.91 x 1.61 like the old one, 1.72 x 2.0 x 1.72, so the item table's scale and height stay)
+    5: { source: "new:Barrel.glb" },
     27: { source: "new:Lion_Statue.glb", scale: 0.85 },
     34: { source: "new:Obsidian_Dragon_Statue.glb", scale: 1.3 },
   },
@@ -1189,8 +1191,10 @@ export async function buildFantasticMonsters(profile: ModelProfile = "original",
       return;
     }
     // a file with a skeleton is an animated model (clips, rig); one without is a static model: it keeps its own shape and stands on the floor
-    const animated = (await io.readBinary(new Uint8Array(readFileSync(sourcePath(source))))).getRoot().listSkins().length > 0;
-    const info = await buildModel({ ...S(`monster_${job.id}`, source, 3500, 512, animated), ...(job.rotateY !== undefined ? { rotateY: job.rotateY } : {}), ...(job.clips ? { renameClips: job.clips } : {}), ...(job.groundIt && animated ? { groundIt: true } : {}) }, profile);
+    // (1.3.6: a skeleton without a single clip, the new Rhino Beetle's file, cannot be animated: it stands as a static model in its bind pose, `dropSkin`)
+    const root = (await io.readBinary(new Uint8Array(readFileSync(sourcePath(source))))).getRoot();
+    const animated = root.listSkins().length > 0 && root.listAnimations().length > 0;
+    const info = await buildModel({ ...S(`monster_${job.id}`, source, 3500, 512, animated), ...(!animated && root.listSkins().length > 0 ? { dropSkin: true } : {}), ...(job.rotateY !== undefined ? { rotateY: job.rotateY } : {}), ...(job.clips ? { renameClips: job.clips } : {}), ...(job.groundIt && animated ? { groundIt: true } : {}) }, profile);
     if (!info) return;
     result[job.id] = { ...info, animated, scale: job.scale, y: 0, ...(job.weapon ? { weapon: job.weapon } : {}), ...(job.grips ? { grips: job.grips } : {}), ...(job.attackTurn !== undefined ? { attackTurn: job.attackTurn } : {}), ...(job.waterline !== undefined ? { waterline: job.waterline } : {}) };
   });

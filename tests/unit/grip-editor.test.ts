@@ -114,9 +114,9 @@ describe("the auto position", () => {
     const saved: MonsterGripFile = {
       version: 1,
       monsters: {
-        // 8 has a Mixamo rig, 53 one of the old skeletons
+        // 8 has a Mixamo rig, 49 (the Ninja) one of the old skeletons (53, the Orc Warrior, has a Mixamo rig since 1.3.6)
         "8": { right: slot(true, "wpn_sword2"), left: slot(true, "wpn_shield2") },
-        "53": { right: slot(true, "wpn_sword1") },
+        "49": { right: slot(true, "wpn_sword1") },
         "3": { right: slot(false, "wpn_sword3") },
         "12": { right: slot(true) },
       },

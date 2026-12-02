@@ -25,8 +25,10 @@ import { applyMonsterNames } from "../data/monsterNames";
 import { EQUIPMENT_MODELS, PACK_EQUIPMENT } from "../data/equipment";
 import { jointUnit, monsterGrips, setMonsterGrips, type GripSlot, type Hand, type HandGrips, type MonsterGripFile } from "../data/monster-grips";
 import { MONSTERS, monsterIdsOf } from "../data/tables";
+import { EYE_HEIGHT } from "../game/player";
 import { GRIP_TWEAK, GRIP_Y, handTransform } from "../render/equipment";
 import { createRenderer } from "../render/engine";
+import { CELL_SIZE } from "../render/interiorMesher";
 import { fetchMergedJson, type MonsterModelInfo, type StaticModelInfo } from "../render/assets";
 import { registryFile } from "../render/modelSet";
 import { MonsterRenderer } from "../render/monsters";
@@ -36,6 +38,9 @@ const UID = "m";
 const HANDS: readonly Hand[] = ["right", "left"];
 /** The middle of the palm along the fingers, in centimetres of the old rig (`PALM` of `render/equipment.ts`). */
 const PALM_CM = 6;
+/** The game camera's field of view (`render/engine.ts`, vertical) and the editor camera's own: the "Party" view takes the game's, every other view the editor's. */
+const GAME_FOV = 1.15;
+const EDIT_FOV = 0.8;
 
 interface HandState {
   item: string | null;
@@ -61,7 +66,10 @@ let baseline = "";
 let status: Status = "default";
 let activeHand: Hand = "right";
 let mode: "move" | "rotate" | "off" = "move";
-let frame: "world" | "hand" = "world";
+/** The axes of the gizmo: the world's, the hand joint's or the monster's own (1.3.6: its side, its height and the way its body faces, see `monsterFrame`). */
+type Frame = "world" | "hand" | "monster";
+const FRAMES: readonly Frame[] = ["world", "hand", "monster"];
+let frame: Frame = "world";
 let pivot: "item" | "hand" = "item";
 let order: number[] = [];
 let monsters!: MonsterRenderer;
@@ -146,6 +154,18 @@ async function rebuild(): Promise<void> {
   await monsters.add(UID, monsterId, 0, 0, 0);
   if (prev) selectClip(prev.name, prev.paused, prev.progress);
   fillClips();
+}
+
+/**
+ * The view the party has of a monster in the game (1.3.6): the eye at `EYE_HEIGHT` over the floor, looking level at the monster from the next cell (`CELL_SIZE` away) with the game camera's field of view.
+ * The way to judge a grip as the player sees it: the item's size and the hand's place at the real distance and height.
+ */
+function partyView(): void {
+  camera.target = new Vector3(0, EYE_HEIGHT, 0);
+  camera.alpha = Math.PI / 2;
+  camera.beta = Math.PI / 2;
+  camera.radius = CELL_SIZE;
+  camera.fov = GAME_FOV;
 }
 
 function frameCamera(): void {
@@ -236,6 +256,19 @@ function jointFrame(joint: TransformNode): Quaternion {
   return Quaternion.FromRotationMatrix(out);
 }
 
+/**
+ * The monster's own axes as a turn about the vertical axis: the way its body faces now (the pelvis's +z, so a clip that turns the body, an attack or a shot, turns the axes with it), its height and its side.
+ * The lean of the body is left out, so that "up" stays straight up. A model without a pelvis joint (or one bent over) keeps the turn of its holder (the editor's holder never turns: the world's axes).
+ */
+function monsterFrame(): Quaternion {
+  const holder = scene.getTransformNodeByName(`monster:${UID}`);
+  const base = holder ? Quaternion.FromEulerAngles(0, holder.rotation.y, 0) : Quaternion.Identity();
+  const hips = scene.getNodeByName(hit("mixamorig:Hips")) ?? scene.getNodeByName(hit("Hips"));
+  if (!hips) return base;
+  const forward = hips.computeWorldMatrix(true).getRow(2)!.toVector3();
+  return Math.hypot(forward.x, forward.z) < 0.3 ? base : Quaternion.RotationAxis(Vector3.Up(), Math.atan2(forward.x, forward.z));
+}
+
 function syncProxy(): void {
   const joint = jointOf(activeHand);
   const m = itemMeshes(activeHand)[0];
@@ -244,7 +277,7 @@ function syncProxy(): void {
   rotGizmo.attachedNode = mode === "rotate" ? attach : null;
   if (!attach || !joint || !m) return;
   proxy.position.copyFrom(m.computeWorldMatrix(true).getTranslation());
-  proxy.rotationQuaternion!.copyFrom(frame === "hand" ? jointFrame(joint) : Quaternion.Identity());
+  proxy.rotationQuaternion!.copyFrom(frame === "hand" ? jointFrame(joint) : frame === "monster" ? monsterFrame() : Quaternion.Identity());
 }
 
 function beginDrag(kind: "move" | "rotate"): void {
@@ -351,7 +384,7 @@ function fillPanel(): void {
   for (const id of ["size", "size-n", "px", "py", "pz", "rx", "ry", "rz", "reference", "auto"]) $<HTMLInputElement>(id).disabled = !enabled && id !== "auto";
   $<HTMLButtonElement>("auto").disabled = !joint || s.item === null;
   $<HTMLSelectElement>("item").disabled = !joint;
-  for (const [id, on] of [["mode-move", mode === "move"], ["mode-rotate", mode === "rotate"], ["mode-off", mode === "off"], ["frame-world", frame === "world"], ["frame-hand", frame === "hand"], ["pivot-item", pivot === "item"], ["pivot-hand", pivot === "hand"]] as const) $(id).className = on ? "on" : "";
+  for (const [id, on] of [["mode-move", mode === "move"], ["mode-rotate", mode === "rotate"], ["mode-off", mode === "off"], ["frame-world", frame === "world"], ["frame-hand", frame === "hand"], ["frame-monster", frame === "monster"], ["pivot-item", pivot === "item"], ["pivot-hand", pivot === "hand"]] as const) $(id).className = on ? "on" : "";
   fillNumbers();
   fillEquipment();
 }
@@ -656,8 +689,9 @@ async function main(): Promise<void> {
   rotGizmo.onDragStartObservable.add(() => beginDrag("rotate"));
   rotGizmo.onDragEndObservable.add(endDrag);
   scene.onBeforeRenderObservable.add(() => {
-    posGizmo.updateGizmoRotationToMatchAttachedMesh = frame === "hand";
-    rotGizmo.updateGizmoRotationToMatchAttachedMesh = frame === "hand";
+    // (the proxy carries the frame's turn: the gizmo only follows it when the axes are not the world's)
+    posGizmo.updateGizmoRotationToMatchAttachedMesh = frame !== "world";
+    rotGizmo.updateGizmoRotationToMatchAttachedMesh = frame !== "world";
     if (drag) applyDrag(drag);
     else syncProxy();
     const g = clipGroups().find((x) => x.isPlaying);
@@ -755,12 +789,13 @@ function wire(): void {
   $("mode-move").addEventListener("click", () => setMode("move"));
   $("mode-rotate").addEventListener("click", () => setMode("rotate"));
   $("mode-off").addEventListener("click", () => setMode("off"));
-  const setFrame = (f: typeof frame): void => {
+  const setFrame = (f: Frame): void => {
     frame = f;
     fillPanel();
   };
   $("frame-world").addEventListener("click", () => setFrame("world"));
   $("frame-hand").addEventListener("click", () => setFrame("hand"));
+  $("frame-monster").addEventListener("click", () => setFrame("monster"));
   $("pivot-item").addEventListener("click", () => {
     pivot = "item";
     fillPanel();
@@ -781,11 +816,13 @@ function wire(): void {
   const view = (alpha: number, beta: number): void => {
     camera.alpha = alpha;
     camera.beta = beta;
+    camera.fov = EDIT_FOV;
   };
   $("v-front").addEventListener("click", () => view(Math.PI / 2, Math.PI / 2.2));
   $("v-side").addEventListener("click", () => view(0, Math.PI / 2.2));
   $("v-back").addEventListener("click", () => view(-Math.PI / 2, Math.PI / 2.2));
   $("v-top").addEventListener("click", () => view(Math.PI / 2, 0.15));
+  $("v-party").addEventListener("click", partyView);
   $("auto").addEventListener("click", () => void runAuto());
   $("reset").addEventListener("click", () => void reset());
   $("standard").addEventListener("click", () => {
@@ -808,7 +845,8 @@ function wire(): void {
     else if (e.key === "ArrowRight") step(1);
     else if (e.key.toLowerCase() === "g") setMode("move");
     else if (e.key.toLowerCase() === "r") setMode("rotate");
-    else if (e.key.toLowerCase() === "x") setFrame(frame === "world" ? "hand" : "world");
+    else if (e.key.toLowerCase() === "x") setFrame(FRAMES[(FRAMES.indexOf(frame) + 1) % FRAMES.length]!);
+    else if (e.key.toLowerCase() === "p") partyView();
     else if (e.key === " ") {
       e.preventDefault();
       togglePlay();

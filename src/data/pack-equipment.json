@@ -5,7 +5,8 @@
     "wpn_saphire_sword": { "source": "Saphire_Sword.glb", "kind": "blade", "scale": 2 },
     "wpn_devil_dagger": { "source": "Devils_Dagger.glb", "kind": "blade", "scale": 2 },
     "wpn_dark_sword": { "source": "Dark_Sword.glb", "kind": "blade", "scale": 2 },
-    "wpn_wand1": { "source": "wand1.glb", "kind": "staff", "length": 1.9, "rotateZ": 45 },
-    "wpn_wand2": { "source": "wand2.glb", "kind": "staff", "length": 1.9 }
+    "wpn_wooden_wand": { "source": "wooden_wand.glb", "kind": "staff", "length": 1.9, "rotateZ": 45 },
+    "wpn_wand2": { "source": "wand2.glb", "kind": "staff", "length": 1.9 },
+    "wpn_dagger": { "source": "dagger.glb", "kind": "blade", "length": 1.9 }
   }
 }

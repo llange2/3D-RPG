@@ -39,7 +39,7 @@ describe("release 1.3.4", () => {
 
   it("brings the skull staff, the sapphire sword, the devil's dagger, the dark sword and the two wands to the pack only", () => {
     // (the list is src/data/pack-equipment.json, which the grip editor writes: the first six stay, a throw-away item of the editor may stand behind them)
-    expect(PACK_WEAPON_MODELS.slice(0, 6)).toEqual(["wpn_skull_staff", "wpn_saphire_sword", "wpn_devil_dagger", "wpn_dark_sword", "wpn_wand1", "wpn_wand2"]);
+    expect(PACK_WEAPON_MODELS.slice(0, 6)).toEqual(["wpn_skull_staff", "wpn_saphire_sword", "wpn_devil_dagger", "wpn_dark_sword", "wpn_wooden_wand", "wpn_wand2"]);
     for (const key of PACK_WEAPON_MODELS) {
       expect(EQUIPMENT_MODELS, key).toContain(key);
       expect(packStatic[key], key).toBeDefined();
@@ -51,7 +51,7 @@ describe("release 1.3.4", () => {
     expect(packStatic["wpn_devil_dagger"]!.bounds[4]! - packStatic["wpn_devil_dagger"]!.bounds[1]!).toBeCloseTo(1.9, 1);
     expect(packStatic["wpn_dark_sword"]!.bounds[4]! - packStatic["wpn_dark_sword"]!.bounds[1]!).toBeCloseTo(1.9, 1);
     // the wands (3. 12. 2026) come as files of any size and are sized to 1.9 by `length` (the diagonal one is turned upright first)
-    for (const key of ["wpn_wand1", "wpn_wand2"]) expect(packStatic[key]!.bounds[4]! - packStatic[key]!.bounds[1]!, key).toBeCloseTo(1.9, 1);
+    for (const key of ["wpn_wooden_wand", "wpn_wand2"]) expect(packStatic[key]!.bounds[4]! - packStatic[key]!.bounds[1]!, key).toBeCloseTo(1.9, 1);
   });
 
   it("replaces sword 1 in the pack with the user's own model, grown to 1.9 and with its hilt where the old one's lay, and leaves Classic's as it is", () => {

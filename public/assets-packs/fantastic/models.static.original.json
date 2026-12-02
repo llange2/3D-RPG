@@ -161,24 +161,6 @@
   "fromObj": false,
   "mean": 0.278
  },
- "wpn_wand1": {
-  "file": "models-original/wpn_wand1.glb",
-  "tris": 2102,
-  "bytes": 692192,
-  "bounds": [
-   -0.08876789421421749,
-   -0.9310594366977218,
-   -0.07097150614261628,
-   0.048924241667912816,
-   0.9688868257872216,
-   0.07311157845258713
-  ],
-  "animations": [],
-  "groundTop": -0.85,
-  "surface": -0.825,
-  "fromObj": false,
-  "mean": 0.284
- },
  "wpn_wand2": {
   "file": "models-original/wpn_wand2.glb",
   "tris": 2018,
@@ -196,5 +178,59 @@
   "surface": 0.5225,
   "fromObj": false,
   "mean": 0.091
+ },
+ "wpn_wooden_wand": {
+  "file": "models-original/wpn_wooden_wand.glb",
+  "tris": 2102,
+  "bytes": 692192,
+  "bounds": [
+   -0.08876789421421749,
+   -0.9310594366977218,
+   -0.07097150614261628,
+   0.048924241667912816,
+   0.9688868257872216,
+   0.07311157845258713
+  ],
+  "animations": [],
+  "groundTop": -0.85,
+  "surface": -0.825,
+  "fromObj": false,
+  "mean": 0.284
+ },
+ "wpn_dagger": {
+  "file": "models-original/wpn_dagger.glb",
+  "tris": 2022,
+  "bytes": 872440,
+  "bounds": [
+   -0.21821834947168828,
+   -0.9504938741803169,
+   -0.06590481495261193,
+   0.21821834947168828,
+   0.9495180433273316,
+   0.06590481495261193
+  ],
+  "animations": [],
+  "groundTop": -0.8,
+  "surface": -0.235,
+  "fromObj": false,
+  "mean": 0.494
+ },
+ "ci_5": {
+  "file": "models-original/ci_5.glb",
+  "tris": 10201,
+  "bytes": 1472292,
+  "bounds": [
+   -0.8195390105247498,
+   -0.9565560817718506,
+   -0.8079091906547546,
+   0.8183689713478088,
+   0.9547730684280396,
+   0.8032261729240417
+  ],
+  "animations": [],
+  "groundTop": 0.85,
+  "surface": 0.89,
+  "fromObj": false,
+  "mean": 0.192
  }
 }
