@@ -2,18 +2,24 @@
   "version": 1,
   "monsters": {
     "1": {
+      "right": null,
       "left": {
-        "rotation": [-0.5134, 0.2258, 0.7493, 0.3522],
-        "position": [4.48, 0.1, 18.51],
-        "size": 40
+        "item": "wpn_bow",
+        "rotation": [-0.1009, 0.4668, 0.6121, 0.6303],
+        "position": [14.42, -4.93, 6.37],
+        "size": 40,
+        "reference": true
       }
     },
     "3": {
       "right": {
-        "rotation": [0.7512, 0.6259, 0.1373, 0.1584],
-        "position": [22.48, 0.33, 11.58],
-        "size": 40
-      }
+        "item": "wpn_sword3",
+        "rotation": [0.6566, 0.4692, -0.2071, 0.553],
+        "position": [18.54, 11.36, 17.33],
+        "size": 40,
+        "reference": true
+      },
+      "left": null
     },
     "8": {
       "right": {

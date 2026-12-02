@@ -1042,6 +1042,8 @@ export const STATIC_MODELS: ModelSpec[] = [
   S("wpn_skull_staff", "new:Skull_Staff.glb", 2500, 512),
   { ...S("wpn_saphire_sword", "new:Saphire_Sword.glb", 2500, 512), scale: 2 },
   { ...S("wpn_devil_dagger", "new:Devils_Dagger.glb", 2500, 512), scale: 2 },
+  // 1.3.7, Fantastic Islands only (the user's file `dark_sword.glb` of 2. 12. 2026): 0.54 x 1.9 x 0.19 once grown, middle at the origin, the pommel at -y, the guard at 0.25 to 0.5 and a short blade above it; grown by 2 to the length of the old swords (1.9)
+  { ...S("wpn_dark_sword", "new:Dark_Sword.glb", 2500, 512), scale: 2 },
   // the snakes of Summon Snakes (spell 37, the user's file, 22. 11. 2026): a coil of three snakes, 1.62 high and about 2 across, middle at the origin; a projectile model (`PROJECTILE_MODELS`), so it is loaded with the game
   S("proj_snakes", "new:Snakes.glb", 3000, 512),
   // the insects of Deadly Swarm (spell 49, the user's file, 22. 11. 2026): one flying insect, wings spread, 0.96 x 0.31 x 0.89 around its middle; ten of them fly round the monster, so it keeps 800 triangles

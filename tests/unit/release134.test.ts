@@ -35,8 +35,8 @@ describe("release 1.3.4", () => {
     expect(packStatic["wpn_hammer"]).toBeUndefined();
   });
 
-  it("brings the skull staff, the sapphire sword and the devil's dagger to the pack only", () => {
-    expect(PACK_WEAPON_MODELS).toEqual(["wpn_skull_staff", "wpn_saphire_sword", "wpn_devil_dagger"]);
+  it("brings the skull staff, the sapphire sword, the devil's dagger and the dark sword to the pack only", () => {
+    expect(PACK_WEAPON_MODELS).toEqual(["wpn_skull_staff", "wpn_saphire_sword", "wpn_devil_dagger", "wpn_dark_sword"]);
     for (const key of PACK_WEAPON_MODELS) {
       expect(EQUIPMENT_MODELS, key).toContain(key);
       expect(packStatic[key], key).toBeDefined();
@@ -46,6 +46,7 @@ describe("release 1.3.4", () => {
     // the swords are grown to the length of the old items (about 1.9)
     expect(packStatic["wpn_saphire_sword"]!.bounds[4]! - packStatic["wpn_saphire_sword"]!.bounds[1]!).toBeCloseTo(1.9, 1);
     expect(packStatic["wpn_devil_dagger"]!.bounds[4]! - packStatic["wpn_devil_dagger"]!.bounds[1]!).toBeCloseTo(1.9, 1);
+    expect(packStatic["wpn_dark_sword"]!.bounds[4]! - packStatic["wpn_dark_sword"]!.bounds[1]!).toBeCloseTo(1.9, 1);
   });
 
   it("gives the Lich the skull staff, the Guardian the sapphire sword, the Devil the dagger and the Mad Dwarf a grip for the new hammer", () => {

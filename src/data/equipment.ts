@@ -59,10 +59,10 @@ export const ATTACK_NAMES: readonly string[] = [
 ];
 
 /**
- * The weapons that only Fantastic Islands' pack has (1.3.4: the Lich's skull staff, the Guardian's sapphire sword, the Devil's dagger): a monster names one in its registry entry (`weapon`),
+ * The weapons that only Fantastic Islands' pack has (1.3.4: the Lich's skull staff, the Guardian's sapphire sword, the Devil's dagger; 1.3.7: the dark sword, held by no monster yet, it is there for the grip editor and the showcase): a monster names one in its registry entry (`weapon`),
  * never in the old table, and Classic's registry has no such model.
  */
-export const PACK_WEAPON_MODELS: readonly string[] = ["wpn_skull_staff", "wpn_saphire_sword", "wpn_devil_dagger"];
+export const PACK_WEAPON_MODELS: readonly string[] = ["wpn_skull_staff", "wpn_saphire_sword", "wpn_devil_dagger", "wpn_dark_sword"];
 
 export const EQUIPMENT_MODELS: readonly string[] = [...Object.values(MODEL_OF_FILE), BOW_MODEL, STICK_MODEL, SCYTHE_MODEL, ...PACK_WEAPON_MODELS];
 
