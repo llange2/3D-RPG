@@ -62,7 +62,8 @@ export const FANTASTIC_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>
   105: { file: "new:Hellhound", scale: 1.4, clips: { dog_walk: "Walking", wolf_dead: "Dead", leopard_skill_feipu: "Left_Slash", dog_dog_squat: "Alert" }, groundIt: true },
   106: { file: "new:Frost_Giant_King", scale: 2.34 },
   107: { file: "new:Hex_Warlock", scale: 1.3 },
-  108: { file: "new:Swamp_Basilisk", scale: 1.3 },
+  // (1.3.6: a new file with a rig and the clips of animals, named like the Hellhound's: the walk, the whip of the tail as the attack, the cat's idle, the death)
+  108: { file: "new:Swamp_Basilisk", scale: 2.4, clips: { cat_idle: "Alert", dog_walk: "Walking", leopard_skill_shuaiwei1: "Left_Slash", wolf_dead: "Dead" }, groundIt: true },
   109: { file: "new:Winter_Queen", scale: 1.5 },
   // (1.3.5: the Paladin's sword, `wpn_sword3`, in the right hand, held like the Castle Guard's)
   110: { file: "new:Doom_Knight", scale: 1.8, weapon: "wpn_sword3", grips: { right: { rotation: [0.7512, 0.6259, 0.1373, 0.1584], position: [22.48, 0.33, 11.58], scale: 0.4 } } },
@@ -116,7 +117,7 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
   // (the Jester holds the Goblin's sword, `wpn_sword1`; Classic's Cursed Fool holds nothing)
   12: { file: "new:Hexed_Jester", scale: 1.4, weapon: "wpn_sword1", grips: { right: { rotation: [0.8543, 0.4841, 0.165, -0.093], position: [21.26, -8.81, 0.49], scale: 0.4 } } },
   14: { file: "new:Nightmare_Steed", scale: 1.3 },
-  15: { file: "new:Venom_Homunculus", scale: 1.4 },
+  15: { file: "new:Venom_Homunculus", scale: 1.4, rotateY: 15 },
   16: { file: "new:Plague_Locust", scale: 1.5 },
   17: { file: "new:Stillfang_Viper", scale: 1.3 },
   18: { file: "new:Rhino_Beetle", scale: 1.1 },
@@ -177,6 +178,18 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
   85: { file: "new:Minotaur_King", scale: 1.9, grips: { right: { rotation: [0.7776, -0.0288, 0.4562, -0.4317], position: [18.27, -6.63, -21.74], scale: 0.4 } } },
   // 1.3.5 (1. 12. 2026, `.ignore/20261201_monster`): the Colossus Crab replaces the Kudo Crab; a static model, 0.86 wide (the old crab was 2 wide at scale 1.8)
   37: { file: "new:Colossus_Crab", scale: 3 },
+  // 1.3.6 (2. 12. 2026, `.ignore/20261202_monster`): ten more of Classic's monsters get new figures in Fantastic Islands (the Goblin, the Giant Roach, the Toxic Ooze, the Frost Sorcerer, the Hex Sprite, the Troll,
+  // the Death Vulture, the Wild Fungus, the Mummy King, the Vampire King); the files of 4, 6, 15, 29, 96, 108 and 112 are new versions of figures that were already here. The scales start at those of the old models and are tuned
+  31: { file: "new:Goblin", scale: 1.4, rotateY: 80 },
+  52: { file: "new:Giant_Roach", scale: 1.7 },
+  58: { file: "new:Toxic_Ooze", scale: 2 },
+  66: { file: "new:Frost_Sorcerer", scale: 1.4 },
+  68: { file: "new:Hex_Sprite", scale: 1, rotateY: 60 },
+  72: { file: "new:Troll", scale: 1.6 },
+  75: { file: "new:Death_Vulture", scale: 1.6 },
+  78: { file: "new:Wild_Fungus", scale: 1.2 },
+  87: { file: "new:Mummy_King", scale: 1.6, rotateY: 20 },
+  90: { file: "new:Vampire_King", scale: 1.7, rotateY: 40 },
 };
 
 export const USER_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>> = {

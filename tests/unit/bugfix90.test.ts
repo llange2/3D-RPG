@@ -18,9 +18,10 @@ describe("bug_fix_90", () => {
 
   it("replaces exactly the classic monsters 1 to 26 (and four more, bug_fix_91), none of the extension's", () => {
     // (bug_fix_91 added the Ghoul, the Lich, the Mad Dwarf and the Serpent Prophet)
+    // (1.3.6 added the Goblin, the Giant Roach, the Toxic Ooze, the Frost Sorcerer, the Hex Sprite, the Troll, the Death Vulture, the Wild Fungus, the Mummy King and the Vampire King)
     // (1.3.5: the Cyclops (13) went to both versions, the Colossus Crab (37) and the Paladin's grips (54) came)
     // (1.3.4 added the Silver Dragon, the Guardian, the Pit Demon, the Devil, Medusa, the Minotaur, the Abyss Kraken, the Curse Witch, the Nightmarish Octopus and the Minotaur King)
-    expect([...replaced].sort((a, b) => a - b)).toEqual([...Array.from({ length: 26 }, (_, i) => i + 1).filter((id) => id !== 13), 29, 33, 34, 37, 38, 39, 41, 42, 43, 45, 50, 54, 77, 81, 84, 85]);
+    expect([...replaced].sort((a, b) => a - b)).toEqual([...Array.from({ length: 26 }, (_, i) => i + 1).filter((id) => id !== 13), 29, 31, 33, 34, 37, 38, 39, 41, 42, 43, 45, 50, 52, 54, 58, 66, 68, 72, 75, 77, 78, 81, 84, 85, 87, 90]);
     for (const id of replaced) expect(FANTASTIC_MONSTER_MODELS[id], `monster ${id}`).toBeUndefined();
   });
 
