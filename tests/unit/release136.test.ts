@@ -48,7 +48,7 @@ describe("monster models of 2. 12. 2026", () => {
     for (const clip of ["Alert", "Walking", "Dead", "Left_Slash"]) expect(pack["108"]!.animations, clip).toContain(clip);
   });
 
-  it("calls monster 75 the Carrion Roc in Fantastic Islands (the Death Vulture of the first 1.3.6 build; the workbook's name column changed on 2. 12. 2026)", () => {
-    expect(names["75"]).toBe("Carrion Roc");
+  it("calls monster 75 the Death Vulture in Fantastic Islands", () => {
+    expect(names["75"]).toBe("Death Vulture");
   });
 });

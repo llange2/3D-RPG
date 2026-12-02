@@ -24,15 +24,15 @@
     "8": {
       "right": {
         "item": "wpn_sword3",
-        "rotation": [0.4131, 0.7037, 0.4217, 0.3954],
-        "position": [4.6, 20, 28.93],
-        "size": 40.5,
+        "rotation": [0.7557, 0.631, 0.0373, 0.1713],
+        "position": [27.35, 5.49, 12.65],
+        "size": 44.46,
         "reference": true
       },
       "left": {
         "item": "wpn_shield2",
-        "rotation": [0.8035, 0.018, -0.5736, -0.1584],
-        "position": [-6.01, 15.73, 3.8],
+        "rotation": [0.9799, 0.0552, -0.1748, -0.0792],
+        "position": [-5.27, 11.4, -2.54],
         "size": 40,
         "reference": true
       }
