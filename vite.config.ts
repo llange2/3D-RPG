@@ -1,7 +1,7 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
-import { equipmentRoute } from "./tools/dev/equipment-route";
+import { equipmentRoute } from "./tools/dev/equipment-route.ts";
 
 // this folder with forward slashes and a trailing one, as the watcher's glob wants it
 const projectDir = fileURLToPath(new URL(".", import.meta.url)).replace(/\\/g, "/");
