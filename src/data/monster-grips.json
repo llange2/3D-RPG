@@ -97,6 +97,10 @@
         "reference": true
       }
     },
+    "21": {
+      "right": null,
+      "left": null
+    },
     "24": {
       "right": {
         "item": "wpn_stick",

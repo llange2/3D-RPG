@@ -71,7 +71,9 @@ describe("monster models, barrel and grip editor of 1.3.6 (second batch)", () =>
   it("gives the grip editor the party's view and the monster's axes", () => {
     const editor = read("src", "editor", "grip-editor.ts");
     const page = read("grip-editor.html");
-    expect(page).toContain('id="v-party"');
+    // (1.3.8: the party's view is a switch that fixes the view while it is on)
+    expect(page).toContain('id="party" type="checkbox"');
+    expect(editor).toContain("camera.detachControl()");
     expect(page).toContain('id="frame-monster"');
     // the party's view is the game's: eye height, the next cell away, the game camera's field of view
     expect(editor).toContain("camera.target = new Vector3(0, EYE_HEIGHT, 0)");

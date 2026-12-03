@@ -14,6 +14,14 @@
       .row { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
       .row > label { width: 70px; color: #9a9686; flex: none; }
       .row.wide > label { width: auto; }
+      /* a toggle switch (1.3.8: the party view) */
+      .row > label.switch { width: auto; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: #d6d2c2; user-select: none; }
+      .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+      .switch .track { position: relative; width: 34px; height: 18px; border-radius: 9px; background: #4a4840; transition: background 0.15s; flex: none; }
+      .switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #d6d2c2; transition: left 0.15s; }
+      .switch input:checked + .track { background: #4f8f4f; }
+      .switch input:checked + .track::after { left: 18px; }
+      .switch input:focus-visible + .track { outline: 2px solid #8ab4f8; outline-offset: 2px; }
       button, select, input { font: inherit; color: inherit; background: #2a2c36; border: 1px solid #454856; border-radius: 4px; padding: 3px 7px; }
       button { cursor: pointer; }
       button:hover { background: #343744; }
@@ -57,6 +65,8 @@
       <div class="row"><span id="badge">–</span><span class="grow"></span><span id="count" class="hint"></span></div>
       <div class="row"><label>Größe</label><input id="mscale" type="range" min="0.1" max="8" step="0.01" /><input id="mscale-n" type="number" min="0.1" max="8" step="0.01" /></div>
       <div class="row"><span class="hint grow" id="mscale-hint"></span><button id="mscale-table" title="Zurück auf die Größe der Tabelle">Tabellenwert</button></div>
+      <div class="row"><label>Höhe</label><input id="mlift-n" type="number" step="0.01" title="Meter über dem Boden bei der gewählten Größe, minus ist im Boden" /><span class="hint grow" id="floor-kind"></span><button id="mlift-zero" title="Das Monster steht wie vom Spiel gesetzt auf dem Boden">Boden</button></div>
+      <div class="row"><span class="hint grow" id="mlift-hint"></span></div>
 
       <h2>Hand und Item</h2>
       <div class="row"><button id="hand-right" class="on">Rechte Hand</button><button id="hand-left">Linke Hand</button></div>
@@ -75,7 +85,7 @@
       <div class="row"><button id="mode-move" class="on" title="Taste G">Verschieben (G)</button><button id="mode-rotate" title="Taste R">Drehen (R)</button><button id="mode-off">Aus</button></div>
       <div class="row"><label>Achsen</label><button id="frame-world" class="on" title="Taste X: wechselt zwischen Welt, Hand und Monster">Welt</button><button id="frame-hand" title="Die Achsen des Handgelenks">Hand</button><button id="frame-monster" title="Verschiebt und dreht das Monster selbst statt des Items, um es von Hand auszurichten">Monster</button></div>
       <div class="row"><label>Drehpunkt</label><button id="pivot-item" class="on">Item</button><button id="pivot-hand">Handfläche</button></div>
-      <div class="row"><button id="monster-reset" title="Stellt das Monster zurück an den Ursprung, mit Blick nach +z">Monster zurücksetzen</button></div>
+      <div class="row"><button id="monster-reset" title="Stellt das Monster zurück an den Ursprung, mit Blick nach +z, und auf den Boden">Monster zurücksetzen</button></div>
       <div class="hint">„Monster“ bewegt das Monster statt des Items (Welt-Achsen, Drehung um seine Füße). Die Lage gehört zur Ansicht: sie wird nicht gespeichert und bleibt beim Wechsel des Monsters.</div>
 
       <h2>Animation</h2>
@@ -84,8 +94,8 @@
 
       <h2>Ansicht</h2>
       <div class="row"><button id="v-front">Vorn</button><button id="v-side">Seite</button><button id="v-back">Hinten</button><button id="v-top">Oben</button></div>
-      <div class="row"><button id="v-party" title="Taste P">Party-Ansicht (P)</button></div>
-      <div class="hint">Party-Ansicht: Augenhöhe 1,7, eine Zelle (3) vor dem Monster, Blickfeld wie im Spiel.</div>
+      <div class="row"><label class="switch" title="Taste P"><input id="party" type="checkbox" /><span class="track"></span>Party-Ansicht (P)</label></div>
+      <div class="hint">Party-Ansicht: Augenhöhe 1,7, eine Zelle (3) vor dem Monster, Blickfeld wie im Spiel. Eingeschaltet ist die Sicht fest (Maus, Rad und Cursortasten bewegen sie nicht); ausgeschaltet ist die Kamera frei. Eine andere Ansicht schaltet sie aus.</div>
 
       <h2>Speichern</h2>
       <div class="row"><button id="auto" title="Rechnet die Lage aus den Regeln und Reference Examples">Auto-Position</button><button id="reset" title="Zurück auf den Stand beim Öffnen">Zurücksetzen</button></div>

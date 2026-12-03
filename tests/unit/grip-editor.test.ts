@@ -1,14 +1,14 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { describe, expect, it } from "vitest";
 import { EQUIPMENT_MODELS } from "../../src/data/equipment";
 import { BUILTIN_GRIPS, SOCKETS } from "../../src/data/equipment-sockets";
 import { initPack, resetPack } from "../../src/assets/pack";
-import { formatGripFile, monsterGrips, savedScale, setMonsterGrips, type MonsterGripFile } from "../../src/data/monster-grips";
+import { formatGripFile, monsterGrips, savedLift, savedScale, setMonsterGrips, type MonsterGripFile } from "../../src/data/monster-grips";
 import { MONSTERS, monsterIdsOf } from "../../src/data/tables";
 import { autoGrip, averageTemplates, rotate, slotOf, templateOf } from "../../src/render/grip-auto";
 import { referenceExamples } from "../../src/editor/auto-position";
-import { monsterScale, tableMonsterScale } from "../../src/render/monsters";
+import { monsterLift, monsterScale, tableMonsterScale } from "../../src/render/monsters";
 
 /**
  * The grip editor (`grip-editor.html`): the file it writes (`src/data/monster-grips.json`), the sockets of the items and the auto position. The editor itself is a page and is looked at
@@ -22,12 +22,12 @@ describe("the grip file", () => {
     for (const [id, hands] of Object.entries(file.monsters)) {
       expect(fantastic.has(Number(id)), `monster ${id}`).toBe(true);
       for (const [hand, slot] of Object.entries(hands)) {
-        expect(["right", "left", "scale"]).toContain(hand);
-        // (1.3.7: `scale` is the size the monster is drawn at)
+        expect(["right", "left", "scale", "lift"]).toContain(hand);
+        // (1.3.7: `scale` is the size the monster is drawn at; 1.3.8: `lift`, how far the body stands over its floor)
         if (typeof slot === "number") {
-          expect(hand).toBe("scale");
-          expect(slot, `monster ${id} scale`).toBeGreaterThan(0);
-          expect(slot, `monster ${id} scale`).toBeLessThanOrEqual(20);
+          expect(["scale", "lift"]).toContain(hand);
+          if (hand === "scale") expect(slot, `monster ${id} scale`).toBeGreaterThan(0);
+          expect(Math.abs(slot), `monster ${id} ${hand}`).toBeLessThanOrEqual(20);
           continue;
         }
         if (slot === null || slot === undefined) continue;
@@ -175,5 +175,47 @@ describe("the size of a monster in the grip file", () => {
     } finally {
       resetPack();
     }
+  });
+});
+
+/** 1.3.8: the editor sets how high a monster stands over its floor; the file keeps it as `lift`, relative to the floor and to the monster's size, and the renderer adds it (Fantastic Islands only). */
+describe("the height of a monster over its floor in the grip file", () => {
+  const original = monsterGrips();
+  const withLift: MonsterGripFile = { version: 1, monsters: { "50": { lift: -0.4 }, "93": { right: null, left: null, scale: 2, lift: 0.25 } } };
+
+  it("is written with the rest and read back", () => {
+    expect(JSON.parse(formatGripFile(withLift)).monsters["50"]).toEqual({ lift: -0.4 });
+    setMonsterGrips(withLift);
+    try {
+      expect(savedLift(50)).toBe(-0.4);
+      expect(savedLift(93)).toBe(0.25);
+      expect(savedLift(22)).toBeUndefined();
+    } finally {
+      setMonsterGrips(original);
+    }
+  });
+
+  it("is relative to the size (it follows a resize) and is never read by Classic", async () => {
+    setMonsterGrips(withLift);
+    try {
+      expect(monsterLift(93, 2)).toBe(0);
+      await initPack("fantastic", async () => new Response(JSON.stringify({ id: "fantastic", files: [], names: {} })));
+      expect(monsterLift(93, 2)).toBeCloseTo(0.5, 6);
+      expect(monsterLift(93, 4)).toBeCloseTo(1, 6);
+      expect(monsterLift(50, 3)).toBeCloseTo(-1.2, 6);
+      expect(monsterLift(22, 3)).toBe(0);
+    } finally {
+      resetPack();
+      setMonsterGrips(original);
+    }
+  });
+
+  it("is checked by the editor's save route", () => {
+    const config = readFileSync(new URL("../../vite.config.ts", import.meta.url), "utf8");
+    expect(config).toContain('k === "lift"');
+  });
+
+  it("has a floor of the editor for every kind of monster: the dungeon's, the spaceship's and the water's picture exist", () => {
+    for (const file of ["tex_dungeon_floor", "tex_cyber_floor", "tex_water"]) expect(existsSync(new URL(`../../public/assets/tex/${file}.webp`, import.meta.url)), file).toBe(true);
   });
 });

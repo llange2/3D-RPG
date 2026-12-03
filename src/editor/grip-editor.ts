@@ -24,14 +24,17 @@ import { initPack, packMonsterNames } from "../assets/pack";
 import { applyMonsterNames } from "../data/monsterNames";
 import { EQUIPMENT_MODELS, PACK_EQUIPMENT } from "../data/equipment";
 import { jointUnit, monsterGrips, setMonsterGrips, type GripSlot, type Hand, type MonsterGrips, type MonsterGripFile } from "../data/monster-grips";
+import { INTERIOR_THEMES } from "../data/interior-themes";
+import { isRobot } from "../data/robot-sounds";
 import { MONSTERS, monsterIdsOf } from "../data/tables";
 import { EYE_HEIGHT } from "../game/player";
 import { GRIP_TWEAK, GRIP_Y, handTransform } from "../render/equipment";
 import { createRenderer } from "../render/engine";
 import { CELL_SIZE } from "../render/interiorMesher";
-import { fetchMergedJson, type MonsterModelInfo, type StaticModelInfo } from "../render/assets";
+import { fetchMergedJson, TextureCache, type MonsterModelInfo, type StaticModelInfo } from "../render/assets";
+import { WATER_HEIGHT } from "../render/heights";
 import { registryFile } from "../render/modelSet";
-import { MonsterRenderer, tableMonsterScale } from "../render/monsters";
+import { MonsterRenderer, monsterLift, monsterScale, tableMonsterScale } from "../render/monsters";
 import { autoSlot } from "./auto-position";
 
 const UID = "m";
@@ -73,7 +76,10 @@ let mode: "move" | "rotate" | "off" = "move";
 type Frame = "world" | "hand" | "monster";
 const FRAMES: readonly Frame[] = ["world", "hand", "monster"];
 let frame: Frame = "world";
-/** Where the user has put the monster (its holder's place and turn, the world's axes); every monster that opens takes it over. */
+/**
+ * Where the user has put the monster on the floor (its holder's place along the floor and its turn, the world's axes); every monster that opens takes it over. The height is not part of it
+ * (1.3.8): it belongs to the one monster, `liftNow`, and the next monster stands on its floor again (it sank into the floor with the height of the one before).
+ */
 const monsterPose = { position: Vector3.Zero(), rotation: Quaternion.Identity() };
 /** The camera is set up for the first monster only: switching monsters keeps the view (the party view in particular), or no row of monsters could be checked from one place. */
 let framed = false;
@@ -106,13 +112,23 @@ function entryOf(st: States): MonsterGrips {
  */
 let scaleNow = 1;
 let scaleTable = 1;
+/**
+ * How high the body stands over its floor (1.3.8), in units of the monster at scale 1 like the saved number (`MonsterGrips.lift`): relative to the floor of the place, so that the game's flat ground,
+ * its 3D ground and the water's surface all take it. `baseY` is the height of the holder without it (the renderer's own stand on the editor's floor), measured after every build.
+ */
+let liftNow = 0;
+let baseY = 0;
 const SCALE_MIN = 0.1;
 const SCALE_MAX = 8;
+const LIFT_MAX = 10;
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
-/** What would be saved for the monster on the screen: the hands and, if resized, the size. */
+/** What would be saved for the monster on the screen: the hands and, if resized or lifted, the size and the height over the floor. */
 function entryNow(): MonsterGrips {
-  const e = entryOf(states);
-  return Math.abs(scaleNow - scaleTable) > 0.0005 ? { ...e, scale: r3(scaleNow) } : e;
+  return {
+    ...entryOf(states),
+    ...(Math.abs(scaleNow - scaleTable) > 0.0005 ? { scale: r3(scaleNow) } : {}),
+    ...(Math.abs(liftNow) > 0.0005 ? { lift: r3(liftNow) } : {}),
+  };
 }
 
 const serialize = (): string => JSON.stringify(entryNow());
@@ -182,7 +198,9 @@ const monsterHolder = (): TransformNode | null => scene.getTransformNodeByName(`
 function applyMonsterPose(): void {
   const holder = monsterHolder();
   if (!holder) return;
-  holder.position.copyFrom(monsterPose.position);
+  // (along the floor only: the height is the renderer's stand plus this monster's lift)
+  holder.position.x = monsterPose.position.x;
+  holder.position.z = monsterPose.position.z;
   holder.rotationQuaternion = monsterPose.rotation.clone();
 }
 
@@ -190,9 +208,39 @@ function applyMonsterPose(): void {
 async function addMonster(id: number): Promise<void> {
   monsters.clear();
   monsters.keepBowDrawn = true;
-  await monsters.add(UID, id, 0, 0, 0);
+  // a sea monster stands at the height the game gives it (`monsterWorld`: the water's surface, which the editor draws at 0)
+  await monsters.add(UID, id, 0, floorKind(id) === "water" ? WATER_HEIGHT : 0, 0);
+  const holder = monsterHolder();
+  if (holder) baseY = holder.position.y - monsterLift(id, monsterScale(id, monsterInfo[String(id)]?.scale ?? 1));
   applyMonsterPose();
   bodyMid = null;
+}
+
+/**
+ * The floor the monster stands on in the editor (1.3.8): the dungeon's for everything that walks, the spaceship's for the robots, the water's for the sea monsters, as the textures of
+ * the game's own places (`INTERIOR_THEMES`, `tex/tex_water`). Its surface is at 0 for all of them; the saved height is relative to it.
+ */
+type FloorKind = "dungeon" | "cyber" | "water";
+function floorKind(id: number): FloorKind {
+  const def = MONSTERS[id];
+  return def?.terrain === "water" ? "water" : isRobot(id) ? "cyber" : "dungeon";
+}
+const FLOOR_NAME: Record<FloorKind, string> = { dungeon: "Dungeon", cyber: "Raumschiff", water: "Wasser" };
+let floorMaterial!: StandardMaterial;
+let textures!: TextureCache;
+/** Puts the floor of the monster's kind under it. */
+function setFloor(id: number): void {
+  const kind = floorKind(id);
+  const theme = INTERIOR_THEMES[kind === "cyber" ? "cyber" : "dungeon"]!;
+  const file = kind === "water" ? "tex/tex_water.webp" : `tex/${theme.floor}.webp`;
+  const tex = textures.get(file);
+  // one cell (CELL_SIZE) of the game shows the picture once (the water's picture runs over two cells)
+  const repeat = (kind === "water" ? 14 / (CELL_SIZE * 2) : 14 / CELL_SIZE);
+  tex.uScale = repeat;
+  tex.vScale = repeat;
+  floorMaterial.diffuseTexture = tex;
+  floorMaterial.diffuseColor = kind === "water" ? new Color3(0.6, 0.78, 0.95) : Color3.FromHexString(theme.ambient);
+  $("floor-kind").textContent = `Boden: ${FLOOR_NAME[kind]}`;
 }
 
 /** The height of the monster's middle, where its gizmo sits (the feet are under the ground plane's reach and hide it); measured when it is first needed. */
@@ -208,6 +256,28 @@ function partyView(): void {
   camera.beta = Math.PI / 2;
   camera.radius = CELL_SIZE;
   camera.fov = GAME_FOV;
+}
+
+/**
+ * The "Party" switch (1.3.8): on, the view is the party's and fixed (no mouse, wheel or cursor key moves it, so a row of monsters is judged from one place); off, the camera is free again. Choosing any
+ * other view turns it off.
+ */
+let partyLocked = false;
+let viewCanvas!: HTMLCanvasElement;
+function setParty(on: boolean): void {
+  if (on === partyLocked) {
+    $<HTMLInputElement>("party").checked = on;
+    return;
+  }
+  partyLocked = on;
+  $<HTMLInputElement>("party").checked = on;
+  if (on) {
+    partyView();
+    camera.detachControl();
+  } else {
+    camera.fov = EDIT_FOV;
+    camera.attachControl(viewCanvas, true);
+  }
 }
 
 /** The drawn body's height and the height of its middle over the holder's origin, items left out (the registry's bounds are in the model's own units: the old skeletons' are a hundredth of what they show). */
@@ -369,7 +439,7 @@ function endDrag(): void {
 }
 
 function refreshMonsterReset(): void {
-  $<HTMLButtonElement>("monster-reset").disabled = monsterPose.position.lengthSquared() < 1e-8 && Quaternion.Dot(monsterPose.rotation, Quaternion.Identity()) > 0.999999;
+  $<HTMLButtonElement>("monster-reset").disabled = monsterPose.position.lengthSquared() < 1e-8 && Quaternion.Dot(monsterPose.rotation, Quaternion.Identity()) > 0.999999 && Math.abs(liftNow) < 0.0005;
 }
 
 /** Moves the item's world matrix by what the gizmo did to the proxy since the drag began, and stores it in the joint's frame. */
@@ -394,9 +464,13 @@ function applyDrag(d: Drag): void {
     const pos = new Vector3();
     const q = new Quaternion();
     world.decompose(new Vector3(), q, pos);
-    monsterPose.position.copyFrom(pos);
+    // (along the floor it is the view's pose; the height is this monster's lift over its floor)
+    monsterPose.position.set(pos.x, 0, pos.z);
     monsterPose.rotation.copyFrom(q.normalize());
     applyMonsterPose();
+    holder.position.y = pos.y;
+    liftNow = Math.min(LIFT_MAX, Math.max(-LIFT_MAX, (pos.y - baseY) / scaleNow));
+    fillLift();
     return;
   }
   const local = world.multiply(Matrix.Invert(d.joint));
@@ -426,7 +500,32 @@ function setMonsterSize(v: number, fromRange: boolean): void {
   scaleNow = Math.min(SCALE_MAX, Math.max(SCALE_MIN, v));
   monsterHolder()?.scaling.setAll(scaleNow);
   fillScale(fromRange);
+  fillLift();
   refreshStatus();
+  // a static model's feet are placed for the size it is built at (and the lift is relative to the size): once the hand has stopped, it is built again at the new one
+  window.clearTimeout(rebuildTimer);
+  rebuildTimer = window.setTimeout(() => {
+    if (!busy && !drag) void rebuild();
+  }, 300);
+}
+let rebuildTimer = 0;
+
+/** Sets the height over the floor in metres at the size on the screen (the number field); the saved number is relative to the size. */
+function setLift(metres: number): void {
+  liftNow = Math.min(LIFT_MAX, Math.max(-LIFT_MAX, metres / scaleNow));
+  const holder = monsterHolder();
+  if (holder) holder.position.y = baseY + liftNow * scaleNow;
+  bodyMid = null;
+  fillLift();
+  refreshStatus();
+  refreshMonsterReset();
+}
+
+function fillLift(): void {
+  const num = $<HTMLInputElement>("mlift-n");
+  if (document.activeElement !== num) num.value = String(r3(liftNow * scaleNow));
+  $<HTMLButtonElement>("mlift-zero").disabled = Math.abs(liftNow) < 0.0005;
+  $("mlift-hint").textContent = `${r3(liftNow * scaleNow)} m über dem Boden (minus: im Boden)`;
 }
 
 function fillScale(keepRange = false): void {
@@ -482,6 +581,7 @@ function fillPanel(): void {
   refreshMonsterReset();
   for (const [id, on] of [["mode-move", mode === "move"], ["mode-rotate", mode === "rotate"], ["mode-off", mode === "off"], ["frame-world", frame === "world"], ["frame-hand", frame === "hand"], ["frame-monster", frame === "monster"], ["pivot-item", pivot === "item"], ["pivot-hand", pivot === "hand"]] as const) $(id).className = on ? "on" : "";
   fillScale();
+  fillLift();
   fillNumbers();
   fillEquipment();
 }
@@ -512,6 +612,7 @@ async function open(id: number, how: "saved" | "standard" = "saved"): Promise<vo
     // what the renderer shows without the editor's entry (the old fit) or with it
     const shown = entry ? saved : { version: 1 as const, monsters: Object.fromEntries(Object.entries(saved.monsters).filter(([k]) => k !== String(id))) };
     setMonsterGrips(shown);
+    setFloor(id);
     await addMonster(id);
     const next = emptyStates();
     for (const h of HANDS) {
@@ -523,6 +624,7 @@ async function open(id: number, how: "saved" | "standard" = "saved"): Promise<vo
     states = next;
     scaleTable = tableMonsterScale(id, monsterInfo[String(id)]?.scale ?? 1);
     scaleNow = entry?.scale ?? scaleTable;
+    liftNow = entry?.lift ?? 0;
     if (!entry && how === "saved") {
       // no saved grip: the rules and the reference examples place the items (the old fit stays where they have nothing to say; "Standard" shows it as it is)
       for (const h of HANDS) {
@@ -754,6 +856,7 @@ async function main(): Promise<void> {
   await initPack("fantastic");
   applyMonsterNames(packMonsterNames());
   const canvas = $<HTMLCanvasElement>("view");
+  viewCanvas = canvas;
   const renderer = createRenderer(canvas);
   scene = renderer.scene;
   // the game skips the picking of pointer moves; the gizmos need it to know which arrow the mouse is over
@@ -771,6 +874,8 @@ async function main(): Promise<void> {
   gm.diffuseColor = new Color3(0.2, 0.21, 0.25);
   gm.specularColor = Color3.Black();
   ground.material = gm;
+  floorMaterial = gm;
+  textures = new TextureCache(scene);
   ground.isPickable = false;
 
   [staticInfo, monsterInfo] = await Promise.all([fetchMergedJson<Record<string, StaticModelInfo>>(registryFile("static")), fetchMergedJson<Record<string, MonsterModelInfo>>(registryFile("monsters"))]);
@@ -864,6 +969,11 @@ function wire(): void {
     if (Number.isFinite(v) && v >= SCALE_MIN) setMonsterSize(v, false);
   });
   $("mscale-table").addEventListener("click", () => setMonsterSize(scaleTable, false));
+  $("mlift-n").addEventListener("input", (e) => {
+    const v = Number((e.target as HTMLInputElement).value);
+    if (Number.isFinite(v)) setLift(v);
+  });
+  $("mlift-zero").addEventListener("click", () => setLift(0));
   const num = (id: string, fn: (v: number) => void): void =>
     $(id).addEventListener("input", (e) => {
       const v = Number((e.target as HTMLInputElement).value);
@@ -905,6 +1015,7 @@ function wire(): void {
     monsterPose.position.setAll(0);
     monsterPose.rotation.copyFrom(Quaternion.Identity());
     applyMonsterPose();
+    setLift(0);
     fillPanel();
   });
   $("frame-world").addEventListener("click", () => setFrame("world"));
@@ -928,6 +1039,7 @@ function wire(): void {
     g.goToFrame(g.from + Number((e.target as HTMLInputElement).value) * (g.to - g.from));
   });
   const view = (alpha: number, beta: number): void => {
+    setParty(false);
     camera.alpha = alpha;
     camera.beta = beta;
     camera.fov = EDIT_FOV;
@@ -936,7 +1048,7 @@ function wire(): void {
   $("v-side").addEventListener("click", () => view(0, Math.PI / 2.2));
   $("v-back").addEventListener("click", () => view(-Math.PI / 2, Math.PI / 2.2));
   $("v-top").addEventListener("click", () => view(Math.PI / 2, 0.15));
-  $("v-party").addEventListener("click", partyView);
+  $("party").addEventListener("change", (e) => setParty((e.target as HTMLInputElement).checked));
   $("auto").addEventListener("click", () => void runAuto());
   $("reset").addEventListener("click", () => void reset());
   $("standard").addEventListener("click", () => {
@@ -960,7 +1072,7 @@ function wire(): void {
     else if (e.key.toLowerCase() === "g") setMode("move");
     else if (e.key.toLowerCase() === "r") setMode("rotate");
     else if (e.key.toLowerCase() === "x") setFrame(FRAMES[(FRAMES.indexOf(frame) + 1) % FRAMES.length]!);
-    else if (e.key.toLowerCase() === "p") partyView();
+    else if (e.key.toLowerCase() === "p") setParty(!partyLocked);
     else if (e.key === " ") {
       e.preventDefault();
       togglePlay();
@@ -1002,6 +1114,7 @@ async function reset(): Promise<void> {
     const entry = JSON.parse(baseline) as MonsterGrips;
     states = { right: stateOf(entry.right ?? null), left: stateOf(entry.left ?? null) };
     scaleNow = entry.scale ?? scaleTable;
+    liftNow = entry.lift ?? 0;
     await rebuild();
     fillPanel();
   } finally {
