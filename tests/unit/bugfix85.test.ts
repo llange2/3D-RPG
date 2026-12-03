@@ -124,9 +124,9 @@ describe("the default version", () => {
     expect(DEFAULT_PACK).toBe("classic");
   });
 
-  it("the monster workbook of this release is MONSTER_1.4", () => {
+  it("the monster workbook of this release is MONSTER_1.5", () => {
     const root = join(__dirname, "..", "..");
-    expect(readFileSync(join(root, "tools", "export", "export_monster_sheet.py"), "utf-8")).toContain("MONSTER_1.4.xlsx");
+    expect(readFileSync(join(root, "tools", "export", "export_monster_sheet.py"), "utf-8")).toContain("MONSTER_1.5.xlsx");
     const sheet = JSON.parse(readFileSync(join(root, "src", "data", "monster-sheet.json"), "utf-8")) as Record<string, { health?: number; armor?: number }>;
     expect(sheet["88"]).toMatchObject({ health: 900, armor: 30 });
     expect(sheet["35"]).toMatchObject({ health: 500 });

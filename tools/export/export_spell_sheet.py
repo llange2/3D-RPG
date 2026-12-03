@@ -3,7 +3,7 @@
 - docs/SPELLS.md (the user's table of the 78 spells, one row each, the columns of the sheet "Spells" of MM3_Master_documentation.xlsx plus the column Explanation): name, description, explanation and the
   numbers the user changes (mana, scales with level, damage, damage types, penetrating). Since 22. 11. 2026 (bug_fix_79) this file is the source, no longer the workbook in old_code (read-only,
   it still carries the numbers of the old game). The other numbers (level, price, schools, healing) are those of src/data/raw/SPELLS.json, which equal the table's.
-- docs/MONSTER_1.4.xlsx (the user's current workbook), sheet "Monster": the column "entity 22: group" says who is undead (the sheet has no flag of
+- docs/MONSTER_1.5.xlsx (the user's current workbook), sheet "Monster": the column "entity 22: group" says who is undead (the sheet has no flag of
   entity 20 any more). All ids go into one file, those of Fantastic Islands (from 92 on) come last.
 
 Run:  python -I tools/export/export_spell_sheet.py
@@ -83,7 +83,7 @@ def export_spells() -> int:
 
 
 def export_groups() -> int:
-    ws = openpyxl.load_workbook(ROOT / "docs" / "MONSTER_1.4.xlsx", data_only=True)["Monster"]
+    ws = openpyxl.load_workbook(ROOT / "docs" / "MONSTER_1.5.xlsx", data_only=True)["Monster"]
     head = [c.value for c in ws[1]]
     group_col = next(i for i, h in enumerate(head) if h and "group" in str(h))
     out = {}

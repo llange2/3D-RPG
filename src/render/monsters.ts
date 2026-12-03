@@ -17,7 +17,7 @@ import { MONSTERS } from "../data/tables";
 import type { BreathMouth } from "./breath";
 import { ACID_DRIPS, LAVA_DRIPS, SPARKLE_POINTS, type AuraBody } from "./monsterFx";
 import { activePackId } from "../assets/pack";
-import { savedGrip, type GripSlot } from "../data/monster-grips";
+import { savedGrip, savedScale, type GripSlot } from "../data/monster-grips";
 import { assetUrl, type MonsterModelInfo, type StaticModelInfo } from "./assets";
 import { GRIP_TWEAK, GRIP_Y, MIXAMO_GRIP, holdInHand, type Hand } from "./equipment";
 import { WATER_HEIGHT, usesTileModels } from "./heights";
@@ -62,6 +62,16 @@ const HOVER: Record<number, number> = { 62: 1.6, 74: 1.7, 75: 1.7 };
 const SIZE_FACTOR: Record<number, number> = { 91: 1.4, 89: 1.7 };
 /** The same for Fantastic Islands only (1.3.5): the Ninja (49) keeps Classic's old model and is drawn 15 % bigger there. */
 const FANTASTIC_SIZE_FACTOR: Record<number, number> = { 49: 1.15 };
+
+/** The size a monster is drawn at without the grip editor's say: the registry's scale with the size factors above. */
+export function tableMonsterScale(defId: number, infoScale: number): number {
+  return infoScale * (SIZE_FACTOR[defId] ?? 1) * (activePackId() === "fantastic" ? (FANTASTIC_SIZE_FACTOR[defId] ?? 1) : 1);
+}
+
+/** The size a monster is drawn at: the one the grip editor saved (Fantastic Islands only, like its grips) or the table's. */
+export function monsterScale(defId: number, infoScale: number): number {
+  return (activePackId() === "fantastic" ? savedScale(defId) : undefined) ?? tableMonsterScale(defId, infoScale);
+}
 
 /**
  * Monsters that stand further from the party than their cell (units, along the line from the party to them; 1.3.5, the user: the heroes' portraits at the bottom of the screen covered the face of the low Crypt Rat
@@ -337,7 +347,7 @@ export class MonsterRenderer {
         root.dispose();
       }
     }
-    const scale = info.scale * (SIZE_FACTOR[defId] ?? 1) * (activePackId() === "fantastic" ? (FANTASTIC_SIZE_FACTOR[defId] ?? 1) : 1);
+    const scale = monsterScale(defId, info.scale);
     holder.scaling.setAll(scale);
     const hover = info.animated ? undefined : HOVER[defId];
     const eyes = info.animated ? undefined : EYES_AT[defId];

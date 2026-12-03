@@ -3,10 +3,12 @@ import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { describe, expect, it } from "vitest";
 import { EQUIPMENT_MODELS } from "../../src/data/equipment";
 import { BUILTIN_GRIPS, SOCKETS } from "../../src/data/equipment-sockets";
-import { formatGripFile, monsterGrips, type MonsterGripFile } from "../../src/data/monster-grips";
+import { initPack, resetPack } from "../../src/assets/pack";
+import { formatGripFile, monsterGrips, savedScale, setMonsterGrips, type MonsterGripFile } from "../../src/data/monster-grips";
 import { MONSTERS, monsterIdsOf } from "../../src/data/tables";
 import { autoGrip, averageTemplates, rotate, slotOf, templateOf } from "../../src/render/grip-auto";
 import { referenceExamples } from "../../src/editor/auto-position";
+import { monsterScale, tableMonsterScale } from "../../src/render/monsters";
 
 /**
  * The grip editor (`grip-editor.html`): the file it writes (`src/data/monster-grips.json`), the sockets of the items and the auto position. The editor itself is a page and is looked at
@@ -20,7 +22,14 @@ describe("the grip file", () => {
     for (const [id, hands] of Object.entries(file.monsters)) {
       expect(fantastic.has(Number(id)), `monster ${id}`).toBe(true);
       for (const [hand, slot] of Object.entries(hands)) {
-        expect(["right", "left"]).toContain(hand);
+        expect(["right", "left", "scale"]).toContain(hand);
+        // (1.3.7: `scale` is the size the monster is drawn at)
+        if (typeof slot === "number") {
+          expect(hand).toBe("scale");
+          expect(slot, `monster ${id} scale`).toBeGreaterThan(0);
+          expect(slot, `monster ${id} scale`).toBeLessThanOrEqual(20);
+          continue;
+        }
         if (slot === null || slot === undefined) continue;
         expect(Math.hypot(...slot.rotation), `monster ${id} ${hand}`).toBeGreaterThan(0.99);
         expect(Math.hypot(...slot.rotation), `monster ${id} ${hand}`).toBeLessThan(1.01);
@@ -125,5 +134,46 @@ describe("the auto position", () => {
     expect(referenceExamples(saved, "right", false).map((e) => e.item)).toEqual(["wpn_sword1"]);
     expect(referenceExamples(saved, "left", true).map((e) => e.item)).toEqual(["wpn_shield2"]);
     expect(slotOf({ rotation: [0, 0, 0, 1], palm: [0, 6, 0], size: 40 }, "wpn_stick", SOCKETS.wpn_stick!).position).toEqual([0, 6, 0]);
+  });
+});
+
+/** 1.3.7: the editor sets the size of a monster; the file keeps it as `scale` and the renderer prefers it to the table (Fantastic Islands only). */
+describe("the size of a monster in the grip file", () => {
+  const original = monsterGrips();
+  const withScale: MonsterGripFile = { version: 1, monsters: { "29": { right: null, left: null, scale: 3.1 }, "33": { scale: 5 } } };
+
+  it("is written with the hands and read back", () => {
+    expect(JSON.parse(formatGripFile(withScale)).monsters["33"]).toEqual({ scale: 5 });
+    setMonsterGrips(withScale);
+    try {
+      expect(savedScale(29)).toBe(3.1);
+      expect(savedScale(33)).toBe(5);
+      expect(savedScale(30)).toBeUndefined();
+    } finally {
+      setMonsterGrips(original);
+    }
+  });
+
+  it("wins over the table in Fantastic Islands and is never read by Classic", async () => {
+    setMonsterGrips(withScale);
+    try {
+      expect(monsterScale(29, 2.6)).toBe(tableMonsterScale(29, 2.6));
+      await initPack("fantastic", async () => new Response(JSON.stringify({ id: "fantastic", files: [], names: {} })));
+      expect(monsterScale(29, 2.6)).toBe(3.1);
+      expect(monsterScale(31, 1.4)).toBe(tableMonsterScale(31, 1.4));
+    } finally {
+      resetPack();
+      setMonsterGrips(original);
+    }
+  });
+
+  it("keeps the table's factors in the default (the Ninja is 15 % bigger in Fantastic Islands)", async () => {
+    expect(tableMonsterScale(49, 1)).toBe(1);
+    await initPack("fantastic", async () => new Response(JSON.stringify({ id: "fantastic", files: [], names: {} })));
+    try {
+      expect(tableMonsterScale(49, 1)).toBeCloseTo(1.15, 5);
+    } finally {
+      resetPack();
+    }
   });
 });

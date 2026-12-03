@@ -119,6 +119,38 @@ try {
     await sleep(2500);
     console.log("after clear:", await page.evaluate(`document.getElementById("badge").textContent`), "| file restored:", readFileSync(file, "utf8") === before);
   }
+  if (process.env.SIZE) {
+    // the monster's size (1.3.7): typed into the number field, the holder follows at once; saved, it comes back after a reload; "Tabelle" and a second save leave nothing of it; the file ends as it began
+    const file = new URL("../../src/data/monster-grips.json", import.meta.url);
+    const before = readFileSync(file, "utf8");
+    const read = () => page.evaluate(`JSON.stringify({ scale: window.__grip.scene.transformNodes.find((n) => n.name.startsWith("monster:"))?.scaling.x, field: document.getElementById("mscale-n").value, hint: document.getElementById("mscale-hint").textContent, badge: document.getElementById("badge").textContent, table: document.getElementById("mscale-table").disabled })`);
+    console.log("size before:", await read());
+    await page.evaluate(`(() => { const el = document.getElementById("mscale-n"); el.value = "${process.env.SIZE}"; el.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+    await sleep(500);
+    console.log("size typed:", await read());
+    await page.screenshot({ path: join(outDir, "size.png") });
+    await page.keyboard.down("Control");
+    await page.keyboard.press("s");
+    await page.keyboard.up("Control");
+    await sleep(2500);
+    const saved = readFileSync(file, "utf8");
+    console.log("file has scale:", new RegExp(`"${monster}": \\{[^}]*?"scale": ${process.env.SIZE}`, "s").test(saved) || saved.includes(`"scale": ${process.env.SIZE}`), "| badge:", await page.evaluate(`document.getElementById("badge").textContent`));
+    await page.reload({ waitUntil: "load" });
+    await page.waitForFunction("window.__grip", { timeout: 60000 });
+    await sleep(2500);
+    console.log("after reload:", await read());
+    await page.click("#mscale-table");
+    await sleep(400);
+    console.log("after Tabelle:", await read());
+    await page.keyboard.down("Control");
+    await page.keyboard.press("s");
+    await page.keyboard.up("Control");
+    await sleep(2500);
+    console.log("scale gone from the file:", !readFileSync(file, "utf8").includes('"scale"'));
+    await page.click("#clear");
+    await sleep(2500);
+    console.log("file restored:", readFileSync(file, "utf8") === before);
+  }
   if (process.env.NAV) {
     const who = () => page.evaluate(`document.getElementById("who").textContent + " | " + document.getElementById("badge").textContent + " | " + document.getElementById("count").textContent`);
     // an edit makes the page dirty: the next step asks first

@@ -40,9 +40,13 @@ describe("bug_fix_91", () => {
     expect(classic["81"]!.animated).toBe(false);
   });
 
+  const NO_ATTACK_CLIP = [59];
+
   it("lets every animated monster of the pack play an attack (the Ash Cultist's shot was not in the list)", () => {
     for (const [id, entry] of Object.entries(registry)) {
       if (!entry.animated || !all[Number(id)]) continue;
+      // (1.3.7: the Cultist's file (59) has the clips Running, Walking, Alert and Dead and no attack; the monster stands while it hits until the user sends a file with one)
+      if (NO_ATTACK_CLIP.includes(Number(id))) continue;
       // (Capybara-like props and the Rime Wolf's clips are renamed by the build; every monster model must end with one of the names)
       expect(ATTACK_NAMES.some((n) => entry.animations!.includes(n)), `monster ${id}: ${entry.animations}`).toBe(true);
     }
@@ -81,8 +85,9 @@ describe("bug_fix_91", () => {
     expect(BREATH_MOUTHS[94]).toBeUndefined();
   });
 
-  it("has the prompt file in its version 2.4 (1.3.6: the user deleted 2.3, 2.4 replaces it; 1.3.5: 2.2 and 2.1 were deleted)", () => {
-    expect(existsSync(join(root, "docs", "MONSTER_2.4_Prompts.md"))).toBe(true);
+  it("has the prompt file in its version 2.5 (1.3.7: the user deleted 2.4, 2.5 replaces it; 1.3.6: 2.3; 1.3.5: 2.2 and 2.1 were deleted)", () => {
+    expect(existsSync(join(root, "docs", "MONSTER_2.5_Prompts.md"))).toBe(true);
+    expect(existsSync(join(root, "docs", "MONSTER_2.4_Prompts.md"))).toBe(false);
     expect(existsSync(join(root, "docs", "MONSTER_2.3_Prompts.md"))).toBe(false);
     expect(existsSync(join(root, "docs", "MONSTER_2.2_Prompts.md"))).toBe(false);
     expect(existsSync(join(root, "docs", "MONSTER_2.1_Prompts.md"))).toBe(false);

@@ -23,7 +23,7 @@ import type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 import { initPack, packMonsterNames } from "../assets/pack";
 import { applyMonsterNames } from "../data/monsterNames";
 import { EQUIPMENT_MODELS, PACK_EQUIPMENT } from "../data/equipment";
-import { jointUnit, monsterGrips, setMonsterGrips, type GripSlot, type Hand, type HandGrips, type MonsterGripFile } from "../data/monster-grips";
+import { jointUnit, monsterGrips, setMonsterGrips, type GripSlot, type Hand, type MonsterGrips, type MonsterGripFile } from "../data/monster-grips";
 import { MONSTERS, monsterIdsOf } from "../data/tables";
 import { EYE_HEIGHT } from "../game/player";
 import { GRIP_TWEAK, GRIP_Y, handTransform } from "../render/equipment";
@@ -31,7 +31,7 @@ import { createRenderer } from "../render/engine";
 import { CELL_SIZE } from "../render/interiorMesher";
 import { fetchMergedJson, type MonsterModelInfo, type StaticModelInfo } from "../render/assets";
 import { registryFile } from "../render/modelSet";
-import { MonsterRenderer } from "../render/monsters";
+import { MonsterRenderer, tableMonsterScale } from "../render/monsters";
 import { autoSlot } from "./auto-position";
 
 const UID = "m";
@@ -96,12 +96,27 @@ function slotOf(s: HandState): GripSlot | null {
   return { item: s.item, rotation: [r4(s.rotation.x), r4(s.rotation.y), r4(s.rotation.z), r4(s.rotation.w)], position: [r2(s.position.x), r2(s.position.y), r2(s.position.z)], size: r2(s.size), ...(s.reference ? { reference: true as const } : {}) };
 }
 
-function entryOf(st: States): HandGrips {
+function entryOf(st: States): MonsterGrips {
   return { right: slotOf(st.right), left: slotOf(st.left) };
 }
 
-const serialize = (st: States): string => JSON.stringify(entryOf(st));
-const isDirty = (): boolean => serialize(states) !== baseline;
+/**
+ * The size of the monster on the screen (1.3.7) and the one the table gives it (`tableMonsterScale`). The size is saved with the hands, only when it differs from the table's: a monster
+ * the user did not resize keeps following the table.
+ */
+let scaleNow = 1;
+let scaleTable = 1;
+const SCALE_MIN = 0.1;
+const SCALE_MAX = 8;
+const r3 = (n: number): number => Math.round(n * 1000) / 1000;
+/** What would be saved for the monster on the screen: the hands and, if resized, the size. */
+function entryNow(): MonsterGrips {
+  const e = entryOf(states);
+  return Math.abs(scaleNow - scaleTable) > 0.0005 ? { ...e, scale: r3(scaleNow) } : e;
+}
+
+const serialize = (): string => JSON.stringify(entryNow());
+const isDirty = (): boolean => serialize() !== baseline;
 
 function stateOf(slot: GripSlot | null): HandState {
   if (!slot) return { item: null, rotation: Quaternion.Identity(), position: Vector3.Zero(), size: 40, reference: false };
@@ -110,7 +125,7 @@ function stateOf(slot: GripSlot | null): HandState {
 
 /** The file the renderer reads while the editor works: what is on disk, with the unsaved state of the monster on the screen. */
 function previewFile(): MonsterGripFile {
-  return { version: 1, monsters: { ...saved.monsters, [String(monsterId)]: entryOf(states) } };
+  return { version: 1, monsters: { ...saved.monsters, [String(monsterId)]: entryNow() } };
 }
 
 // ---------------------------------------------------------------- scene
@@ -406,6 +421,23 @@ const msg = (text: string, error = false): void => {
   el.className = error ? "err" : "";
 };
 
+/** Sets the size of the monster on the screen (its holder; the items in its hands grow with it). */
+function setMonsterSize(v: number, fromRange: boolean): void {
+  scaleNow = Math.min(SCALE_MAX, Math.max(SCALE_MIN, v));
+  monsterHolder()?.scaling.setAll(scaleNow);
+  fillScale(fromRange);
+  refreshStatus();
+}
+
+function fillScale(keepRange = false): void {
+  const range = $<HTMLInputElement>("mscale");
+  const num = $<HTMLInputElement>("mscale-n");
+  if (!keepRange) range.value = String(r3(scaleNow));
+  if (document.activeElement !== num) num.value = String(r3(scaleNow));
+  $<HTMLButtonElement>("mscale-table").disabled = Math.abs(scaleNow - scaleTable) <= 0.0005;
+  $("mscale-hint").textContent = `Tabelle: ${r3(scaleTable)}${Math.abs(scaleNow - scaleTable) > 0.0005 ? ` · geändert (${scaleNow > scaleTable ? "+" : ""}${Math.round((scaleNow / scaleTable - 1) * 100)} %)` : ""}`;
+}
+
 function fillNumbers(): void {
   const s = states[activeHand];
   const e = s.rotation.toEulerAngles();
@@ -449,6 +481,7 @@ function fillPanel(): void {
   for (const id of ["pivot-item", "pivot-hand"]) $<HTMLButtonElement>(id).disabled = frame === "monster";
   refreshMonsterReset();
   for (const [id, on] of [["mode-move", mode === "move"], ["mode-rotate", mode === "rotate"], ["mode-off", mode === "off"], ["frame-world", frame === "world"], ["frame-hand", frame === "hand"], ["frame-monster", frame === "monster"], ["pivot-item", pivot === "item"], ["pivot-hand", pivot === "hand"]] as const) $(id).className = on ? "on" : "";
+  fillScale();
   fillNumbers();
   fillEquipment();
 }
@@ -488,6 +521,8 @@ async function open(id: number, how: "saved" | "standard" = "saved"): Promise<vo
       if (slot) next[h].reference = slot.reference === true;
     }
     states = next;
+    scaleTable = tableMonsterScale(id, monsterInfo[String(id)]?.scale ?? 1);
+    scaleNow = entry?.scale ?? scaleTable;
     if (!entry && how === "saved") {
       // no saved grip: the rules and the reference examples place the items (the old fit stays where they have nothing to say; "Standard" shows it as it is)
       for (const h of HANDS) {
@@ -502,7 +537,7 @@ async function open(id: number, how: "saved" | "standard" = "saved"): Promise<vo
       }
       if (status === "auto") await rebuild();
     }
-    baseline = serialize(states);
+    baseline = serialize();
     if (!activeJoint()) activeHand = HANDS.find((h) => jointOf(h)) ?? "right";
     // (the first monster sets the camera up; after that the view stays, whichever monster comes)
     if (!framed) {
@@ -535,7 +570,7 @@ function step(delta: number): void {
 
 // ---------------------------------------------------------------- saving
 
-async function post(entry: HandGrips | null): Promise<boolean> {
+async function post(entry: MonsterGrips | null): Promise<boolean> {
   try {
     const res = await fetch("/__grips", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: monsterId, entry }) });
     const body = (await res.json()) as { ok: boolean; file?: MonsterGripFile; error?: string };
@@ -550,8 +585,8 @@ async function post(entry: HandGrips | null): Promise<boolean> {
 
 async function save(): Promise<boolean> {
   if (busy) return false;
-  if (!(await post(entryOf(states)))) return false;
-  baseline = serialize(states);
+  if (!(await post(entryNow()))) return false;
+  baseline = serialize();
   status = "saved";
   refreshStatus();
   msg(`Gespeichert: ${MONSTERS[monsterId]?.name} (${monsterId}) in src/data/monster-grips.json`);
@@ -686,7 +721,7 @@ async function submitEquipment(): Promise<void> {
     const body = (await res.json()) as { ok: boolean; error?: string };
     if (!res.ok || !body.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
     // the server has rewritten the lists, the pack and the grips: the page starts again from them (changes that were not saved were dealt with before the dialog)
-    baseline = serialize(states);
+    baseline = serialize();
     location.href = `${location.pathname}?monster=${monsterId}&hand=${activeHand}${item ? `&item=${item}` : ""}`;
   } catch (e) {
     $("working").classList.remove("open");
@@ -740,7 +775,8 @@ async function main(): Promise<void> {
 
   [staticInfo, monsterInfo] = await Promise.all([fetchMergedJson<Record<string, StaticModelInfo>>(registryFile("static")), fetchMergedJson<Record<string, MonsterModelInfo>>(registryFile("monsters"))]);
   monsters = new MonsterRenderer(scene, monsterInfo, staticInfo);
-  order = monsterIdsOf("fantastic").filter((id) => monsterInfo[String(id)]?.animated).sort((a, b) => MONSTERS[a]!.name.localeCompare(MONSTERS[b]!.name));
+  // (1.3.7: every monster of the version, also the static ones: they hold nothing, but their size can be set)
+  order = monsterIdsOf("fantastic").filter((id) => monsterInfo[String(id)] !== undefined).sort((a, b) => MONSTERS[a]!.name.localeCompare(MONSTERS[b]!.name));
   $<HTMLSelectElement>("pick").innerHTML = order.map((id) => `<option value="${id}">${MONSTERS[id]!.name} (${id})</option>`).join("");
   fillItems();
 
@@ -822,6 +858,12 @@ function wire(): void {
       fillPanel();
     });
   $("item").addEventListener("change", (e) => void chooseItem(activeHand, (e.target as HTMLSelectElement).value || null));
+  $("mscale").addEventListener("input", (e) => setMonsterSize(Number((e.target as HTMLInputElement).value), true));
+  $("mscale-n").addEventListener("input", (e) => {
+    const v = Number((e.target as HTMLInputElement).value);
+    if (Number.isFinite(v) && v >= SCALE_MIN) setMonsterSize(v, false);
+  });
+  $("mscale-table").addEventListener("click", () => setMonsterSize(scaleTable, false));
   const num = (id: string, fn: (v: number) => void): void =>
     $(id).addEventListener("input", (e) => {
       const v = Number((e.target as HTMLInputElement).value);
@@ -957,8 +999,9 @@ async function reset(): Promise<void> {
   if (busy) return;
   busy = true;
   try {
-    const entry = JSON.parse(baseline) as HandGrips;
+    const entry = JSON.parse(baseline) as MonsterGrips;
     states = { right: stateOf(entry.right ?? null), left: stateOf(entry.left ?? null) };
+    scaleNow = entry.scale ?? scaleTable;
     await rebuild();
     fillPanel();
   } finally {

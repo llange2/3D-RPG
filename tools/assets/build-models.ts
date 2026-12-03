@@ -1223,6 +1223,16 @@ if (process.argv[1]?.endsWith("build-models.ts")) {
       const built = await buildFantasticMonsters(profile, new Set(monsterArg === "all" ? Object.keys({ ...FANTASTIC_REPLACEMENT_MODELS, ...FANTASTIC_MONSTER_MODELS }).map(Number) : monsterArg.split(",").map(Number)));
       const file = join(OUT, PROFILES[profile].monsterRegistry);
       const previous = existsSync(file) ? (JSON.parse(readFileSync(file, "utf-8")) as Record<string, MonsterModel>) : {};
+      // (`all` is the whole table: a monster that left it (1.3.7: the Mummy King went back to Classic's model) loses its entry and its file, or the pack would keep drawing it)
+      if (monsterArg === "all") {
+        for (const [id, m] of Object.entries(previous)) {
+          if (id in built) continue;
+          delete previous[id];
+          const stale = join(OUT, m.file);
+          if (existsSync(stale)) unlinkSync(stale);
+          console.log(`  removed stale monster ${id}`);
+        }
+      }
       ensureDir(file);
       writeFileSync(file, JSON.stringify({ ...previous, ...built }, null, 1));
       for (const [id, m] of Object.entries(built)) console.log(`monster ${id}: ${m.tris} tris ${Math.round(m.bytes / 1024)} KB ${m.animated ? "animated" : "static"} bounds ${m.bounds.map((v) => Math.round(v * 100) / 100).join(",")}`);

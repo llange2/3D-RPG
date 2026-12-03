@@ -68,7 +68,8 @@ describe("release 1.3.4", () => {
     expect(packMonsters["38"]!.weapon).toBe("wpn_skull_staff");
     expect(packMonsters["34"]!.weapon).toBe("wpn_saphire_sword");
     expect(packMonsters["42"]!.weapon).toBe("wpn_devil_dagger");
-    for (const id of ["34", "38", "39", "42"]) expect(packMonsters[id]!.grips?.["right"], id).toBeDefined();
+    // (1.3.7: the Mad Dwarf (39) is the Bone Dog, a dog without hands, and has no grip)
+    for (const id of ["34", "38", "42"]) expect(packMonsters[id]!.grips?.["right"], id).toBeDefined();
     // (Classic's monsters hold what the old table gives them)
     expect(json<Record<string, Monster>>("public", "assets", "models.monsters.original.json")["38"]!.weapon).toBeUndefined();
   });
