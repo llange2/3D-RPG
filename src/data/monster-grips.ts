@@ -22,9 +22,15 @@ export type Hand = "right" | "left";
 /** `null` is a hand that holds nothing; an absent hand holds what it always held. */
 export type HandGrips = Partial<Record<Hand, GripSlot | null>>;
 
+/**
+ * What the editor saves for one monster: the hands and (1.3.7) `scale`, the size the monster is drawn at, in place of the table's (`info.scale` of the registry with the size factors of `render/monsters.ts`).
+ * Absent means the table's size. The items sit in the hand joints and grow with the monster, so a grip stays right when the size changes.
+ */
+export type MonsterGrips = HandGrips & { scale?: number };
+
 export interface MonsterGripFile {
   version: 1;
-  monsters: Record<string, HandGrips>;
+  monsters: Record<string, MonsterGrips>;
 }
 
 /** The unit of a joint in centimetres: the Mixamo rigs count in metres, the old skeletons in centimetres. */
@@ -44,6 +50,11 @@ export function setMonsterGrips(next: MonsterGripFile): void {
 /** The saved grip of a hand: undefined when nothing is saved (the monster holds what it always did), null when the hand is empty. */
 export function savedGrip(defId: number, hand: Hand): GripSlot | null | undefined {
   return current.monsters[String(defId)]?.[hand];
+}
+
+/** The size the editor saved for a monster: undefined when it is drawn at the table's size. */
+export function savedScale(defId: number): number | undefined {
+  return current.monsters[String(defId)]?.scale;
 }
 
 /** The file's text: two-space indent, the number lists of a slot on one line, ids ascending (the editor and the seed script write it, so a diff shows only what changed). */
