@@ -89,12 +89,13 @@ describe("monster models, barrel and grip editor of 1.3.6 (second batch)", () =>
     expect(page).toContain('id="monster-reset"');
   });
 
-  it("keeps the camera and the monster's pose when the next monster opens", () => {
+  it("keeps the camera, but not the monster's turn, when the next monster opens", () => {
     const editor = read("src", "editor", "grip-editor.ts");
     // the camera is framed once, for the first monster
     expect(editor.match(/frameCamera\(\);/g)).toHaveLength(1);
     expect(editor).toContain("if (!framed)");
-    // every build of the monster goes through `addMonster`, which puts the user's pose back
+    // every build of the monster goes through `addMonster`, which puts the user's pose back; opening another monster clears the pose (1.3.7: the Bog Toad's turn went to the Bone Dog)
+    expect(editor).toContain("if (id !== monsterId || how === \"standard\")");
     expect(editor.match(/monsters\.add\(/g)).toHaveLength(1);
   });
 });

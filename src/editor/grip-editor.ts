@@ -226,6 +226,8 @@ function floorKind(id: number): FloorKind {
   return def?.terrain === "water" ? "water" : isRobot(id) ? "cyber" : "dungeon";
 }
 const FLOOR_NAME: Record<FloorKind, string> = { dungeon: "Dungeon", cyber: "Raumschiff", water: "Wasser" };
+/** An odd number of cells wide, so that the origin, where the monster stands, is the middle of a cell and not a joint between four, as in the game (a monster stands in the middle of its cell). */
+const FLOOR_SIZE = CELL_SIZE * 5;
 let floorMaterial!: StandardMaterial;
 let textures!: TextureCache;
 /** Puts the floor of the monster's kind under it. */
@@ -235,7 +237,7 @@ function setFloor(id: number): void {
   const file = kind === "water" ? "tex/tex_water.webp" : `tex/${theme.floor}.webp`;
   const tex = textures.get(file);
   // one cell (CELL_SIZE) of the game shows the picture once (the water's picture runs over two cells)
-  const repeat = (kind === "water" ? 14 / (CELL_SIZE * 2) : 14 / CELL_SIZE);
+  const repeat = kind === "water" ? FLOOR_SIZE / (CELL_SIZE * 2) : FLOOR_SIZE / CELL_SIZE;
   tex.uScale = repeat;
   tex.vScale = repeat;
   floorMaterial.diffuseTexture = tex;
@@ -606,6 +608,11 @@ function fitSlot(hand: Hand, item: string): HandState {
 async function open(id: number, how: "saved" | "standard" = "saved"): Promise<void> {
   busy = true;
   try {
+    // (the turn and the place a monster was given are its own: the next one, and the same one opened again, stands as the game puts it, facing +z in the middle of its cell, 1.3.7)
+    if (id !== monsterId || how === "standard") {
+      monsterPose.position.setAll(0);
+      monsterPose.rotation.copyFrom(Quaternion.Identity());
+    }
     monsterId = id;
     const entry = how === "saved" ? saved.monsters[String(id)] : undefined;
     status = entry ? "saved" : "default";
@@ -869,7 +876,7 @@ async function main(): Promise<void> {
   camera.lowerRadiusLimit = 0.4;
   camera.attachControl(canvas, true);
   scene.activeCamera = camera;
-  const ground = CreateGround("edit-ground", { width: 14, height: 14 }, scene);
+  const ground = CreateGround("edit-ground", { width: FLOOR_SIZE, height: FLOOR_SIZE }, scene);
   const gm = new StandardMaterial("edit-ground", scene);
   gm.diffuseColor = new Color3(0.2, 0.21, 0.25);
   gm.specularColor = Color3.Black();

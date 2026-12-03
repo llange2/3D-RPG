@@ -172,6 +172,16 @@ try {
     await page.click("#d-discard");
     await sleep(2500);
     console.log("next monster:", await feet());
+    // a turn given to one monster does not follow to the next one (1.3.7: the Bog Toad's turn went to the Bone Dog)
+    await page.click("#frame-monster");
+    await page.click("#mode-rotate");
+    const turn = () => page.evaluate(`(() => { const h = window.__grip.scene.getTransformNodeByName("monster:m"); const q = h.rotationQuaternion; return JSON.stringify({ who: document.getElementById("who").textContent, yawDeg: +(2 * Math.atan2(q.y, q.w) * 180 / Math.PI).toFixed(1), x: +h.position.x.toFixed(2), z: +h.position.z.toFixed(2) }); })()`);
+    await page.evaluate(`(() => { const g = window.__grip; const V = g.proxy.position.constructor; const Q = g.proxy.rotationQuaternion.constructor; g.applyDrag("rotate", () => { g.proxy.rotationQuaternion.copyFrom(Q.RotationAxis(new V(0, 1, 0), Math.PI / 2).multiply(g.proxy.rotationQuaternion)); }); })()`);
+    console.log("turned:", await turn());
+    // (a turn is a view setting: it does not make the page dirty, so no dialog asks)
+    void page.evaluate(`window.__grip.open(${ids[2]})`);
+    await sleep(2800);
+    console.log("next monster after a turn (must face 0):", await turn());
     // the party view: a switch; on, nothing moves the view
     await page.click("label.switch");
     const view = () => page.evaluate(`JSON.stringify({ on: document.getElementById("party").checked, alpha: +window.__grip.camera.alpha.toFixed(3), beta: +window.__grip.camera.beta.toFixed(3), radius: +window.__grip.camera.radius.toFixed(3), fov: +window.__grip.camera.fov.toFixed(2) })`);
