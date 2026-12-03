@@ -80,9 +80,19 @@ describe("monster models, barrel and grip editor of 1.3.6 (second batch)", () =>
     expect(read("src", "render", "engine.ts")).toContain("camera.fov = 1.15");
     expect(read("src", "game", "player.ts")).toContain("EYE_HEIGHT = 1.7");
     expect(read("src", "render", "interiorMesher.ts")).toContain("CELL_SIZE = 3");
-    // the monster's axes are the gizmo's own frame, and the X key goes through all three
+    // the "Monster" axes put the gizmo on the monster itself (1.3.7), and the X key goes through all three
     expect(editor).toContain('"monster"');
-    expect(editor).toContain("function monsterFrame()");
+    expect(editor).toContain("function applyMonsterPose()");
     expect(editor).toContain("FRAMES.indexOf(frame) + 1");
+    expect(page).toContain('id="monster-reset"');
+  });
+
+  it("keeps the camera and the monster's pose when the next monster opens", () => {
+    const editor = read("src", "editor", "grip-editor.ts");
+    // the camera is framed once, for the first monster
+    expect(editor.match(/frameCamera\(\);/g)).toHaveLength(1);
+    expect(editor).toContain("if (!framed)");
+    // every build of the monster goes through `addMonster`, which puts the user's pose back
+    expect(editor.match(/monsters\.add\(/g)).toHaveLength(1);
   });
 });

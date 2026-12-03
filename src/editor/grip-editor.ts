@@ -66,10 +66,17 @@ let baseline = "";
 let status: Status = "default";
 let activeHand: Hand = "right";
 let mode: "move" | "rotate" | "off" = "move";
-/** The axes of the gizmo: the world's, the hand joint's or the monster's own (1.3.6: its side, its height and the way its body faces, see `monsterFrame`). */
+/**
+ * What the gizmo works on: the item, in the world's axes or the hand joint's, or (1.3.7) "monster": the monster itself, so that it can be lined up by hand (to look at a grip from the side it is
+ * meant to be seen from). The monster's pose is a view setting, not part of the grips: it is never saved, and it stays when the next monster opens, like the camera.
+ */
 type Frame = "world" | "hand" | "monster";
 const FRAMES: readonly Frame[] = ["world", "hand", "monster"];
 let frame: Frame = "world";
+/** Where the user has put the monster (its holder's place and turn, the world's axes); every monster that opens takes it over. */
+const monsterPose = { position: Vector3.Zero(), rotation: Quaternion.Identity() };
+/** The camera is set up for the first monster only: switching monsters keeps the view (the party view in particular), or no row of monsters could be checked from one place. */
+let framed = false;
 let pivot: "item" | "hand" = "item";
 let order: number[] = [];
 let monsters!: MonsterRenderer;
@@ -149,12 +156,32 @@ function readState(hand: Hand, item: string | null): HandState {
 async function rebuild(): Promise<void> {
   const prev = currentClip();
   setMonsterGrips(previewFile());
-  monsters.clear();
-  monsters.keepBowDrawn = true;
-  await monsters.add(UID, monsterId, 0, 0, 0);
+  await addMonster(monsterId);
   if (prev) selectClip(prev.name, prev.paused, prev.progress);
   fillClips();
 }
+
+const monsterHolder = (): TransformNode | null => scene.getTransformNodeByName(`monster:${UID}`);
+
+/** Puts the user's pose on the monster that is on the screen (a fresh holder stands at the origin, facing +z). */
+function applyMonsterPose(): void {
+  const holder = monsterHolder();
+  if (!holder) return;
+  holder.position.copyFrom(monsterPose.position);
+  holder.rotationQuaternion = monsterPose.rotation.clone();
+}
+
+/** Builds the monster again (a new one, another one, or a new item in its hand) and keeps it where the user put it. */
+async function addMonster(id: number): Promise<void> {
+  monsters.clear();
+  monsters.keepBowDrawn = true;
+  await monsters.add(UID, id, 0, 0, 0);
+  applyMonsterPose();
+  bodyMid = null;
+}
+
+/** The height of the monster's middle, where its gizmo sits (the feet are under the ground plane's reach and hide it); measured when it is first needed. */
+let bodyMid: number | null = null;
 
 /**
  * The view the party has of a monster in the game (1.3.6): the eye at `EYE_HEIGHT` over the floor, looking level at the monster from the next cell (`CELL_SIZE` away) with the game camera's field of view.
@@ -168,12 +195,27 @@ function partyView(): void {
   camera.fov = GAME_FOV;
 }
 
-function frameCamera(): void {
-  // the drawn body, items left out (the registry's bounds are in the model's own units: the old skeletons' are a hundredth of what they show)
-  const holder = scene.getTransformNodeByName(`monster:${UID}`);
+/** The drawn body's height and the height of its middle over the holder's origin, items left out (the registry's bounds are in the model's own units: the old skeletons' are a hundredth of what they show). */
+function bodyExtent(): { height: number; mid: number } {
+  const holder = monsterHolder();
+  // (measured with the holder upright at the origin: a pose the user gave it would shift the numbers)
+  const keep = holder ? { p: holder.position.clone(), q: holder.rotationQuaternion?.clone() ?? null } : null;
+  if (holder && keep) {
+    holder.position.setAll(0);
+    holder.rotationQuaternion = Quaternion.Identity();
+  }
   const box = holder?.getHierarchyBoundingVectors(true, (m) => !m.name.startsWith(hit("left:")) && !m.name.startsWith(hit("right:")));
-  const height = box && box.max.y - box.min.y > 0.2 ? box.max.y - box.min.y : 1.8;
-  camera.target = new Vector3(0, box && box.max.y - box.min.y > 0.2 ? (box.min.y + box.max.y) / 2 : height / 2, 0);
+  if (holder && keep) {
+    holder.position.copyFrom(keep.p);
+    holder.rotationQuaternion = keep.q;
+  }
+  const ok = box !== undefined && box.max.y - box.min.y > 0.2;
+  return ok ? { height: box.max.y - box.min.y, mid: (box.min.y + box.max.y) / 2 } : { height: 1.8, mid: 0.9 };
+}
+
+function frameCamera(): void {
+  const { height, mid } = bodyExtent();
+  camera.target = new Vector3(0, mid, 0);
   camera.radius = Math.max(3, height * 2.4);
 }
 
@@ -234,6 +276,8 @@ let posGizmo!: PositionGizmo;
 let rotGizmo!: RotationGizmo;
 interface Drag {
   kind: "move" | "rotate";
+  /** What the drag works on: the item in `hand`, or the monster's holder (`item` is then the holder's world matrix). */
+  target: "item" | "monster";
   hand: Hand;
   item: Matrix;
   joint: Matrix;
@@ -256,48 +300,48 @@ function jointFrame(joint: TransformNode): Quaternion {
   return Quaternion.FromRotationMatrix(out);
 }
 
-/**
- * The monster's own axes as a turn about the vertical axis: the way its body faces now (the pelvis's +z, so a clip that turns the body, an attack or a shot, turns the axes with it), its height and its side.
- * The lean of the body is left out, so that "up" stays straight up. A model without a pelvis joint (or one bent over) keeps the turn of its holder (the editor's holder never turns: the world's axes).
- */
-function monsterFrame(): Quaternion {
-  const holder = scene.getTransformNodeByName(`monster:${UID}`);
-  const base = holder ? Quaternion.FromEulerAngles(0, holder.rotation.y, 0) : Quaternion.Identity();
-  const hips = scene.getNodeByName(hit("mixamorig:Hips")) ?? scene.getNodeByName(hit("Hips"));
-  if (!hips) return base;
-  const forward = hips.computeWorldMatrix(true).getRow(2)!.toVector3();
-  return Math.hypot(forward.x, forward.z) < 0.3 ? base : Quaternion.RotationAxis(Vector3.Up(), Math.atan2(forward.x, forward.z));
-}
-
 function syncProxy(): void {
   const joint = jointOf(activeHand);
   const m = itemMeshes(activeHand)[0];
-  const attach = mode !== "off" && joint && m && states[activeHand].item !== null ? proxy : null;
+  const holder = monsterHolder();
+  const onMonster = frame === "monster";
+  // ("Monster" axes: the gizmo works on the monster itself, whatever it holds)
+  const attach = mode === "off" ? null : onMonster ? (holder ? proxy : null) : joint && m && states[activeHand].item !== null ? proxy : null;
   posGizmo.attachedNode = mode === "move" ? attach : null;
   rotGizmo.attachedNode = mode === "rotate" ? attach : null;
-  if (!attach || !joint || !m) return;
-  proxy.position.copyFrom(m.computeWorldMatrix(true).getTranslation());
-  proxy.rotationQuaternion!.copyFrom(frame === "hand" ? jointFrame(joint) : frame === "monster" ? monsterFrame() : Quaternion.Identity());
+  if (!attach) return;
+  if (onMonster && holder) {
+    bodyMid ??= bodyExtent().mid;
+    // (in the middle of the body, so that the arrows are not inside the floor; the turn is about the holder's origin, `beginDrag`)
+    proxy.position.copyFrom(holder.position).addInPlace(new Vector3(0, bodyMid, 0));
+    proxy.rotationQuaternion!.copyFrom(Quaternion.Identity());
+  } else if (joint && m) {
+    proxy.position.copyFrom(m.computeWorldMatrix(true).getTranslation());
+    proxy.rotationQuaternion!.copyFrom(frame === "hand" ? jointFrame(joint) : Quaternion.Identity());
+  }
 }
 
 function beginDrag(kind: "move" | "rotate"): void {
+  const onMonster = frame === "monster";
+  const holder = monsterHolder();
   const joint = jointOf(activeHand);
-  const m = itemMeshes(activeHand)[0];
-  if (!joint || !m) return;
+  const m = onMonster ? holder : itemMeshes(activeHand)[0];
+  if (!m || (!onMonster && !joint)) return;
   const itemWorld = m.computeWorldMatrix(true).clone();
-  const jointWorld = joint.computeWorldMatrix(true).clone();
-  const unit = unitOf(joint);
-  // the animation stands still while the item is moved, or the hand would run away from under the drag
-  const playing = clipGroups().find((g) => g.isPlaying);
+  const jointWorld = joint ? joint.computeWorldMatrix(true).clone() : Matrix.Identity();
+  const unit = joint ? unitOf(joint) : 1;
+  // the animation stands still while the item is moved, or the hand would run away from under the drag (the monster's own drag leaves it running)
+  const playing = onMonster ? undefined : clipGroups().find((g) => g.isPlaying);
   playing?.pause();
   drag = {
     kind,
+    target: onMonster ? "monster" : "item",
     hand: activeHand,
     item: itemWorld,
     joint: jointWorld,
     start: proxy.position.clone(),
     startRot: proxy.rotationQuaternion!.clone(),
-    pivot: pivot === "item" ? itemWorld.getTranslation() : Vector3.TransformCoordinates(new Vector3(0, PALM_CM * unit, 0), jointWorld),
+    pivot: onMonster || pivot === "item" ? itemWorld.getTranslation() : Vector3.TransformCoordinates(new Vector3(0, PALM_CM * unit, 0), jointWorld),
     resume: playing !== undefined,
   };
 }
@@ -306,6 +350,11 @@ function endDrag(): void {
   if (drag?.resume) clipGroups().find((g) => g.isStarted)?.play(true);
   drag = null;
   refreshStatus();
+  refreshMonsterReset();
+}
+
+function refreshMonsterReset(): void {
+  $<HTMLButtonElement>("monster-reset").disabled = monsterPose.position.lengthSquared() < 1e-8 && Quaternion.Dot(monsterPose.rotation, Quaternion.Identity()) > 0.999999;
 }
 
 /** Moves the item's world matrix by what the gizmo did to the proxy since the drag began, and stores it in the joint's frame. */
@@ -322,6 +371,18 @@ function applyDrag(d: Drag): void {
     const delta = Matrix.Invert(r0).multiply(r1);
     const p = d.pivot;
     world = world.multiply(Matrix.Translation(-p.x, -p.y, -p.z)).multiply(delta).multiply(Matrix.Translation(p.x, p.y, p.z));
+  }
+  if (d.target === "monster") {
+    // the holder has no parent: its world matrix is its own; the scale stays as the renderer set it
+    const holder = monsterHolder();
+    if (!holder) return;
+    const pos = new Vector3();
+    const q = new Quaternion();
+    world.decompose(new Vector3(), q, pos);
+    monsterPose.position.copyFrom(pos);
+    monsterPose.rotation.copyFrom(q.normalize());
+    applyMonsterPose();
+    return;
   }
   const local = world.multiply(Matrix.Invert(d.joint));
   const q = new Quaternion();
@@ -384,6 +445,9 @@ function fillPanel(): void {
   for (const id of ["size", "size-n", "px", "py", "pz", "rx", "ry", "rz", "reference", "auto"]) $<HTMLInputElement>(id).disabled = !enabled && id !== "auto";
   $<HTMLButtonElement>("auto").disabled = !joint || s.item === null;
   $<HTMLSelectElement>("item").disabled = !joint;
+  // (with the "Monster" axes the gizmo moves the monster: the pivot of an item does not apply, and the pose can be put back)
+  for (const id of ["pivot-item", "pivot-hand"]) $<HTMLButtonElement>(id).disabled = frame === "monster";
+  refreshMonsterReset();
   for (const [id, on] of [["mode-move", mode === "move"], ["mode-rotate", mode === "rotate"], ["mode-off", mode === "off"], ["frame-world", frame === "world"], ["frame-hand", frame === "hand"], ["frame-monster", frame === "monster"], ["pivot-item", pivot === "item"], ["pivot-hand", pivot === "hand"]] as const) $(id).className = on ? "on" : "";
   fillNumbers();
   fillEquipment();
@@ -415,9 +479,7 @@ async function open(id: number, how: "saved" | "standard" = "saved"): Promise<vo
     // what the renderer shows without the editor's entry (the old fit) or with it
     const shown = entry ? saved : { version: 1 as const, monsters: Object.fromEntries(Object.entries(saved.monsters).filter(([k]) => k !== String(id))) };
     setMonsterGrips(shown);
-    monsters.clear();
-    monsters.keepBowDrawn = true;
-    await monsters.add(UID, id, 0, 0, 0);
+    await addMonster(id);
     const next = emptyStates();
     for (const h of HANDS) {
       const item = monsters.heldItem(id, h);
@@ -442,7 +504,11 @@ async function open(id: number, how: "saved" | "standard" = "saved"): Promise<vo
     }
     baseline = serialize(states);
     if (!activeJoint()) activeHand = HANDS.find((h) => jointOf(h)) ?? "right";
-    frameCamera();
+    // (the first monster sets the camera up; after that the view stays, whichever monster comes)
+    if (!framed) {
+      frameCamera();
+      framed = true;
+    }
     fillClips();
     fillPanel();
     msg(monsterInfo[String(id)]?.animated ? "" : "Dieses Modell hat kein Skelett: es kann nichts halten.");
@@ -793,6 +859,12 @@ function wire(): void {
     frame = f;
     fillPanel();
   };
+  $("monster-reset").addEventListener("click", () => {
+    monsterPose.position.setAll(0);
+    monsterPose.rotation.copyFrom(Quaternion.Identity());
+    applyMonsterPose();
+    fillPanel();
+  });
   $("frame-world").addEventListener("click", () => setFrame("world"));
   $("frame-hand").addEventListener("click", () => setFrame("hand"));
   $("frame-monster").addEventListener("click", () => setFrame("monster"));
