@@ -19,10 +19,11 @@ describe("monster models of 2. 12. 2026", () => {
   const pack = json<Record<string, Monster>>("public", "assets-packs", "fantastic", "models.monsters.original.json");
   const names = json<Record<string, string>>("tools", "assets", "sources-packs", "fantastic", "names.json");
   const all = { ...FANTASTIC_REPLACEMENT_MODELS, ...FANTASTIC_MONSTER_MODELS };
-  const IDS = [4, 6, 15, 29, 31, 52, 58, 66, 68, 72, 75, 78, 87, 90, 96, 108, 112];
+  // (1.3.7: the Mummy King (87) is Classic's model again, see release137.test.ts)
+  const IDS = [4, 6, 15, 29, 31, 52, 58, 66, 68, 72, 75, 78, 90, 96, 108, 112];
   const STATIC = [52, 58];
 
-  it("has a source file, a table entry and a built model in the pack for each of the 17 monsters", () => {
+  it("has a source file, a table entry and a built model in the pack for each of the 16 monsters", () => {
     for (const id of IDS) {
       const entry = all[id]!;
       expect(entry, `monster ${id}`).toBeDefined();
@@ -35,7 +36,7 @@ describe("monster models of 2. 12. 2026", () => {
   });
 
   it("leaves Classic's models of the ten monsters that Fantastic Islands newly replaces alone", () => {
-    for (const id of [31, 52, 58, 66, 68, 72, 75, 78, 87, 90]) {
+    for (const id of [31, 52, 58, 66, 68, 72, 75, 78, 90]) {
       expect(FANTASTIC_REPLACEMENT_MODELS[id], `monster ${id}`).toBeDefined();
       const own = classic[String(id)];
       if (!own) continue;

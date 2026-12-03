@@ -21,6 +21,10 @@
       },
       "left": null
     },
+    "6": {
+      "right": null,
+      "left": null
+    },
     "8": {
       "right": {
         "item": "wpn_sword3",
@@ -133,13 +137,6 @@
       "right": null,
       "left": null
     },
-    "39": {
-      "right": {
-        "rotation": [0.8478, 0.3249, 0.4092, -0.0906],
-        "position": [4.16, -6.88, 8.93],
-        "size": 64
-      }
-    },
     "42": {
       "right": {
         "item": "wpn_devil_dagger",
@@ -160,12 +157,23 @@
       },
       "left": null
     },
+    "51": {
+      "right": {
+        "item": "wpn_hammer",
+        "rotation": [0.7129, 0.6822, 0.1224, 0.1073],
+        "position": [26.53, 13.8, 17.82],
+        "size": 98.5,
+        "reference": true
+      },
+      "left": null
+    },
     "53": {
       "right": {
         "item": "wpn_sword1",
-        "rotation": [-0.6964, -0.1228, -0.1228, 0.6964],
-        "position": [10.67, 15, -29.32],
-        "size": 97.5
+        "rotation": [0.5948, 0.653, 0.0926, 0.4597],
+        "position": [7.2, 21.62, 17.1],
+        "size": 82.5,
+        "reference": true
       },
       "left": null
     },
@@ -187,11 +195,27 @@
     "63": {
       "right": {
         "item": "wpn_dagger",
-        "rotation": [-0.6964, -0.1228, -0.1228, 0.6963],
-        "position": [15.6, 27.55, -12.48],
-        "size": 40
+        "rotation": [0.6428, 0.5694, 0.0933, 0.5038],
+        "position": [8.38, 7.43, 12.11],
+        "size": 57.82,
+        "reference": true
       },
       "left": null
+    },
+    "64": {
+      "right": {
+        "item": "wpn_sword1",
+        "rotation": [0.7353, 0.5302, 0.4221, 0.0036],
+        "position": [15.21, -3.17, 14.8],
+        "size": 71,
+        "reference": true
+      },
+      "left": {
+        "item": "wpn_shield1",
+        "rotation": [0.9727, 0.0856, -0.1783, -0.1213],
+        "position": [-1.87, 5.54, -7.11],
+        "size": 32
+      }
     },
     "66": {
       "right": {
@@ -201,6 +225,10 @@
         "size": 37,
         "reference": true
       },
+      "left": null
+    },
+    "71": {
+      "right": null,
       "left": null
     },
     "72": {
@@ -241,6 +269,14 @@
       },
       "left": null
     },
+    "90": {
+      "right": null,
+      "left": null
+    },
+    "93": {
+      "right": null,
+      "left": null
+    },
     "96": {
       "right": {
         "item": "wpn_scythe",
@@ -249,6 +285,10 @@
         "size": 57.5,
         "reference": true
       },
+      "left": null
+    },
+    "97": {
+      "right": null,
       "left": null
     },
     "98": {

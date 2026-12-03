@@ -57,9 +57,9 @@ describe("release 1.3.5", () => {
       expect(all[98]!.scale).toBeCloseTo(1.2 * 1.1, 3); // Ash Cultist, 10 % bigger
       expect(all[3]!.scale).toBeCloseTo(1.32 * 1.1, 3); // Black Knight
       expect(all[77]!.scale).toBeCloseTo(1.3 * 1.1, 3); // Curse Witch
-      expect(all[29]!.scale).toBeCloseTo(1.3 * 1.1, 3); // Ghoul
       expect(all[116]!.scale).toBeCloseTo(2.34 * 0.8, 3); // Void Horror, 20 % smaller
-      for (const id of [98, 3, 77, 29, 116]) expect(pack[String(id)]!.scale, `monster ${id}`).toBe(all[id]!.scale);
+      // (1.3.7: the Ghoul (29) is the Zombie Fox, an animal with a scale of its own)
+      for (const id of [98, 3, 77, 116]) expect(pack[String(id)]!.scale, `monster ${id}`).toBe(all[id]!.scale);
       // (Classic's Black Knight keeps its size)
       expect(classic["3"]!.scale).toBe(2.2);
     });

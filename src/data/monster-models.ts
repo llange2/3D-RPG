@@ -142,11 +142,14 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
   26: { file: "new:Blaze_Elemental", scale: 1.7 },
   // bug_fix_91 (1.3.2): four more of Classic's monsters get new figures in Fantastic Islands (the Ghoul, the Lich, the Mad Dwarf and the Serpent Prophet, Classic's Cult Leader; the user's files `.ignore/029_ghoul.glb`, `038_lich.glb`, `039_mad_dwarf.glb`, `081_serpent_prophet.glb`)
   // (1.3.5: 10 % bigger)
-  29: { file: "new:Ghoul", scale: 1.43, rotateY: 45 },
+  // (1.3.7: the Ghoul is the Zombie Fox, a new file of 3. 12. 2026, `.ignore/20261203_monster/029_Zombie_Fox.glb`)
+  // (a file with a rig and the clips of animals, mapped like the Rime Wolf's: the idle, the walk, the pounce as the attack, the death; it is half as long as the wolf's file, so the scale is higher)
+  29: { file: "new:Zombie_Fox", scale: 2.6, clips: { fox_mon_xiaohuli_01_idle: "Alert", fox_mon_xiaohuli_01_walk: "Walking", leopard_skill_feipu: "Left_Slash", wolf_dead: "Dead" }, groundIt: true },
   // (1.3.4: the Lich holds the user's skull staff, `wpn_skull_staff`, in the right fist)
   38: { file: "new:Lich", scale: 1.4, weapon: "wpn_skull_staff", grips: { right: { rotation: [0.8478, 0.3249, 0.4092, -0.0906], position: [0, 6, 0], scale: 0.8 } } },
   // (1.3.4: the user's `Hammer.glb`, held upright by the haft's lower end like the staffs; the old fit left the new hammer's head floating beside him)
-  39: { file: "new:Mad_Dwarf", scale: 1.0, grips: { right: { rotation: [0.8478, 0.3249, 0.4092, -0.0906], position: [4.16, -6.88, 8.93], scale: 0.64 } } },
+  // (1.3.7: the Mad Dwarf is the Bone Dog, `039_Bone_Dog.glb`)
+  39: { file: "new:Bone_Dog", scale: 2.8, clips: { cat_idle: "Alert", dog_walk: "Walking", leopard_skill_feipu: "Left_Slash", wolf_dead: "Dead" }, groundIt: true },
   // (1.3.5: the skull staff in place of the stick; the stick went to the Serpent Hypnotist)
   81: { file: "new:Serpent_Prophet", scale: 1.4, weapon: "wpn_skull_staff", grips: { right: { rotation: [0.8153, 0.4515, 0.2561, -0.2568], position: [0, 6, 0], scale: 0.8 } } },
   // 1.3.4 (30. 11. 2026, the user's files `.ignore/20261130_monster`; the numbers in their file names are partly wrong, the names are right: `040_Abyss_Kraken` is the Octobeast (50), `075_nightmarish_octopus` the
@@ -188,7 +191,6 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
   72: { file: "new:Troll", scale: 1.6 },
   75: { file: "new:Death_Vulture", scale: 1.6 },
   78: { file: "new:Wild_Fungus", scale: 1.2 },
-  87: { file: "new:Mummy_King", scale: 1.6, rotateY: 20 },
   90: { file: "new:Vampire_King", scale: 1.7, rotateY: 40 },
   // 1.3.6 (2. 12. 2026, `.ignore/20261202_monster_2`): five more of Classic's monsters get new figures in Fantastic Islands (the Ogre, the Orc Warrior, the Shadow Rogue, the Skeleton, the Elite Ninja); the files of 2, 3, 8, 18, 19, 26, 38,
   // 99 and 104 are new versions of figures that were already here. The scales start at those of the old models.
@@ -198,6 +200,9 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
   64: { file: "new:Skeleton", scale: 1.3 },
   // (the file has two attack clips with names of its own, a spin jump and a high kick: the kick is the attack the renderer plays)
   65: { file: "new:Elite_Ninja", scale: 1.3, clips: { Step_in_High_Kick: "Left_Slash" } },
+  // 1.3.7 (3. 12. 2026, `.ignore/20261203_monster`): the Priest of Moo and the Moo Master get new figures (the Cultist, the Cult Leader); the Mummy King (87) is Classic's again, his file of 1.3.6 is gone; the files of 29, 39 and 111 are new versions.
+  59: { file: "new:Cultist", scale: 1.3 },
+  86: { file: "new:Cult_Leader", scale: 1.5 },
 };
 
 export const USER_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>> = {
