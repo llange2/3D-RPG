@@ -26,7 +26,14 @@ export type HandGrips = Partial<Record<Hand, GripSlot | null>>;
  * What the editor saves for one monster: the hands and (1.3.7) `scale`, the size the monster is drawn at, in place of the table's (`info.scale` of the registry with the size factors of `render/monsters.ts`).
  * Absent means the table's size. The items sit in the hand joints and grow with the monster, so a grip stays right when the size changes.
  */
-export type MonsterGrips = HandGrips & { scale?: number };
+export type MonsterGrips = HandGrips & {
+  scale?: number;
+  /**
+   * 1.3.8: how far the body stands above (positive) or in (negative) the floor it stands on, in units of the monster at scale 1 (so it follows a change of `scale`). Relative to the floor of the place,
+   * not to the world's zero: the renderer adds it to the height the game gives the monster (the flat ground, the 3D ground's plateau, the water's surface), so it holds in every ground mode.
+   */
+  lift?: number;
+};
 
 export interface MonsterGripFile {
   version: 1;
@@ -55,6 +62,11 @@ export function savedGrip(defId: number, hand: Hand): GripSlot | null | undefine
 /** The size the editor saved for a monster: undefined when it is drawn at the table's size. */
 export function savedScale(defId: number): number | undefined {
   return current.monsters[String(defId)]?.scale;
+}
+
+/** The height over its floor the editor saved for a monster (units at scale 1, see `MonsterGrips.lift`): undefined when it stands as the renderer puts it. */
+export function savedLift(defId: number): number | undefined {
+  return current.monsters[String(defId)]?.lift;
 }
 
 /** The file's text: two-space indent, the number lists of a slot on one line, ids ascending (the editor and the seed script write it, so a diff shows only what changed). */

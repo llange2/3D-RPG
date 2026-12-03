@@ -17,7 +17,7 @@ import { MONSTERS } from "../data/tables";
 import type { BreathMouth } from "./breath";
 import { ACID_DRIPS, LAVA_DRIPS, SPARKLE_POINTS, type AuraBody } from "./monsterFx";
 import { activePackId } from "../assets/pack";
-import { savedGrip, savedScale, type GripSlot } from "../data/monster-grips";
+import { savedGrip, savedLift, savedScale, type GripSlot } from "../data/monster-grips";
 import { assetUrl, type MonsterModelInfo, type StaticModelInfo } from "./assets";
 import { GRIP_TWEAK, GRIP_Y, MIXAMO_GRIP, holdInHand, type Hand } from "./equipment";
 import { WATER_HEIGHT, usesTileModels } from "./heights";
@@ -71,6 +71,11 @@ export function tableMonsterScale(defId: number, infoScale: number): number {
 /** The size a monster is drawn at: the one the grip editor saved (Fantastic Islands only, like its grips) or the table's. */
 export function monsterScale(defId: number, infoScale: number): number {
   return (activePackId() === "fantastic" ? savedScale(defId) : undefined) ?? tableMonsterScale(defId, infoScale);
+}
+
+/** How far the grip editor lifted a monster over its floor, in world units at the size it is drawn at (Fantastic Islands only): the saved number is relative to the monster's size and to its floor. */
+export function monsterLift(defId: number, scale: number): number {
+  return (activePackId() === "fantastic" ? (savedLift(defId) ?? 0) : 0) * scale;
 }
 
 /**
@@ -369,7 +374,8 @@ export class MonsterRenderer {
         : hover !== undefined
           ? hover - ((info.bounds[1] + info.bounds[4]) / 2) * scale
           : -info.bounds[1] * scale - sunk;
-    holder.position.set(x, y + lift, z);
+    // (the editor's lift is relative to the floor the game chose for `y`: the plateau of the 3D ground, the water's surface, the flat ground)
+    holder.position.set(x, y + lift + monsterLift(defId, scale), z);
     const view: View = {
       uid,
       defId,

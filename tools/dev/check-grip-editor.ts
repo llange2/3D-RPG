@@ -151,6 +151,48 @@ try {
     await sleep(2500);
     console.log("file restored:", readFileSync(file, "utf8") === before);
   }
+  if (process.env.FLOOR) {
+    // 1.3.8: the floor of each kind of monster, the height that belongs to one monster only, and the fixed party view. FLOOR = ids, e.g. 50,93,22 (a sea monster, a land monster, a robot)
+    const feet = () => page.evaluate(`(() => { const g = window.__grip; const h = g.scene.getTransformNodeByName("monster:m"); const b = h.getHierarchyBoundingVectors(true, (m) => !m.name.startsWith("m:left:") && !m.name.startsWith("m:right:")); return JSON.stringify({ who: document.getElementById("who").textContent, floor: document.getElementById("floor-kind").textContent, holderY: +h.position.y.toFixed(3), lowestPoint: +b.min.y.toFixed(3), lift: document.getElementById("mlift-n").value }); })()`);
+    const ids = process.env.FLOOR.split(",");
+    for (const id of ids) {
+      await page.evaluate(`window.__grip.open(${id})`);
+      await sleep(2500);
+      console.log("floor:", await feet());
+      await page.screenshot({ path: join(outDir, `floor-${id}.png`) });
+    }
+    // a height set on one monster does not follow to the next one
+    await page.evaluate(`window.__grip.open(${ids[0]})`);
+    await sleep(2000);
+    await page.evaluate(`(() => { const el = document.getElementById("mlift-n"); el.value = "-0.4"; el.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+    await sleep(300);
+    console.log("lifted:", await feet());
+    void page.evaluate(`window.__grip.open(${ids[1]})`);
+    await sleep(400);
+    await page.click("#d-discard");
+    await sleep(2500);
+    console.log("next monster:", await feet());
+    // the party view: a switch; on, nothing moves the view
+    await page.click("label.switch");
+    const view = () => page.evaluate(`JSON.stringify({ on: document.getElementById("party").checked, alpha: +window.__grip.camera.alpha.toFixed(3), beta: +window.__grip.camera.beta.toFixed(3), radius: +window.__grip.camera.radius.toFixed(3), fov: +window.__grip.camera.fov.toFixed(2) })`);
+    console.log("party on:", await view());
+    await page.mouse.move(640, 380);
+    await page.mouse.down();
+    await page.mouse.move(760, 300, { steps: 6 });
+    await page.mouse.up();
+    await page.mouse.wheel({ deltaY: 400 });
+    await page.keyboard.press("ArrowUp");
+    await sleep(500);
+    console.log("party after drag, wheel and a key (must be the same):", await view());
+    await page.screenshot({ path: join(outDir, "party.png") });
+    await page.click("label.switch");
+    await page.mouse.move(640, 380);
+    await page.mouse.down();
+    await page.mouse.move(760, 300, { steps: 6 });
+    await page.mouse.up();
+    await sleep(400);
+    console.log("party off, after a drag (the view moves):", await view());
+  }
   if (process.env.NAV) {
     const who = () => page.evaluate(`document.getElementById("who").textContent + " | " + document.getElementById("badge").textContent + " | " + document.getElementById("count").textContent`);
     // an edit makes the page dirty: the next step asks first
