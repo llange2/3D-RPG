@@ -26,7 +26,7 @@ const CACHE_DIR = join(ROOT, ".cache", "fantastic", "models-original");
 const MONSTER_MODELS_FILE = join(ROOT, "src", "data", "monster-models.ts");
 const TSX = join(ROOT, "node_modules", "tsx", "dist", "cli.mjs");
 
-const KINDS = ["blade", "staff", "axe", "hammer", "scythe", "bow", "shield"];
+const KINDS = ["blade", "staff", "axe", "hammer", "scythe", "bow", "shield", "rifle"];
 const MAX_BYTES = 80 * 1024 * 1024;
 
 interface Item {

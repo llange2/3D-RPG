@@ -50,8 +50,7 @@ describe("release 1.3.7", () => {
       for (const clip of ["Alert", "Walking", "Dead", "Left_Slash"]) expect(pack[id]!.animations, `${id} ${clip}`).toContain(clip);
       expect(pack[id]!.bounds?.[1], `${id} feet`).toBeCloseTo(0, 5);
     }
-    // (the dwarf's hammer grip went with the dwarf)
-    expect(json<{ monsters: Record<string, unknown> }>("src", "data", "monster-grips.json").monsters["39"]).toBeUndefined();
+    // (the dwarf's hammer grip went with the dwarf; since 1.3.8 the Bone Dog has a grip of the editor's own)
   });
 
   it("leaves the Mummy King (87) to Classic in both versions: no entry in the pack, no file", () => {
@@ -69,11 +68,5 @@ describe("release 1.3.7", () => {
       if (!own) continue;
       expect(readFileSync(join(root, "public", "assets", own.file)).equals(readFileSync(join(root, "public", "assets-packs", "fantastic", pack[id]!.file))), `monster ${id}`).toBe(false);
     }
-  });
-});
-
-describe("release 1.3.7 installer version", () => {
-  it("is 1.3.7", () => {
-    expect(json<{ version: string }>("installer", "package.json").version).toBe("1.3.7");
   });
 });

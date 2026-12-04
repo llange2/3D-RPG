@@ -34,7 +34,7 @@ import { CELL_SIZE } from "../render/interiorMesher";
 import { fetchMergedJson, TextureCache, type MonsterModelInfo, type StaticModelInfo } from "../render/assets";
 import { WATER_HEIGHT } from "../render/heights";
 import { registryFile } from "../render/modelSet";
-import { MonsterRenderer, monsterLift, monsterScale, tableMonsterScale } from "../render/monsters";
+import { MonsterRenderer, monsterLift, monsterScale, tableBackOff, tableMonsterScale } from "../render/monsters";
 import { autoSlot } from "./auto-position";
 
 const UID = "m";
@@ -122,12 +122,20 @@ const SCALE_MIN = 0.1;
 const SCALE_MAX = 8;
 const LIFT_MAX = 10;
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
+/** How far the monster stands behind its cell: the depth of its place on the editor's floor (the party looks from +z). The side and the turn are only the view's and are not saved. */
+const backNow = (): number => -monsterPose.position.z;
+/** Puts the monster where a saved entry (or the table) has it: pushed back, in the middle sideways. */
+function setBack(back: number): void {
+  monsterPose.position.z = -back;
+}
 /** What would be saved for the monster on the screen: the hands and, if resized or lifted, the size and the height over the floor. */
 function entryNow(): MonsterGrips {
   return {
     ...entryOf(states),
     ...(Math.abs(scaleNow - scaleTable) > 0.0005 ? { scale: r3(scaleNow) } : {}),
     ...(Math.abs(liftNow) > 0.0005 ? { lift: r3(liftNow) } : {}),
+    // (how far it stands back from its cell: the depth of the view's place, `-z` is away from the party; saved when it differs from the table's, 0 included)
+    ...(Math.abs(backNow() - tableBackOff(monsterId)) > 0.0005 ? { back: r3(backNow()) } : {}),
   };
 }
 
@@ -441,7 +449,7 @@ function endDrag(): void {
 }
 
 function refreshMonsterReset(): void {
-  $<HTMLButtonElement>("monster-reset").disabled = monsterPose.position.lengthSquared() < 1e-8 && Quaternion.Dot(monsterPose.rotation, Quaternion.Identity()) > 0.999999 && Math.abs(liftNow) < 0.0005;
+  $<HTMLButtonElement>("monster-reset").disabled = Math.hypot(monsterPose.position.x, monsterPose.position.z + tableBackOff(monsterId)) < 1e-4 && Quaternion.Dot(monsterPose.rotation, Quaternion.Identity()) > 0.999999 && Math.abs(liftNow) < 0.0005;
 }
 
 /** Moves the item's world matrix by what the gizmo did to the proxy since the drag began, and stores it in the joint's frame. */
@@ -615,6 +623,8 @@ async function open(id: number, how: "saved" | "standard" = "saved"): Promise<vo
     }
     monsterId = id;
     const entry = how === "saved" ? saved.monsters[String(id)] : undefined;
+    // (a monster stands as far back as the game draws it: the saved number, else the table's; the editor does not run the renderer's own push)
+    setBack(entry?.back ?? tableBackOff(id));
     status = entry ? "saved" : "default";
     // what the renderer shows without the editor's entry (the old fit) or with it
     const shown = entry ? saved : { version: 1 as const, monsters: Object.fromEntries(Object.entries(saved.monsters).filter(([k]) => k !== String(id))) };
@@ -758,7 +768,7 @@ function fillEquipment(): void {
 
 /** The kind of item that a file name suggests. */
 function guessKind(name: string): string {
-  const table: [RegExp, string][] = [[/shield/, "shield"], [/bow/, "bow"], [/axe/, "axe"], [/hammer|mace/, "hammer"], [/scythe/, "scythe"], [/wand|staff|stick|rod/, "staff"], [/sword|blade|dagger|knife|saber|sabre/, "blade"]];
+  const table: [RegExp, string][] = [[/shield/, "shield"], [/rifle|musket|carbine|gun/, "rifle"], [/bow/, "bow"], [/axe/, "axe"], [/hammer|mace/, "hammer"], [/scythe/, "scythe"], [/wand|staff|stick|rod/, "staff"], [/sword|blade|dagger|knife|saber|sabre/, "blade"]];
   return table.find(([re]) => re.test(name.toLowerCase()))?.[1] ?? "blade";
 }
 
@@ -1020,6 +1030,7 @@ function wire(): void {
   };
   $("monster-reset").addEventListener("click", () => {
     monsterPose.position.setAll(0);
+    setBack(tableBackOff(monsterId));
     monsterPose.rotation.copyFrom(Quaternion.Identity());
     applyMonsterPose();
     setLift(0);
@@ -1122,6 +1133,7 @@ async function reset(): Promise<void> {
     states = { right: stateOf(entry.right ?? null), left: stateOf(entry.left ?? null) };
     scaleNow = entry.scale ?? scaleTable;
     liftNow = entry.lift ?? 0;
+    setBack(entry.back ?? tableBackOff(monsterId));
     await rebuild();
     fillPanel();
   } finally {

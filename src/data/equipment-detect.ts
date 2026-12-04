@@ -8,7 +8,7 @@
  */
 export type Vec3 = [number, number, number];
 
-export type DetectKind = "blade" | "staff" | "axe" | "hammer" | "scythe" | "bow" | "shield";
+export type DetectKind = "blade" | "staff" | "axe" | "hammer" | "scythe" | "bow" | "shield" | "rifle";
 
 export interface DetectedSocket {
   /** The point of the item that lies in the palm, in item units. */
@@ -22,6 +22,31 @@ export interface DetectedSocket {
 const BINS = 40;
 const r3 = (n: number): number => Math.round(n * 100) / 100 + 0;
 
+/**
+ * A rifle is long and thin at the muzzle, the stock at the other end is deeper: the tip points to the thinner end (the cross extent of the outer fifth at each end decides). It is carried at the middle
+ * of its length, the cross coordinates in the middle of the points there; the width axis is the one along which the rifle is deeper (the height of the stock), so that two rifles that lie differently in
+ * their files still agree once turned into the standard frame.
+ */
+function detectRifle(points: readonly Vec3[], lo: Vec3, hi: Vec3, axis: number, others: number[], unit: (a: number, sign: number) => Vec3): DetectedSocket {
+  const length = hi[axis]! - lo[axis]!;
+  const cross = (from: number, to: number): number => {
+    const q = points.filter((p) => p[axis]! >= from && p[axis]! <= to);
+    return q.length ? Math.max(...others.map((o) => Math.max(...q.map((p) => p[o]!)) - Math.min(...q.map((p) => p[o]!)))) : 0;
+  };
+  const nearLo = cross(lo[axis]!, lo[axis]! + length / 5);
+  const nearHi = cross(hi[axis]! - length / 5, hi[axis]!);
+  const tip = unit(axis, nearHi < nearLo ? 1 : -1);
+  const middle = points.filter((p) => Math.abs(p[axis]! - (lo[axis]! + hi[axis]!) / 2) <= length / 10);
+  const grip: Vec3 = [0, 0, 0];
+  grip[axis] = (lo[axis]! + hi[axis]!) / 2;
+  for (const o of others) {
+    const v = (middle.length ? middle : points).map((p) => p[o]!);
+    grip[o] = (Math.min(...v) + Math.max(...v)) / 2;
+  }
+  const deep = others.map((o) => hi[o]! - lo[o]!);
+  return { grip: [r3(grip[0]!), r3(grip[1]!), r3(grip[2]!)], tip, width: unit(deep[1]! > deep[0]! * 1.0001 ? others[1]! : others[0]!, 1) };
+}
+
 export function detectSocket(points: readonly Vec3[], kind: DetectKind): DetectedSocket {
   const lo: Vec3 = [Infinity, Infinity, Infinity];
   const hi: Vec3 = [-Infinity, -Infinity, -Infinity];
@@ -34,6 +59,7 @@ export function detectSocket(points: readonly Vec3[], kind: DetectKind): Detecte
   const others = [0, 1, 2].filter((a) => a !== axis);
   const unit = (a: number, sign: number): Vec3 => [a === 0 ? sign : 0, a === 1 ? sign : 0, a === 2 ? sign : 0];
   if (kind === "bow" || kind === "shield") return { grip: [0, 0, 0], tip: unit(axis, 1), width: unit(others[0]!, 1) };
+  if (kind === "rifle") return detectRifle(points, lo, hi, axis, others, unit);
 
   const length = ext[axis]!;
   const bin = (p: Vec3): number => Math.min(BINS - 1, Math.floor(((p[axis]! - lo[axis]!) / length) * BINS));

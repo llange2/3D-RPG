@@ -6,7 +6,7 @@ import { FANTASTIC_MONSTER_MODELS, FANTASTIC_REPLACEMENT_MODELS, USER_MONSTER_MO
 import { itemsText, keyOf } from "../../tools/dev/equipment-route";
 
 const text = (file: string): string => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
-const KIND_NAMES = ["blade", "staff", "axe", "hammer", "scythe", "bow", "shield"];
+const KIND_NAMES = ["blade", "staff", "axe", "hammer", "scythe", "bow", "shield", "rifle"];
 
 describe("Fantastic Islands' own equipment list (pack-equipment.json, written by the grip editor)", () => {
   it("is the list of the pack's weapons, every one with a known kind and a source file", () => {

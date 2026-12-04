@@ -853,6 +853,14 @@ const PACK_STATIC_OVERRIDES: Record<string, Record<string, Partial<ModelSpec>>> 
     // (the hilt of the new sword is thin from -0.84 to -0.30 and its middle, where the fist lies, is at -0.58, that of the old one at -0.87: moved down by the difference, every grip made for the old sword
     // (Orc Warrior, Skeleton, Troll, the Hexed Jester's) puts the fist on the new hilt as well)
     wpn_sword1: { source: "new:Sword_1.glb", fitLength: 1.9, shiftY: -0.29 },
+    // 1.3.8 (4. 12. 2026, `.ignore/Fantastic_Islands_Town_*`): the town in marble. The wall piece is 0.68 x 0.70 x 0.08 (the old one 0.95 x 0.95): the views stretch a piece to the cell's width and the wall's height by its
+    // bounds, so the size needs no fix. The files have no floor slab to drop (`drop: []` replaces the old files' "Cube"); the broken wall lies where the old one did (the same bounds), the door frame fills the
+    // same 3 x 3 x 0.4 box as `frame_city` (the user's `Brittle_Marble_Citywall`: a frame with an opening of 1.2 x 1.6, not a slab), and the column is 1.90 high against the old 2.0, grown to 2.0 (the town sets
+    // the height of its columns by the model's height).
+    blk_city_wall: { source: "new:Town_Marble_Citywall.glb", maxTris: 2600, drop: [] },
+    blk_city_cracked: { source: "new:Town_Marble_Citywall_broken.glb", maxTris: 600, drop: [] },
+    frame_city: { source: "new:Town_Brittle_Marble_Citywall.glb", maxTris: 300, texSize: 1024, drop: [] },
+    blk_city_pillar: { source: "new:Town_Column.glb", scale: 1.05 },
   },
 };
 
@@ -1203,7 +1211,8 @@ export async function buildFantasticMonsters(profile: ModelProfile = "original",
 
 export async function buildAllModels(only?: string, profile: ModelProfile = "original"): Promise<Record<string, ModelInfo>> {
   const registry: Record<string, ModelInfo> = {};
-  const specs = STATIC_MODELS.filter((s) => !only || s.key.startsWith(only));
+  // (a pack's overrides of a static model's source: the table above stays Classic's)
+  const specs = STATIC_MODELS.filter((s) => !only || s.key.startsWith(only)).map((s) => (PACK ? { ...s, ...PACK_STATIC_OVERRIDES[PACK]?.[s.key] } : s));
   await pool(specs, 3, async (spec) => {
     const info = await buildModel(spec, profile);
     if (info) registry[spec.key] = info;

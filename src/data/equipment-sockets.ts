@@ -9,7 +9,7 @@ import { PACK_EQUIPMENT } from "./equipment";
  * The models do not agree about their own axes: the blade of the Paladin's sword points to +y, that of the dark sword, the sapphire sword and the dagger to -y, and the guards lie along x or z. So a grip
  * is never copied from one item to another as it is; it is turned into the standard frame first (`tip` becomes +y, `width` +x) and back into the frame of the item that gets it.
  */
-export type ItemKind = "blade" | "staff" | "axe" | "hammer" | "scythe" | "bow" | "shield";
+export type ItemKind = "blade" | "staff" | "axe" | "hammer" | "scythe" | "bow" | "shield" | "rifle";
 
 export interface Socket {
   kind: ItemKind;
