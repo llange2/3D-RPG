@@ -92,7 +92,7 @@
  "ci_27": {
   "file": "models-original/ci_27.glb",
   "tris": 10246,
-  "bytes": 1021208,
+  "bytes": 1828908,
   "bounds": [
    -0.585723927617073,
    -0.8086068451404571,
@@ -105,7 +105,7 @@
   "groundTop": -0.7,
   "surface": -0.6475,
   "fromObj": false,
-  "mean": 0.715
+  "mean": 0.359
  },
  "ci_34": {
   "file": "models-original/ci_34.glb",
@@ -232,5 +232,95 @@
   "surface": 0.89,
   "fromObj": false,
   "mean": 0.192
+ },
+ "wpn_laser_rifle": {
+  "file": "models-original/wpn_laser_rifle.glb",
+  "tris": 2078,
+  "bytes": 1000920,
+  "bounds": [
+   -0.948520849943161,
+   -0.23651998391374945,
+   -0.07363783686421811,
+   0.9514452084898949,
+   0.23554519277065994,
+   0.07363783686421811
+  ],
+  "animations": [],
+  "groundTop": -0.15,
+  "surface": 0.1825,
+  "fromObj": false,
+  "mean": 0.197
+ },
+ "blk_city_wall": {
+  "file": "models-original/blk_city_wall.glb",
+  "tris": 2574,
+  "bytes": 1408480,
+  "bounds": [
+   -0.33961963653564453,
+   -0.3498985469341278,
+   -0.04221710190176964,
+   0.33961963653564453,
+   0.3498985469341278,
+   0.03858458995819092
+  ],
+  "animations": [],
+  "groundTop": -0.05,
+  "surface": 0.095,
+  "fromObj": false,
+  "mean": 0.691
+ },
+ "blk_city_cracked": {
+  "file": "models-original/blk_city_cracked.glb",
+  "tris": 152,
+  "bytes": 72736,
+  "bounds": [
+   -1.5454110503196716,
+   -0.024893455141380038,
+   -1.5000001870757156,
+   -1.245410978794098,
+   2.975257316316689,
+   1.5000010065529756
+  ],
+  "animations": [],
+  "groundTop": 3,
+  "surface": 2.975,
+  "fromObj": false,
+  "mean": 0.858
+ },
+ "frame_city": {
+  "file": "models-original/frame_city.glb",
+  "tris": 28,
+  "bytes": 48904,
+  "bounds": [
+   -1.5,
+   0,
+   -0.20000000298023224,
+   1.5,
+   3,
+   0.20000000298023224
+  ],
+  "animations": [],
+  "groundTop": 3,
+  "surface": 3,
+  "fromObj": false,
+  "mean": 0.874
+ },
+ "blk_city_pillar": {
+  "file": "models-original/blk_city_pillar.glb",
+  "tris": 4944,
+  "bytes": 1383896,
+  "bounds": [
+   -0.2691225752234459,
+   -0.9995388776063919,
+   -0.26920321583747864,
+   0.26909979432821274,
+   0.9994242846965791,
+   0.26949448585510255
+  ],
+  "animations": [],
+  "groundTop": -0.9,
+  "surface": 0.9975,
+  "fromObj": false,
+  "mean": 0.678
  }
 }

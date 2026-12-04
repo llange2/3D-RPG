@@ -1417,6 +1417,32 @@
   "scale": 1,
   "y": 0
  },
+ "69": {
+  "file": "models-original/monster_69.glb",
+  "tris": 10044,
+  "bytes": 1544064,
+  "bounds": [
+   -1.0264198780059814,
+   -1.4440948437055567e-9,
+   -0.23763024806976318,
+   1.0264198780059814,
+   1.899999976158142,
+   0.237630233168602
+  ],
+  "animations": [
+   "Running",
+   "Walking",
+   "Alert",
+   "Dead",
+   "Left_Slash"
+  ],
+  "groundTop": 0,
+  "fromObj": false,
+  "mean": 0.177,
+  "animated": true,
+  "scale": 1.4,
+  "y": 0
+ },
  "72": {
   "file": "models-original/monster_72.glb",
   "tris": 10444,
@@ -1708,7 +1734,7 @@
  "93": {
   "file": "models-original/monster_93.glb",
   "tris": 10176,
-  "bytes": 1358924,
+  "bytes": 1393912,
   "bounds": [
    -0.32635000348091125,
    0,
@@ -1718,6 +1744,7 @@
    0.944499135017395
   ],
   "animations": [
+   "Walking",
    "Left_Slash",
    "Dead",
    "Alert"
@@ -1821,7 +1848,7 @@
  "97": {
   "file": "models-original/monster_97.glb",
   "tris": 10312,
-  "bytes": 2326980,
+  "bytes": 2266280,
   "bounds": [
    -0.42635801434516907,
    0,
@@ -1831,7 +1858,6 @@
    0.9482551217079163
   ],
   "animations": [
-   "Running",
    "Alert",
    "Walking",
    "Left_Slash",

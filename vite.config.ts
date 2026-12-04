@@ -60,7 +60,7 @@ function gripSave(): Plugin {
             // (`scale`, 1.3.7: the size the monster is drawn at; the hands are checked one by one)
             const validScale = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v) && v > 0 && v <= 20;
             const validLift = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 20;
-            if (entry !== null && !(typeof entry === "object" && Object.keys(entry).every((k) => k === "right" || k === "left" || k === "scale" || k === "lift") && Object.entries(entry).every(([k, v]) => (k === "scale" ? validScale(v) : k === "lift" ? validLift(v) : validHand(v))))) throw new Error("bad entry");
+            if (entry !== null && !(typeof entry === "object" && Object.keys(entry).every((k) => k === "right" || k === "left" || k === "scale" || k === "lift" || k === "back") && Object.entries(entry).every(([k, v]) => (k === "scale" ? validScale(v) : k === "lift" || k === "back" ? validLift(v) : validHand(v))))) throw new Error("bad entry");
             const file = JSON.parse(readFileSync(GRIPS_FILE, "utf8")) as GripFile;
             if (entry === null) delete file.monsters[String(id)];
             else file.monsters[String(id)] = entry;

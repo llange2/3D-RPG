@@ -17,7 +17,7 @@ import { MONSTERS } from "../data/tables";
 import type { BreathMouth } from "./breath";
 import { ACID_DRIPS, LAVA_DRIPS, SPARKLE_POINTS, type AuraBody } from "./monsterFx";
 import { activePackId } from "../assets/pack";
-import { savedGrip, savedLift, savedScale, type GripSlot } from "../data/monster-grips";
+import { savedBack, savedGrip, savedLift, savedScale, type GripSlot } from "../data/monster-grips";
 import { assetUrl, type MonsterModelInfo, type StaticModelInfo } from "./assets";
 import { GRIP_TWEAK, GRIP_Y, MIXAMO_GRIP, holdInHand, type Hand } from "./equipment";
 import { WATER_HEIGHT, usesTileModels } from "./heights";
@@ -83,6 +83,16 @@ export function monsterLift(defId: number, scale: number): number {
  * and Cinder Beetle). Further away they stand higher in the picture. Only the drawing moves: the cell, the aim and the reach of a blow stay.
  */
 const BACK_OFF: Readonly<Record<number, number>> = { 93: 0.8, 94: 0.8 };
+
+/** How far a monster is drawn behind its cell (world units, along the line from the party): the grip editor's number in Fantastic Islands (1.3.8), else `BACK_OFF`; undefined for one that stands on its cell. */
+export function monsterBackOff(defId: number): number | undefined {
+  return (activePackId() === "fantastic" ? savedBack(defId) : undefined) ?? BACK_OFF[defId];
+}
+
+/** What the table alone says (the editor's starting place and the one "reset" goes back to). */
+export function tableBackOff(defId: number): number {
+  return BACK_OFF[defId] ?? 0;
+}
 
 /**
  * The Abyss Kraken in the debug showcase (1.3.5, the user: "lower the Abyss Kraken to the red line" on a picture of it standing on the showcase's floor): the share of its height (0 the lowest point, 1 the top) that goes
@@ -750,7 +760,7 @@ export class MonsterRenderer {
         // one that stands on the ground rises from it and sinks back onto it; only a flyer swings around its height (else the feet went into the floor, Wild Fungus on the 3D ground)
         v.holder.position.y = v.to.y + floatY(this.time, v.bobSeed) + (v.hovers ? 0 : FLOAT_AMPLITUDE);
       }
-      const back = BACK_OFF[v.defId];
+      const back = monsterBackOff(v.defId);
       if (back !== undefined) {
         // (the cell's own place is `from` to `to`; the drawing stands `back` further along the line from the party)
         const e = Math.min(1, v.t);

@@ -33,6 +33,11 @@ export type MonsterGrips = HandGrips & {
    * not to the world's zero: the renderer adds it to the height the game gives the monster (the flat ground, the 3D ground's plateau, the water's surface), so it holds in every ground mode.
    */
   lift?: number;
+  /**
+   * 1.3.8: how far the monster is drawn behind the place of its cell, along the line from the party to it, in world units (the editor's "pushed back" in the party view). Absent means the table's
+   * (`BACK_OFF` of `render/monsters.ts`, which has the Crypt Rat and the Cinder Beetle); 0 is "on the cell", even for one the table pushes back.
+   */
+  back?: number;
 };
 
 export interface MonsterGripFile {
@@ -67,6 +72,11 @@ export function savedScale(defId: number): number | undefined {
 /** The height over its floor the editor saved for a monster (units at scale 1, see `MonsterGrips.lift`): undefined when it stands as the renderer puts it. */
 export function savedLift(defId: number): number | undefined {
   return current.monsters[String(defId)]?.lift;
+}
+
+/** How far behind its cell the editor drew a monster (see `MonsterGrips.back`): undefined when the table's number holds. */
+export function savedBack(defId: number): number | undefined {
+  return current.monsters[String(defId)]?.back;
 }
 
 /** The file's text: two-space indent, the number lists of a slot on one line, ids ascending (the editor and the seed script write it, so a diff shows only what changed). */

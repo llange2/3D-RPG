@@ -43,13 +43,15 @@ export interface UserMonsterModel {
  */
 export const FANTASTIC_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>> = {
   92: { file: "new:Frost_Imp", scale: 1.012 },
-  93: { file: "new:Crypt_Rat", scale: 1.4, clips: { leopard_skill_feipu: "Left_Slash", wolf_dead: "Dead", wolf_idle: "Alert" }, groundIt: true },
+  // (1.3.8: a new file of 4. 12. 2026 with a walk clip as well)
+  93: { file: "new:Crypt_Rat", scale: 1.4, clips: { dog_walk: "Walking", leopard_skill_feipu: "Left_Slash", wolf_dead: "Dead", wolf_idle: "Alert" }, groundIt: true },
   94: { file: "new:Cinder_Beetle", scale: 1.2 },
   95: { file: "new:Thorn_Creeper", scale: 1.2 },
   // (bug_fix_91: the scythe stands out from the body and leans forward; checked against the attack clip, where the shaft no longer runs through the head and the chest)
   96: { file: "new:Hollow_Scarecrow", scale: 1.3, grips: { right: { rotation: [0.2003, -0.0038, 0.9746, -0.0999], position: [12.81, 25.19, -14.46], scale: 0.72 } } },
   // (1.3.2: a new file with a rig; its clips are named after the animals they come from, so they are given the names the renderer looks for: the walk, the run, the pounce as the attack, the squat as the idle, the death)
-  97: { file: "new:Rime_Wolf", scale: 1.3, clips: { dog_walk: "Walking", deer_run: "Running", wolf_dead: "Dead", leopard_skill_feipu: "Left_Slash", dog_dog_squat: "Alert" }, groundIt: true },
+  // (1.3.8: a new file of 4. 12. 2026: the idle is now `cat_idle`, the run and the squat are gone)
+  97: { file: "new:Rime_Wolf", scale: 1.3, clips: { dog_walk: "Walking", wolf_dead: "Dead", leopard_skill_feipu: "Left_Slash", cat_idle: "Alert" }, groundIt: true },
   // (1.3.5: 10 % bigger)
   98: { file: "new:Ash_Cultist", scale: 1.32 },
   99: { file: "new:Bog_Toad", scale: 1.2, rotateY: 60 },
@@ -203,6 +205,8 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
   // 1.3.7 (3. 12. 2026, `.ignore/20261203_monster`): the Priest of Moo and the Moo Master get new figures (the Cultist, the Cult Leader); the Mummy King (87) is Classic's again, his file of 1.3.6 is gone; the files of 29, 39 and 111 are new versions.
   59: { file: "new:Cultist", scale: 1.3 },
   86: { file: "new:Cult_Leader", scale: 1.5 },
+  // 1.3.8 (4. 12. 2026, `.ignore/20261204_monster`): the Terminator (the Eradicator Unit, 69) is a figure with a Mixamo rig (1.9 high, it was a static robot of 1.55); the file's only attack clip draws a rifle from the back and shoots
+  69: { file: "new:Eradication_Unit", scale: 1.4, clips: { Draw_and_Shoot_from_Back: "Left_Slash" } },
 };
 
 export const USER_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>> = {
