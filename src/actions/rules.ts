@@ -14,6 +14,7 @@ import { lockTrapParams } from "./lockTrap";
 import { BONES_FIND_CHANCE, CHEST_TRAP_CHANCE, CHEST_TRAP_ELEMENTS, RAT_TRAP, SEARCHABLE_DECOR } from "../data/chest-traps";
 import { BOOKSHELVES, isBookshelf } from "../data/spell-loot";
 import { sellerParams } from "../data/talent-sellers";
+import { DUMMY_DOOR_LINES } from "../data/lore";
 import { QUARTERMASTER_GOODS, QUARTERMASTER_PERSONA, STORAGE_EQUIPMENT, sethHintText } from "../data/town-people";
 import { WALL_DECO_ITEMS, WALL_DECO_SPACING, pickWallDeco } from "../data/wall-deco";
 import { FORT_DOOR_ITEM, STAIRCASE_ITEM, TORCHLIGHT_ITEM, WALL_CRYSTAL_ITEM, type MonsterGroup } from "../data/quest-table";
@@ -395,6 +396,13 @@ export function generateContent(map: InteriorMap, rules: RuleSet, ctx: ContentCo
       occupied.add(idx(spot.x, spot.y));
       blockedCells.add(idx(spot.x, spot.y));
     }
+  }
+
+  // 1.3.10: the doors that lead nowhere (Fantastic Islands' towns) say something funny when the party steps in front of them (the line is picked from the pool by the door's cell)
+  for (const [i, d] of (map.dummyDoors ?? []).entries()) {
+    actions.push({ uid: `${map.key}#dummydoor:${i}`, kind: "lore", x: d.x, y: d.y, params: { pool: "dummy_door", line: new Rng(derive(mapSeed, "dummy-door", i)).int(DUMMY_DOOR_LINES.length) } });
+    occupied.add(idx(d.x, d.y));
+    blockedCells.add(idx(d.x, d.y));
   }
 
   // 55th playtest, points 13 and 14: the people the plan of the world puts in a town. They stand in the streets like the Skull Miser, before the rules fill the rest

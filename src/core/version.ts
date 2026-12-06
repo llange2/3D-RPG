@@ -207,5 +207,7 @@ export const GEN_VERSION = 84;
  * History: 1 = the 25 monsters of `docs/MONSTER_1.2.xlsx` (ids 92 to 116) in the wild groups, huts, caves, dungeons and castles of Fantastic Islands; cold monsters stay out of the desert and off lava, fire monsters
  * out of the snow (`world/biomeRules.ts`), the very strong ones (Vulture Roc, Great Hydra, Void Horror, Frost Wyrm) are drawn a quarter as often.
  * 2 = the Frost Giant King (106), the boss of the Frost Giant, no longer stands in the wild (user, 25. 11. 2026: the sheet's column "entity 9" is empty for him); he is only the end boss of a place.
+ * 3 = 1.3.10: every town has 2 to 4 doors that lead nowhere (`interiors/dummyDoors.ts`, a funny line on the scroll when the party steps in front of one); the party's cells in the town are the same, the
+ * streets and shops are not touched, but a niche is dug into a house wall where the streets have too few dead ends.
  */
-export const FANTASTIC_GEN_VERSION = 2;
+export const FANTASTIC_GEN_VERSION = 3;

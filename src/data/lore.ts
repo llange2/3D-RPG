@@ -1,9 +1,29 @@
 import { VILLAGER_LINES } from "./prop-texts";
 
 /** Short lines shown by lore actions (plaques, graffiti, villagers). Pools are chosen by the rule files. */
+/**
+ * What the doors that lead nowhere say (1.3.10, Fantastic Islands' towns: the party steps in front of a door that is only painted on the house, or nailed shut, or somebody's idea of a joke).
+ * Shown on the scroll like every lore line.
+ */
+export const DUMMY_DOOR_LINES: readonly string[] = [
+  "You knock. Nobody answers. Somebody inside is definitely holding their breath.",
+  "The door is painted on the wall. A very good painting. You apologise to it anyway.",
+  "A sign reads: \"Back in five minutes.\" The dust says it has been a while.",
+  "You push the door. You pull the door. The door has been nailed shut since the last mayor.",
+  "Behind the door you hear a goat. You decide not to ask.",
+  "A note on the door: \"Not a shop. Not a house. Not your business.\"",
+  "The handle comes off in your hand. You put it back and pretend nothing happened.",
+  "\"Go away,\" says the door. It is probably the wind. Probably.",
+  "The door leads to a wall. The wall is very proud of it.",
+  "The lock is real, the key is lost, and the door has made its peace with that.",
+  "A tiny sign: \"Beware of the mouse.\" You do not hear a mouse. That is what worries you.",
+  "You try the door. It opens a hand's breadth, a broom falls out, and the door closes again.",
+];
+
 export const LORE: Record<string, string[]> = {
   // what the people standing in the dead ends of a town say
   villager: [...VILLAGER_LINES],
+  dummy_door: [...DUMMY_DOOR_LINES],
   dungeon: [
     "Scratched into the stone: \"Turn back. They never sleep.\"",
     "A rusted plaque reads: \"Here lie those who counted on luck.\"",

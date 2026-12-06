@@ -60,10 +60,6 @@ export interface ModelSpec {
   fitLength?: number;
   /** Moves the model along y (item units, after it is sized): a new model whose handle lies elsewhere than the old one's takes the old grips of the monsters over when its grip point is brought to the old place. */
   shiftY?: number;
-  /** The model fills its wall cell as a block (it goes to the register as `block`; `StaticModelInfo.block`). */
-  block?: boolean;
-  /** A wall piece set into the floor by this share of the wall's height (it goes to the register as `sink`; the view lowers the piece and grows it so that its top stays at the wall's height): no gap under it. */
-  sink?: number;
   /** Turns the model about the z axis (degrees) first of all, before `rotateX` and `rotateY`: the bow of the Archer comes out of the modelling tool slanted by 45 degrees. */
   rotateZ?: number;
   /**
@@ -142,10 +138,6 @@ export interface ModelInfo {
    * tip of its highest engraving. A floor tile is set by this height, or its face lies under the flat floor quad and only the engravings show.
    */
   surface?: number;
-  /** A wall piece's depth into the floor as a share of the wall's height (1.3.9: `StaticModelInfo.sink`). */
-  sink?: number;
-  /** A wall model that fills its wall cell as a block (`StaticModelInfo.block`). */
-  block?: boolean;
   /** Converted from OBJ: these render inside-out in Babylon and need their faces flipped at load time. */
   fromObj: boolean;
   /**
@@ -788,8 +780,6 @@ export async function buildModel(spec: ModelSpec, profile: ModelProfile = "origi
     animations: doc.getRoot().listAnimations().map((a) => a.getName()),
     groundTop: spec.animated ? 0 : groundTopOf(doc),
     surface: spec.animated ? undefined : surfaceOf(doc),
-    ...(spec.sink ? { sink: spec.sink } : {}),
-    ...(spec.block ? { block: true } : {}),
     fromObj: extname(src).toLowerCase() === ".obj",
     mean: await meanBrightness(doc, spec.tint !== undefined),
   };
@@ -867,10 +857,7 @@ const PACK_STATIC_OVERRIDES: Record<string, Record<string, Partial<ModelSpec>>> 
     // bounds, so the size needs no fix. The files have no floor slab to drop (`drop: []` replaces the old files' "Cube"); the broken wall lies where the old one did (the same bounds), the door frame fills the
     // same 3 x 3 x 0.4 box as `frame_city` (the user's `Brittle_Marble_Citywall`: a frame with an opening of 1.2 x 1.6, not a slab), and the column is 1.90 high against the old 2.0, grown to 2.0 (the town sets
     // the height of its columns by the model's height).
-    // (1.3.9, 6. 12. 2026: the wall is the user's half-timbered `Fantastic_Island_Town_Wall.glb`, a cube of 0.95 x 0.95 x 0.92. It is a `block`: the view stands it on the wall cell, a little wider and higher than
-    // the flat wall behind it (the top board hides the flat wall's edge, the posts reach into the sky), instead of pressing it to a thin piece in front of the faces; it is set 10 % of the wall's height into the floor,
-    // or the uneven floor leaves a gap under it)
-    blk_city_wall: { source: "new:Fantastic_Island_Town_Wall.glb", maxTris: 2600, drop: [], sink: 0.1, block: true },
+    // (1.3.10: the town's wall is no `blk_city_wall` of the pack any more: it is built of the `tw_*` pieces below, a frame, an infill and single elements; `render/townWall.ts`)
     blk_city_cracked: { source: "new:Town_Marble_Citywall_broken.glb", maxTris: 600, drop: [] },
     frame_city: { source: "new:Town_Brittle_Marble_Citywall.glb", maxTris: 300, texSize: 1024, drop: [] },
     blk_city_pillar: { source: "new:Town_Column.glb", scale: 1.05 },
@@ -1058,6 +1045,13 @@ export const STATIC_MODELS: ModelSpec[] = [
   // 0.05 thick, the dungeon's 0.66 x 0.96 and 0.14 thick, and the dungeon's broken wall, 0.64 x 0.96 and 0.24 thick. Their relief has undercuts: a
   // reduction tears black cracks into it (it did in the castle's), so they keep what the source has, 2300 to 3200 triangles
   { ...S("blk_city_wall", "new:City wall (tex_city_wall).glb", 2400, 1024), capped: true, keepNormalMap: true },
+  // 1.3.10 (6. 12. 2026, Fantastic Islands only, built with `--pack=fantastic --only=tw_`; Classic has no such sources and skips them): the half-timbered town wall in pieces. A frame (a log on its right, a
+  // beam above and below: pieces stand side by side with one log between two of them), the infills that sit in it (cut and fitted by `cut-town-walls.ts`, so that they reach a little under the logs and
+  // never through them) and the single elements that stand on a plain block (a window, a door). All share the frame's origin; the view scales them together (`render/townWall.ts`). `drop: []`: no floor slab.
+  ...(["frame", "standard", "cracked_1", "cracked_2", "cracked_3", "windows2", "window", "door"] as const).map((k) => ({
+    ...S(`tw_${k}`, `new:Town_Wall_${k === "windows2" ? "Windows_2" : k.replace(/(^|_)(\w)/g, (_, u: string, c: string) => `${u}${c.toUpperCase()}`)}.glb`, 3000, 2048),
+    drop: [],
+  })),
   { ...S("blk_dungeon_wall", "new:Dungeon wall (tex_dungeon_wall).glb", 3000, 1024), capped: true },
   { ...S("blk_dungeon_wall_broken", "new:Dungeon wall broken.glb", 3200, 1024), capped: true, matchColour: "tex_dungeon_wall.webp", modulate: { brightness: 0.85 } },
   // the castle's and the tower's broken wall (56th playtest, point 11): a hole in the fortress wall with its rubble, upright like the others. Since 1.3.3 it is built by

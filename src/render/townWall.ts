@@ -1,0 +1,100 @@
+import { packBrings } from "../assets/pack";
+import { hash2 } from "../core/noise";
+import { CELL, FACING_DELTA, type Facing, type InteriorMap } from "../interiors/types";
+
+/**
+ * The half-timbered wall of Fantastic Islands' towns (1.3.10, the user's files `.ignore/Town_Walls`). Every face of a wall that looks into a street is a block: a frame
+ * (a log on the right, a beam above and below, so that blocks side by side show one log between them), an infill in it and, for a window or a door, the single element on a plain infill.
+ * Classic's towns have none of this: the pack brings the pieces and the pictures, and the view looks for them (`townWallActive`).
+ *
+ * Which block a face is follows the user's rules, decided here from the map alone (no random numbers, the same for every visit):
+ *  - the gate: the exit of the town (the castle's gate stands on its cell, the wall behind it is a plain block);
+ *  - the doors: the entrances of the shops and the dummy doors (`InteriorMap.dummyDoors`), each on a plain block;
+ *  - the windows: only beside a door (the two walls beside the door's cell), one kind per door, either the single window on a plain block or the block with two windows;
+ *  - every other block: half plain, half one of the three cracked ones.
+ */
+export type TownBlock = "standard" | "cracked_1" | "cracked_2" | "cracked_3" | "windows2" | "window" | "door" | "gate";
+
+/** The 3D pieces of each block, all standing in the frame's coordinates (the frame first). The gate has none: the castle's gate stands in front of its flat wall. */
+export const TOWN_PIECES: Readonly<Record<TownBlock, readonly string[]>> = {
+  standard: ["tw_frame", "tw_standard"],
+  cracked_1: ["tw_frame", "tw_cracked_1"],
+  cracked_2: ["tw_frame", "tw_cracked_2"],
+  cracked_3: ["tw_frame", "tw_cracked_3"],
+  windows2: ["tw_frame", "tw_windows2"],
+  window: ["tw_frame", "tw_standard", "tw_window"],
+  door: ["tw_frame", "tw_standard", "tw_door"],
+  gate: [],
+};
+
+/** The picture of a block's flat wall (`tex/tw_<kind>.webp`): the gate's wall is a plain block. */
+export const flatKindOf = (block: TownBlock): Exclude<TownBlock, "gate"> => (block === "gate" ? "standard" : block);
+
+/** The share of the block's own width that a single element is moved to the left: it stands in the middle of the frame's opening, which the log on the right narrows (frame units, see `cut-town-walls.ts`). */
+export const ELEMENT_SHIFT = -0.0585;
+
+/** Does the active version bring the town wall (the pack's pictures are there)? Only a town of a generated world has it. */
+export const townWallActive = (map: InteriorMap): boolean => map.kind === "town" && !map.styles && packBrings("tex/tw_standard.webp");
+
+/** The pieces that a map's blocks need, to load them with the other models of the place. */
+export function townPieceKeys(map: InteriorMap): string[] {
+  const keys = new Set<string>();
+  for (const block of new Set(townBlocks(map).values())) for (const k of TOWN_PIECES[block]) keys.add(k);
+  return [...keys];
+}
+
+const OPPOSITE: Record<Facing, Facing> = { N: "S", S: "N", E: "W", W: "E" };
+const FACINGS: Facing[] = ["N", "E", "S", "W"];
+/** Share (percent) of the walls beside a door that carry a window. */
+const WINDOW_SHARE = 70;
+/** Share (percent) of the other blocks that are plain (the rest are cracked). */
+const PLAIN_SHARE = 50;
+
+/** The key of a face: the floor cell it looks into and the direction of the wall. */
+export const faceKey = (x: number, y: number, dir: Facing): string => `${x},${y},${dir}`;
+
+const cache = new WeakMap<InteriorMap, Map<string, TownBlock>>();
+
+/** The block of every wall face of a town, by `faceKey`. */
+export function townBlocks(map: InteriorMap): Map<string, TownBlock> {
+  const known = cache.get(map);
+  if (known) return known;
+  const out = new Map<string, TownBlock>();
+  const w = map.width;
+  const isFloor = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < map.width && y < map.height && map.cells[y * w + x] === CELL.FLOOR;
+  // the doors first: the faces that carry them are taken
+  const doors: { x: number; y: number; back: Facing }[] = [
+    ...map.lots.map((l) => ({ x: l.door.x, y: l.door.y, back: OPPOSITE[l.door.facing] })),
+    ...(map.dummyDoors ?? []).map((d) => ({ x: d.x, y: d.y, back: OPPOSITE[d.facing] })),
+  ];
+  for (const d of doors) out.set(faceKey(d.x, d.y, d.back), "door");
+  // the gate: the face behind the exit cell, in the direction the party walks out
+  const gx = Math.sign(map.exit.x - map.spawn.x);
+  const gy = Math.sign(map.exit.y - map.spawn.y);
+  const gate = FACINGS.find((f) => FACING_DELTA[f].dx === gx && FACING_DELTA[f].dy === gy);
+  if (gate && !out.has(faceKey(map.exit.x, map.exit.y, gate))) out.set(faceKey(map.exit.x, map.exit.y, gate), "gate");
+  // the windows: the walls beside a door's cell; the kind is the door's
+  for (const d of doors) {
+    const kind: TownBlock = hash2(0x7a71, d.x, d.y) & 1 ? "window" : "windows2";
+    const beside: Facing[] = d.back === "N" || d.back === "S" ? ["E", "W"] : ["N", "S"];
+    for (const side of beside) {
+      const key = faceKey(d.x, d.y, side);
+      if (isFloor(d.x + FACING_DELTA[side].dx, d.y + FACING_DELTA[side].dy) || out.has(key)) continue;
+      if (hash2(0x7a72, d.x * 4 + FACINGS.indexOf(side), d.y) % 100 < WINDOW_SHARE) out.set(key, kind);
+    }
+  }
+  // everything else: plain or cracked
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      if (!isFloor(x, y)) continue;
+      for (const dir of FACINGS) {
+        const key = faceKey(x, y, dir);
+        if (out.has(key) || isFloor(x + FACING_DELTA[dir].dx, y + FACING_DELTA[dir].dy)) continue;
+        const h = hash2(0x7a73, x * 4 + FACINGS.indexOf(dir), y);
+        out.set(key, h % 100 < PLAIN_SHARE ? "standard" : (`cracked_${1 + ((h >>> 8) % 3)}` as TownBlock));
+      }
+    }
+  }
+  cache.set(map, out);
+  return out;
+}

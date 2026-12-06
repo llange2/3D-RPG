@@ -31,6 +31,12 @@ export function computeAnchors(map: InteriorMap, topo: Topology): AnchorSet {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) protectedCells.add(idx(c.x + dx, c.y + dy));
   }
 
+  // the doors that lead nowhere (Fantastic Islands' towns): their cell and the one in front of it stay free, the lore line of the door stands on the cell
+  for (const d of map.dummyDoors ?? []) {
+    protectedCells.add(idx(d.x, d.y));
+    protectedCells.add(idx(d.x + FACING_DELTA[d.facing].dx, d.y + FACING_DELTA[d.facing].dy));
+  }
+
   // a castle's vaults are the business of their own rules: nothing else is put in the chamber, in its walls or in the doorway
   // (the chest lies in the corner of the 3 x 3 block, two cells reach its far walls; the way in also keeps the cell in front of it clear)
   for (const s of map.sites ?? []) {
@@ -166,8 +172,7 @@ export function computeAnchors(map: InteriorMap, topo: Topology): AnchorSet {
     const lotDoors = new Set(map.lots.map((l) => idx(l.door.x, l.door.y)));
     for (let y = 1; y < map.height - 1; y++) {
       for (let x = 1; x < map.width - 1; x++) {
-        if (!floorAt(x, y) || lotDoors.has(idx(x, y)) || protectedCells.has(idx(x, y))) continue;
-        const nearBuilding = DIRS.some((d) => map.cells[idx(x + FACING_DELTA[d].dx, y + FACING_DELTA[d].dy)] === CELL.BUILDING);
+        if (!floorAt(x, y) || lotDoors.has(idx(x, y)) || protectedCells.has(idx(x, y))) continue;        const nearBuilding = DIRS.some((d) => map.cells[idx(x + FACING_DELTA[d].dx, y + FACING_DELTA[d].dy)] === CELL.BUILDING);
         const floorN = DIRS.filter((d) => floorAt(x + FACING_DELTA[d].dx, y + FACING_DELTA[d].dy)).length;
         if (nearBuilding && floorN >= 3 && depthAt(x, y) >= 0) by.street.push({ x, y, depth: depthAt(x, y), roomId: -1 });
       }

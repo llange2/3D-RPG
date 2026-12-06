@@ -251,26 +251,6 @@
   "fromObj": false,
   "mean": 0.197
  },
- "blk_city_wall": {
-  "file": "models-original/blk_city_wall.glb",
-  "tris": 1556,
-  "bytes": 661256,
-  "bounds": [
-   -0.4748539924621582,
-   -0.4748539924621582,
-   -0.4626460075378418,
-   0.4748539924621582,
-   0.47582998871803284,
-   0.4597170054912567
-  ],
-  "animations": [],
-  "groundTop": 0.4,
-  "surface": 0.405,
-  "sink": 0.1,
-  "block": true,
-  "fromObj": false,
-  "mean": 0.565
- },
  "blk_city_cracked": {
   "file": "models-original/blk_city_cracked.glb",
   "tris": 152,
@@ -324,5 +304,149 @@
   "surface": 0.9975,
   "fromObj": false,
   "mean": 0.678
+ },
+ "tw_standard": {
+  "file": "models-original/tw_standard.glb",
+  "tris": 26,
+  "bytes": 68472,
+  "bounds": [
+   -0.4449999928474426,
+   -0.4099999964237213,
+   -0.01649242825806141,
+   0.375,
+   0.4099999964237213,
+   0.01649242825806141
+  ],
+  "animations": [],
+  "groundTop": 0,
+  "surface": 0,
+  "fromObj": false,
+  "mean": 0.523
+ },
+ "tw_cracked_1": {
+  "file": "models-original/tw_cracked_1.glb",
+  "tris": 2124,
+  "bytes": 312956,
+  "bounds": [
+   -0.4449999928474426,
+   -0.4099999964237213,
+   -0.03700000047683716,
+   0.375,
+   0.4099999964237213,
+   0.03700000047683716
+  ],
+  "animations": [],
+  "groundTop": -0.4,
+  "surface": 0.41,
+  "fromObj": false,
+  "mean": 0.536
+ },
+ "tw_cracked_3": {
+  "file": "models-original/tw_cracked_3.glb",
+  "tris": 26,
+  "bytes": 91688,
+  "bounds": [
+   -0.4449999928474426,
+   -0.4099999964237213,
+   -0.01649242825806141,
+   0.375,
+   0.4099999964237213,
+   0.01649242825806141
+  ],
+  "animations": [],
+  "groundTop": 0,
+  "surface": 0,
+  "fromObj": false,
+  "mean": 0.532
+ },
+ "tw_cracked_2": {
+  "file": "models-original/tw_cracked_2.glb",
+  "tris": 1373,
+  "bytes": 255600,
+  "bounds": [
+   -0.4449999928474426,
+   -0.4099999964237213,
+   -0.03700000047683716,
+   0.375,
+   0.4099999964237213,
+   0.03700000047683716
+  ],
+  "animations": [],
+  "groundTop": -0.2,
+  "surface": -0.1275,
+  "fromObj": false,
+  "mean": 0.57
+ },
+ "tw_windows2": {
+  "file": "models-original/tw_windows2.glb",
+  "tris": 325,
+  "bytes": 212040,
+  "bounds": [
+   -0.4449999928474426,
+   -0.4099999964237213,
+   -0.030273497104644775,
+   0.375,
+   0.4099999964237213,
+   0.030273497104644775
+  ],
+  "animations": [],
+  "groundTop": -0.1,
+  "surface": -0.095,
+  "fromObj": false,
+  "mean": 0.544
+ },
+ "tw_frame": {
+  "file": "models-original/tw_frame.glb",
+  "tris": 912,
+  "bytes": 663944,
+  "bounds": [
+   -0.4357909858226776,
+   -0.47631800174713135,
+   -0.06713899970054626,
+   0.4318850040435791,
+   0.47631800174713135,
+   0.06567399948835373
+  ],
+  "animations": [],
+  "groundTop": -0.4,
+  "surface": -0.38,
+  "fromObj": false,
+  "mean": 0.393
+ },
+ "tw_window": {
+  "file": "models-original/tw_window.glb",
+  "tris": 1949,
+  "bytes": 422520,
+  "bounds": [
+   -0.37475600838661194,
+   -0.30395498871803284,
+   -0.4753420054912567,
+   0.37133800983428955,
+   0.30395498871803284,
+   0.4753420054912567
+  ],
+  "animations": [],
+  "groundTop": -0.2,
+  "surface": -0.1975,
+  "fromObj": false,
+  "mean": 0.349
+ },
+ "tw_door": {
+  "file": "models-original/tw_door.glb",
+  "tris": 1418,
+  "bytes": 812644,
+  "bounds": [
+   -0.26820236444473267,
+   -0.47582998871803284,
+   -0.058837998658418655,
+   0.2679412364959717,
+   0.47582998871803284,
+   0.058837998658418655
+  ],
+  "animations": [],
+  "groundTop": -0.3,
+  "surface": -0.2375,
+  "fromObj": false,
+  "mean": 0.334
  }
 }
