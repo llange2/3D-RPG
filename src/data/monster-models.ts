@@ -205,8 +205,7 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
   // 1.3.7 (3. 12. 2026, `.ignore/20261203_monster`): the Priest of Moo and the Moo Master get new figures (the Cultist, the Cult Leader); the Mummy King (87) is Classic's again, his file of 1.3.6 is gone; the files of 29, 39 and 111 are new versions.
   59: { file: "new:Cultist", scale: 1.3 },
   86: { file: "new:Cult_Leader", scale: 1.5 },
-  // 1.3.8 (4. 12. 2026, `.ignore/20261204_monster`): the Terminator (the Eradicator Unit, 69) is a figure with a Mixamo rig (1.9 high, it was a static robot of 1.55); the file's only attack clip draws a rifle from the back and shoots
-  69: { file: "new:Eradication_Unit", scale: 1.4, clips: { Draw_and_Shoot_from_Back: "Left_Slash" } },
+  // (1.3.9: the Terminator (69) is Classic's static robot again; his rigged figure of 1.3.8 is gone)
 };
 
 export const USER_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>> = {

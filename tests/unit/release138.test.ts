@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FANTASTIC_MONSTER_MODELS, FANTASTIC_REPLACEMENT_MODELS } from "../../src/data/monster-models";
 
 const root = join(__dirname, "../..");
 const json = <T>(...path: string[]): T => JSON.parse(readFileSync(join(root, ...path), "utf-8")) as T;
@@ -20,17 +19,7 @@ describe("release 1.3.8", () => {
   const statics = json<Record<string, Built>>("public", "assets-packs", "fantastic", "models.static.original.json");
   const classicStatics = json<Record<string, Built>>("public", "assets", "models.static.original.json");
 
-  it("gives the Terminator (69) a rigged figure in Fantastic Islands only, with the clips the renderer knows", () => {
-    expect(FANTASTIC_REPLACEMENT_MODELS[69]!.file).toBe("new:Eradication_Unit");
-    expect(FANTASTIC_MONSTER_MODELS[69]).toBeUndefined();
-    const m = monsters["69"]!;
-    expect(m.animated).toBe(true);
-    for (const clip of ["Alert", "Walking", "Running", "Dead", "Left_Slash"]) expect(m.animations, clip).toContain(clip);
-    expect(m.bounds[1], "feet").toBeCloseTo(0, 5);
-    expect(existsSync(join(packDir, m.file))).toBe(true);
-    expect(existsSync(join(root, "tools", "assets", "sources-packs", "fantastic", "models", "Eradication_Unit.glb"))).toBe(true);
-  });
-
+  // (1.3.9: the Terminator's rigged figure of this release is gone again, see release139.test.ts)
   it("maps the clips of the new Crypt Rat and Rime Wolf files", () => {
     for (const id of ["93", "97"]) {
       for (const clip of ["Alert", "Walking", "Dead", "Left_Slash"]) expect(monsters[id]!.animations, `${id} ${clip}`).toContain(clip);
@@ -44,9 +33,7 @@ describe("release 1.3.8", () => {
       expect(existsSync(join(packDir, statics[key]!.file)), `${key} file`).toBe(true);
       expect(classicStatics[key], `${key} in Classic`).toBeDefined();
     }
-    // the wall piece is the new, smaller one (0.68 wide); Classic's is 0.95
-    expect(statics["blk_city_wall"]!.bounds[3]! - statics["blk_city_wall"]!.bounds[0]!).toBeLessThan(0.8);
-    expect(classicStatics["blk_city_wall"]!.bounds[3]! - classicStatics["blk_city_wall"]!.bounds[0]!).toBeGreaterThan(0.9);
+    // (1.3.9: the wall piece is the user's half-timbered block, see release139.test.ts)
     // the column is brought to 2.0 high like the old one (the town sets the columns' height by it)
     expect(statics["blk_city_pillar"]!.bounds[4]! - statics["blk_city_pillar"]!.bounds[1]!).toBeCloseTo(2, 1);
     // the door frame keeps the old box (3 x 3 x 0.4)
@@ -56,11 +43,5 @@ describe("release 1.3.8", () => {
   it("keeps the lion statue's shape (the new file has other textures)", () => {
     expect(statics["ci_27"]).toBeDefined();
     expect(existsSync(join(packDir, statics["ci_27"]!.file))).toBe(true);
-  });
-});
-
-describe("release 1.3.8 installer version", () => {
-  it("is 1.3.8", () => {
-    expect(json<{ version: string }>("installer", "package.json").version).toBe("1.3.8");
   });
 });

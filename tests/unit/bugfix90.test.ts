@@ -18,13 +18,13 @@ describe("bug_fix_90", () => {
 
   it("replaces exactly the classic monsters 1 to 26 (and four more, bug_fix_91), none of the extension's", () => {
     // (bug_fix_91 added the Ghoul, the Lich, the Mad Dwarf and the Serpent Prophet)
-    // (1.3.8: the Terminator (69) came)
+    // (1.3.8: the Terminator (69) came; 1.3.9: it went again, Classic's robot is back)
     // (1.3.7: the Mummy King (87) left the list, the Cultist (59) and the Cult Leader (86) came)
     // (1.3.6 added the Goblin, the Giant Roach, the Toxic Ooze, the Frost Sorcerer, the Hex Sprite, the Troll, the Death Vulture, the Wild Fungus, the Mummy King and the Vampire King)
     // (1.3.6, second batch of 2. 12. 2026: the Ogre, the Orc Warrior, the Shadow Rogue, the Skeleton and the Elite Ninja)
     // (1.3.5: the Cyclops (13) went to both versions, the Colossus Crab (37) and the Paladin's grips (54) came)
     // (1.3.4 added the Silver Dragon, the Guardian, the Pit Demon, the Devil, Medusa, the Minotaur, the Abyss Kraken, the Curse Witch, the Nightmarish Octopus and the Minotaur King)
-    expect([...replaced].sort((a, b) => a - b)).toEqual([...Array.from({ length: 26 }, (_, i) => i + 1).filter((id) => id !== 13), 29, 31, 33, 34, 37, 38, 39, 41, 42, 43, 45, 50, 51, 52, 53, 54, 58, 59, 63, 64, 65, 66, 68, 69, 72, 75, 77, 78, 81, 84, 85, 86, 90]);
+    expect([...replaced].sort((a, b) => a - b)).toEqual([...Array.from({ length: 26 }, (_, i) => i + 1).filter((id) => id !== 13), 29, 31, 33, 34, 37, 38, 39, 41, 42, 43, 45, 50, 51, 52, 53, 54, 58, 59, 63, 64, 65, 66, 68, 72, 75, 77, 78, 81, 84, 85, 86, 90]);
     for (const id of replaced) expect(FANTASTIC_MONSTER_MODELS[id], `monster ${id}`).toBeUndefined();
   });
 

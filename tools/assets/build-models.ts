@@ -60,6 +60,8 @@ export interface ModelSpec {
   fitLength?: number;
   /** Moves the model along y (item units, after it is sized): a new model whose handle lies elsewhere than the old one's takes the old grips of the monsters over when its grip point is brought to the old place. */
   shiftY?: number;
+  /** A wall piece set into the floor by this share of the wall's height (it goes to the register as `sink`; the view lowers the piece and grows it so that its top stays at the wall's height): no gap under it. */
+  sink?: number;
   /** Turns the model about the z axis (degrees) first of all, before `rotateX` and `rotateY`: the bow of the Archer comes out of the modelling tool slanted by 45 degrees. */
   rotateZ?: number;
   /**
@@ -138,6 +140,8 @@ export interface ModelInfo {
    * tip of its highest engraving. A floor tile is set by this height, or its face lies under the flat floor quad and only the engravings show.
    */
   surface?: number;
+  /** A wall piece's depth into the floor as a share of the wall's height (1.3.9: `StaticModelInfo.sink`). */
+  sink?: number;
   /** Converted from OBJ: these render inside-out in Babylon and need their faces flipped at load time. */
   fromObj: boolean;
   /**
@@ -780,6 +784,7 @@ export async function buildModel(spec: ModelSpec, profile: ModelProfile = "origi
     animations: doc.getRoot().listAnimations().map((a) => a.getName()),
     groundTop: spec.animated ? 0 : groundTopOf(doc),
     surface: spec.animated ? undefined : surfaceOf(doc),
+    ...(spec.sink ? { sink: spec.sink } : {}),
     fromObj: extname(src).toLowerCase() === ".obj",
     mean: await meanBrightness(doc, spec.tint !== undefined),
   };
@@ -857,7 +862,9 @@ const PACK_STATIC_OVERRIDES: Record<string, Record<string, Partial<ModelSpec>>> 
     // bounds, so the size needs no fix. The files have no floor slab to drop (`drop: []` replaces the old files' "Cube"); the broken wall lies where the old one did (the same bounds), the door frame fills the
     // same 3 x 3 x 0.4 box as `frame_city` (the user's `Brittle_Marble_Citywall`: a frame with an opening of 1.2 x 1.6, not a slab), and the column is 1.90 high against the old 2.0, grown to 2.0 (the town sets
     // the height of its columns by the model's height).
-    blk_city_wall: { source: "new:Town_Marble_Citywall.glb", maxTris: 2600, drop: [] },
+    // (1.3.9, 6. 12. 2026: the wall is the user's half-timbered `Fantastic_Island_Town_Wall.glb`, a block of 0.95 x 0.95 x 0.92 that the view presses to the wall's depth; it is set 6 % of the wall's height
+    // into the floor, or the uneven floor leaves a gap under it)
+    blk_city_wall: { source: "new:Fantastic_Island_Town_Wall.glb", maxTris: 2600, drop: [], sink: 0.06 },
     blk_city_cracked: { source: "new:Town_Marble_Citywall_broken.glb", maxTris: 600, drop: [] },
     frame_city: { source: "new:Town_Brittle_Marble_Citywall.glb", maxTris: 300, texSize: 1024, drop: [] },
     blk_city_pillar: { source: "new:Town_Column.glb", scale: 1.05 },

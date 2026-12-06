@@ -132,3 +132,6 @@ export function writeSettings(settings: Settings): void {
     // not remembered
   }
 }
+
+/** 1.3.9: Fantastic Islands' effects were too loud, so its "Sound volume" slider is half as loud (what its 25 was, its 50 is now); Classic keeps its levels. */
+export const sfxPackFactor = (pack: string): number => (pack === "fantastic" ? 0.5 : 1);
