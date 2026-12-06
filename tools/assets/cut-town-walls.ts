@@ -44,9 +44,26 @@ const CUTS: Cut[] = [
   // 1.3.11: the wall that gave way (a hole through the plaster, its rim and rubble); it has no logs at the sides, only the plank that bears it at the foot
   { from: "broken_unprocessed.glb", to: "Town_Wall_Broken.glb", box: { x0: -0.474, x1: 0.47, y0: -0.388, y1: 0.466 } },
 ];
-/** The files that need no work (the frame and the two single elements): copied under the names of the pack. */
+/**
+ * 1.3.12: the beams of the frame begin in the log of the block on the left. The frame's beams end on their left at x = -0.4358, the rim of that log (a block is one log-to-log period wide, the log's
+ * middle lies at x = -0.4897 of the next block), where the round log leaves a sliver open at the corners of the beams; the user's sketch `fehler3`: the end of the beam must stick in the vertical log
+ * and be covered completely, so that there is no gap round the corners of the walls either. The left end is stretched into the log by `BEAM_EXTEND`; the beams end in their own log on the right already.
+ */
+export const BEAM_LEFT_END = -0.4358;
+export const BEAM_STRETCH_FROM = -0.32;
+export const BEAM_EXTEND = 0.03;
+
+/**
+ * 1.3.12: the horizontal bar of the right window of `2_windows` (the user's `2_windows_unprocessed.glb`) is broken (the user: "N, right window, horizontal strut"). Both bars are boxes whose back is a fan
+ * round one middle vertex. (1) The left window's middle vertex lies behind the bar (z -0.0053), the right one in front of its face (z +0.0068): the back faces of the bar stood up through its front.
+ * (2) The left bar's face lies a hair in front of the vertical bar's (0.0059 to 0.0083 against 0.0068: the bar runs across the cross), the right bar's tilts from 0.0059 to 0.0068 and so lies behind it
+ * on the middle: the cross of the right window showed the vertical bar across the horizontal one. The middle vertex goes back, the face of the right bar becomes level and in front of the vertical bar.
+ * Coordinates are those of the fitted file (`Town_Wall_Windows_2.glb`).
+ */
+export const STRUT_RIGHT = { x0: 0.0535, x1: 0.2595, y0: 0.03, y1: 0.05, centreX: 0.1565, centreY: 0.0396, tolerance: 2e-4, frontFrom: 0.004, frontTo: 0.0095, front: 0.0078, back: -0.0053 };
+
+/** The files that need no work (the two single elements): copied under the names of the pack. */
 const COPIES: [string, string][] = [
-  ["frame.glb", "Town_Wall_Frame.glb"],
   ["1_window.glb", "Town_Wall_Window.glb"],
   ["door.glb", "Town_Wall_Door.glb"],
 ];
@@ -186,6 +203,46 @@ export async function cutOne(io: NodeIO, source: string, target: string, box: Bo
   return { tris: kept.length, bounds: [FIT.x0, FIT.y0, DEPTH.z0, FIT.x1, FIT.y1, DEPTH.z1] };
 }
 
+/** Repairs the bar of the right window (see `STRUT_RIGHT`); returns how many vertices moved. */
+export async function repairWindowStruts(io: NodeIO, file: string): Promise<number> {
+  const doc = await io.read(file);
+  const r = STRUT_RIGHT;
+  let moved = 0;
+  for (const mesh of doc.getRoot().listMeshes()) {
+    for (const prim of mesh.listPrimitives()) {
+      const pos = prim.getAttribute("POSITION")!;
+      const p = [0, 0, 0];
+      for (let i = 0; i < pos.getCount(); i++) {
+        pos.getElement(i, p);
+        if (p[0]! < r.x0 || p[0]! > r.x1 || p[1]! < r.y0 || p[1]! > r.y1 || p[2]! < r.frontFrom || p[2]! > r.frontTo) continue;
+        const centre = Math.abs(p[0]! - r.centreX) <= r.tolerance && Math.abs(p[1]! - r.centreY) <= r.tolerance;
+        pos.setElement(i, [p[0]!, p[1]!, centre ? r.back : r.front]);
+        moved++;
+      }
+    }
+  }
+  if (moved > 0) await io.write(file, doc);
+  return moved;
+}
+
+/** The frame with its beams' left ends stretched into the log of the block on the left (see `BEAM_EXTEND`): the vertices from `BEAM_STRETCH_FROM` to the end move by up to `BEAM_EXTEND`, the rest stays. */
+export async function trimFrame(io: NodeIO, source: string, target: string): Promise<void> {
+  const doc = await io.read(source);
+  for (const mesh of doc.getRoot().listMeshes()) {
+    for (const prim of mesh.listPrimitives()) {
+      const pos = prim.getAttribute("POSITION")!;
+      const p = [0, 0, 0];
+      for (let i = 0; i < pos.getCount(); i++) {
+        pos.getElement(i, p);
+        if (p[0]! >= BEAM_STRETCH_FROM) continue;
+        const t = Math.min(1, (BEAM_STRETCH_FROM - p[0]!) / (BEAM_STRETCH_FROM - BEAM_LEFT_END));
+        pos.setElement(i, [p[0]! - BEAM_EXTEND * t, p[1]!, p[2]!]);
+      }
+    }
+  }
+  await io.write(target, doc);
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const src = process.argv[2];
   if (!src) throw new Error("usage: tsx tools/assets/cut-town-walls.ts <folder with the user's files> [--out <folder>]");
@@ -194,8 +251,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   mkdirSync(out, { recursive: true });
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
   for (const [from, to] of COPIES) copyFileSync(join(src, from), join(out, to));
+  await trimFrame(io, join(src, "frame.glb"), join(out, "Town_Wall_Frame.glb"));
   for (const cut of CUTS) {
     const r = await cutOne(io, join(src, cut.from), join(out, cut.to), cut.box);
     console.log(`${cut.to}: ${r.tris} triangles`);
+    if (cut.to === "Town_Wall_Windows_2.glb") console.log(`  strut: ${await repairWindowStruts(io, join(out, cut.to))} vertices put back`);
   }
 }

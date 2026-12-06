@@ -52,7 +52,8 @@ const PAGE_CHECKS = `(async () => {
   const theme = rt.map.theme;
   const mesh = g.scene.meshes.find((m) => m.name.startsWith("interior:") && m.material && m.material.subMaterials);
   const urls = mesh ? mesh.material.subMaterials.map((m) => (m.diffuseTexture ? m.diffuseTexture.url : "")) : [];
-  for (const want of [theme.floor, theme.wall]) if (!urls.some((u) => u.includes(want))) problems.push("town lacks its " + want + " texture, has " + urls.join(", "));
+  // (the town of Fantastic Islands wears the half-timbered blocks tw_* as its wall, 1.3.10)
+  for (const want of [theme.floor, theme.wall]) if (!urls.some((u) => u.includes(want) || (want === theme.wall && u.includes("/tw_")))) problems.push("town lacks its " + want + " texture, has " + urls.join(", "));
   for (const bad of ["tex_dungeon_floor", "tex_dungeon_wall"]) if (urls.some((u) => u.includes(bad))) problems.push("town wears the dungeon texture " + bad);
 
   // ---- 3. campaign leftovers: after a campaign map, a generated world must not show its mountains, houses and fountains
