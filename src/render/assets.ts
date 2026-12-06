@@ -21,6 +21,8 @@ export interface StaticModelInfo {
   surface?: number;
   /** 1.3.9: a wall piece is set into the floor by this share of the wall's height (Fantastic Islands' town wall); absent means it stands on the floor. */
   sink?: number;
+  /** 1.3.9: a wall model that fills the whole wall cell as a block (a little larger and higher than the flat wall) instead of standing in front of each face as a thin piece. */
+  block?: boolean;
   /** Converted from OBJ: faces must be flipped at load time. */
   fromObj: boolean;
   /** Mean brightness of the colour texture, 0 to 1 (what `textureBoost` brings to a common level). Absent for animated models and old registries. */
