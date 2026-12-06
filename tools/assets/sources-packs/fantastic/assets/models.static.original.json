@@ -266,7 +266,8 @@
   "animations": [],
   "groundTop": 0.4,
   "surface": 0.405,
-  "sink": 0.06,
+  "sink": 0.1,
+  "block": true,
   "fromObj": false,
   "mean": 0.565
  },

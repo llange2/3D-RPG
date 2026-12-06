@@ -3,6 +3,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FANTASTIC_MONSTER_MODELS, FANTASTIC_REPLACEMENT_MODELS } from "../../src/data/monster-models";
 import { sfxPackFactor } from "../../src/game/settings";
+import { generateInterior } from "../../src/interiors";
+import { FACING_DELTA } from "../../src/interiors/types";
+import { meshInterior } from "../../src/render/interiorMesher";
+import { World } from "../../src/world/world";
 
 const root = join(__dirname, "../..");
 const json = <T>(...path: string[]): T => JSON.parse(readFileSync(join(root, ...path), "utf-8")) as T;
@@ -41,6 +45,32 @@ describe("release 1.3.9", () => {
     expect(wall.sink).toBeGreaterThan(0);
     expect(wall.sink).toBeLessThan(0.2);
     expect(classicStatics["blk_city_wall"]!.sink).toBeUndefined();
+  });
+
+  it("stands the town wall as a block on its cell (a register entry with `block`), Classic's wall stays a thin piece", () => {
+    expect((statics["blk_city_wall"] as Built & { block?: boolean }).block).toBe(true);
+    expect((classicStatics["blk_city_wall"] as Built & { block?: boolean }).block).toBeUndefined();
+  });
+
+  it("meshes a town with blocks instead of thin pieces, and leaves the cells behind doors flat", () => {
+    const world = new World("birch-reach-493", "default" as never, "default" as never);
+    const poi = world.allPois().find((p) => p.name === "Starthaven")!;
+    const map = generateInterior(world, poi);
+    const models = new Set(["blk_city_wall"]);
+    const thin = meshInterior(map, new Set(), { models });
+    expect(thin.blocks).toEqual([]);
+    expect(thin.panels.length).toBeGreaterThan(0);
+    const thick = meshInterior(map, new Set(), { models, blockModels: models });
+    expect(thick.blocks.length).toBeGreaterThan(0);
+    // no thin piece stands in front of a face of a cell that a block fills
+    const filled = new Set(thick.blocks.map((b) => `${b.x},${b.y}`));
+    for (const p of thick.panels) expect(filled.has(`${p.x + FACING_DELTA[p.dir].dx},${p.y + FACING_DELTA[p.dir].dy}`), `${p.x},${p.y},${p.dir}`).toBe(false);
+    // the wall cell behind the gate keeps its flat face and the door texture
+    const dx = map.exit.x - map.spawn.x;
+    const dy = map.exit.y - map.spawn.y;
+    expect(filled.has(`${map.exit.x + dx},${map.exit.y + dy}`)).toBe(false);
+    // blocks replace the flat faces of their cells: fewer vertices than the thin version
+    expect(thick.positions.length).toBeLessThan(thin.positions.length);
   });
 
   it("makes the effects of Fantastic Islands half as loud, Classic's stay", () => {

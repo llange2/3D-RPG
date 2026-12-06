@@ -19,6 +19,8 @@ export interface InteriorGeometry {
   wallHeight: number;
   /** The wall faces that have a 3D wall piece in front of them (`options.models` has the model); the flat face stays behind as the far view. */
   panels: WallPanel[];
+  /** The wall cells that a block fills (`options.blockModels`); their faces are not drawn. */
+  blocks: WallBlock[];
 }
 
 export const CELL_SIZE = 3;
@@ -83,6 +85,13 @@ export interface WallPanel {
    * piece on the side of that corner leaves a notch of its thickness unless this one reaches over it.
    */
   grow: Facing[];
+}
+
+/** A wall cell that a 3D wall block fills (1.3.9, a model with `block` in its register entry): the block stands on the cell instead of a thin piece in front of each face, and the cell has no flat faces. */
+export interface WallBlock {
+  x: number;
+  y: number;
+  model: string;
 }
 
 const OPPOSITE: Record<Facing, Facing> = { N: "S", S: "N", E: "W", W: "E" };
@@ -324,7 +333,7 @@ const UNDERSIDE_V1 = (512 - 162) / 512;
  * thousand quads. `cracked` lists wall cells (as `x,y`) that hide a breakable wall and get the cracked texture. `holes` are
  * grid indices of floor cells without a floor: the open pits of a generated map, which the pit model fills.
  */
-export function meshInterior(map: InteriorMap, cracked: Set<string> = new Set(), options: { models?: ReadonlySet<string>; holes?: ReadonlySet<number>; modelWalls?: boolean; roundWalls?: boolean; flatTiles?: FlatTileSet; ceilingLift?: Readonly<Record<string, number>>; doorFrames?: readonly DoorFrame[] } = {}): InteriorGeometry {
+export function meshInterior(map: InteriorMap, cracked: Set<string> = new Set(), options: { models?: ReadonlySet<string>; holes?: ReadonlySet<number>; modelWalls?: boolean; roundWalls?: boolean; flatTiles?: FlatTileSet; ceilingLift?: Readonly<Record<string, number>>; doorFrames?: readonly DoorFrame[]; blockModels?: ReadonlySet<string> } = {}): InteriorGeometry {
   const wallHeight = wallHeightOf(map);
   // a ceiling model that is hung above the room (`CEILING_RELIEF`) raises the flat ceiling behind it and the walls up to it, so that the slabs have a back to show against
   const liftAt = (cx: number, cy: number): number => {
@@ -338,6 +347,7 @@ export function meshInterior(map: InteriorMap, cracked: Set<string> = new Set(),
   const covered = coveredFaces(corners);
   const w = map.width;
   const panels: WallPanel[] = [];
+  const blocks = new Map<string, WallBlock>();
   const buckets = new Map<string, Bucket>(); // key = `${material}|${section}`
   const bucket = (material: string, cx: number, cy: number) => {
     const section = Math.floor(cy / SECTION) * 100 + Math.floor(cx / SECTION);
@@ -379,6 +389,9 @@ export function meshInterior(map: InteriorMap, cracked: Set<string> = new Set(),
     } else if (!(map.castle || map.dungeon?.tower) || styles) doorFaces.add(face);
     else gateFace = face;
   }
+  // the wall cells behind a door (and behind the gate): the door texture is on their face, a block would cover it
+  const doorBehind = new Set<string>();
+  for (const face of [...doorFaces, ...(gateFace ? [gateFace] : [])]) doorBehind.add(face.split("|")[0]!);
 
   for (let cy = 0; cy < map.height; cy++) {
     for (let cx = 0; cx < map.width; cx++) {
@@ -460,7 +473,14 @@ export function meshInterior(map: InteriorMap, cracked: Set<string> = new Set(),
         else if (kind === CELL.BUILDING) material = "building";
         else if (cracked.has(`${nx},${ny}`)) material = "wall_cracked";
         const panel = options.models && `${nx},${ny}|${cx},${cy}` !== gateFace ? wallModelOfMaterial(map, material) : undefined;
-        if (panel && options.models!.has(panel)) panels.push({ x: cx, y: cy, dir, model: panel, grow: [] });
+        if (panel && options.models!.has(panel)) {
+          // a block fills the whole wall cell and hides its faces; a cell with a door in one face, or a breakable wall, keeps its flat faces and thin pieces
+          if (options.blockModels?.has(panel) && !doorBehind.has(`${nx},${ny}`) && !cracked.has(`${nx},${ny}`)) {
+            blocks.set(`${nx},${ny}`, { x: nx, y: ny, model: panel });
+            continue;
+          }
+          panels.push({ x: cx, y: cy, dir, model: panel, grow: [] });
+        }
         const b = bucket(material, cx, cy);
         const s = shade * (dir === "N" || dir === "S" ? 1 : 0.93);
         if (shaft !== undefined) {
@@ -558,6 +578,7 @@ export function meshInterior(map: InteriorMap, cracked: Set<string> = new Set(),
     groups: [],
     wallHeight: H,
     panels,
+    blocks: [...blocks.values()],
   };
   let v = 0;
   let ii = 0;

@@ -17,7 +17,7 @@ import { faceOpenYaw } from "./facing";
 import { groundTexture, type FlatTileSet } from "./flatGround";
 import { InteriorDoors } from "./interiorDoors";
 import { BROKEN_PIECES, CEILING_RELIEF, floorModelOfTexture, hasGroundModels, hasWallModels, wallModelOfTexture, type Environment } from "./environment";
-import { CELL_SIZE, ceilingDropOf, ceilingWindow, ceilingHeightOf, cellCenterX, cellCenterZ, cellX, cellZ, ceilingModelAt, environmentModels, floorModelAt, meshInterior, modelCeilingCells, modelFloorCells, wallHeightOf, type DoorFrame, type WallPanel } from "./interiorMesher";
+import { CELL_SIZE, ceilingDropOf, ceilingWindow, ceilingHeightOf, cellCenterX, cellCenterZ, cellX, cellZ, ceilingModelAt, environmentModels, floorModelAt, meshInterior, modelCeilingCells, modelFloorCells, wallHeightOf, type DoorFrame, type WallBlock, type WallPanel } from "./interiorMesher";
 import { DECO_MODELS } from "../data/wall-deco";
 import { ALTAR_SCALE, decoSink, shownItem, themedProp, wallHolderDistance, WALL_HUNG } from "./interiorProps";
 import { floatY, ITEM_MODELS, itemModelKey, itemProp, MAGIC_FLAMES_ITEM } from "./itemProps";
@@ -92,6 +92,9 @@ const RISE_SKIP: readonly string[] = ["floor", "ceiling", "panels", "walls", "ro
 const TILE_PARITY_LIFT = 0.004;
 /** How far a wall piece stands out of its wall, in world units (the old piece was 0.175 thick: the banners and the gate were set for that). */
 const PANEL_DEPTH = 0.175;
+/** How much wider than its cell a wall block is (world units, in all, so it overlaps its neighbours and the flat wall's edge by half of that on each side) and how much higher than the wall (1.3.9). */
+const BLOCK_GROW = 0.3;
+const BLOCK_RISE = 0.3;
 /** Yaw of a wall piece in front of its wall: the piece is turned so that its front, the side with the relief, looks into the cell. */
 const PANEL_YAW = 0;
 
@@ -228,6 +231,8 @@ export class InteriorView {
   private floorCells: number[] = [];
   private ceilingCells: number[] = [];
   private panelList: WallPanel[] = [];
+  /** The wall cells that a block model fills (1.3.9); they are drawn with the panels. */
+  private blockList: WallBlock[] = [];
   private floorFocus: { x: number; y: number } | null = null;
   private floorShown: { x: number; y: number } | null = null;
   private ceilingShown: { x: number; y: number } | null = null;
@@ -627,7 +632,7 @@ export class InteriorView {
   private pushPanels(force: boolean): void {
     const map = this.map;
     const owner = `${this.owner}:panels`;
-    if (!map || this.panelList.length === 0 || !this.floorFocus) {
+    if (!map || (this.panelList.length === 0 && this.blockList.length === 0) || !this.floorFocus) {
       this.props.removeOwner(owner);
       this.panelShown = null;
       this.props.flush();
@@ -639,6 +644,19 @@ export class InteriorView {
     const near = Math.max(3, Math.round(PANEL_RADIUS * this.viewShare));
     const height = wallHeightOf(map);
     const list: PropInstance[] = [];
+    // (1.3.9) a block fills the wall cell: a little wider than the cell (it hides the flat wall's edges and the seams between neighbours), set `sink` into the floor, and `BLOCK_RISE` higher than the
+    // wall so that its top board covers the flat wall's top edge and its posts stand out against the sky
+    for (const k of this.blockList) {
+      if (Math.abs(k.x - at.x) > near || Math.abs(k.y - at.y) > near) continue;
+      const info = this.staticInfo[k.model];
+      const b = info?.bounds;
+      if (!b) continue;
+      const sunk = height * (info?.sink ?? 0);
+      const sx = (CELL_SIZE + BLOCK_GROW) / (b[3] - b[0]);
+      const sz = (CELL_SIZE + BLOCK_GROW) / (b[5] - b[2]);
+      const sy = (height + sunk + BLOCK_RISE) / (b[4] - b[1]);
+      list.push({ model: k.model, x: cellCenterX(k.x), y: -b[1] * sy - sunk, z: cellCenterZ(k.y), rotY: 0, scale: sx, scaleXYZ: [sx, sy, sz], atOrigin: true });
+    }
     for (const p of this.panelList) {
       if (Math.abs(p.x - at.x) > near || Math.abs(p.y - at.y) > near) continue;
       const info = this.staticInfo[p.model];
@@ -703,7 +721,8 @@ export class InteriorView {
     // the cave's flat ceiling lies `lift` above the wall height when the 3D ceiling hangs under it: the rock reaches up to it
     const lift = map.kind === "cave" ? Math.max(0, ...Object.values(ceilingLift)) : 0;
     this.caveWallStretch = lift > 0 ? (wallHeightOf(map) - ceilingDropOf(map) + lift + CAVE_WALL_OVERLAP - (1.5 - CAVE_WALL_HALF * 1.75)) / (2 * CAVE_WALL_HALF * 1.75) : 1;
-    const geo = meshInterior(map, new Set(), { models, holes, modelWalls: this.caveModels, roundWalls: this.roundModels, flatTiles: this.flatTiles ?? undefined, ceilingLift, ...(doorFrames ? { doorFrames } : {}) });
+    const blockModels = new Set([...models].filter((m) => this.staticInfo[m]?.block));
+    const geo = meshInterior(map, new Set(), { models, holes, blockModels, modelWalls: this.caveModels, roundWalls: this.roundModels, flatTiles: this.flatTiles ?? undefined, ceilingLift, ...(doorFrames ? { doorFrames } : {}) });
     const mesh = new Mesh(`interior:${map.key}`, this.r.scene);
     const vd = new VertexData();
     vd.positions = geo.positions;
@@ -733,6 +752,7 @@ export class InteriorView {
     this.multi = multi;
     // the wall pieces belong to the faces of this mesh: only "Full 3D" draws them
     this.panelList = hasWallModels(this.environment) ? geo.panels : [];
+    this.blockList = hasWallModels(this.environment) ? geo.blocks : [];
     this.pushFloor(true);
     this.pushCeiling(true);
     this.pushPanels(true);
@@ -909,7 +929,7 @@ export class InteriorView {
           const out = this.holderOut();
           themed.x += Math.sin(themed.rotY) * out;
           themed.z += Math.cos(themed.rotY) * out;
-        } else if (this.panelList.length > 0 && WALL_HUNG.has(shownItem(a) ?? -1)) {
+        } else if ((this.panelList.length > 0 || this.blockList.length > 0) && WALL_HUNG.has(shownItem(a) ?? -1)) {
           themed.x += Math.sin(themed.rotY) * PANEL_DEPTH;
           themed.z += Math.cos(themed.rotY) * PANEL_DEPTH;
         } else if (DECO_ITEMS.has(shownItem(a) ?? -1)) {
@@ -1287,7 +1307,7 @@ export class InteriorView {
    */
   private holderOut(): number {
     if (this.map?.kind === "cave") return CAVE_HOLDER_OUT;
-    return this.panelList.length > 0 ? PANEL_DEPTH : 0;
+    return this.panelList.length > 0 || this.blockList.length > 0 ? PANEL_DEPTH : 0;
   }
 
   /**
@@ -1356,6 +1376,7 @@ export class InteriorView {
     this.ceilingCells = [];
     this.ceilingShown = null;
     this.panelList = [];
+    this.blockList = [];
     this.panelShown = null;
     this.props.flush();
     this.mesh?.dispose(false, false);
