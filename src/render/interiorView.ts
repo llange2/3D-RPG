@@ -641,13 +641,16 @@ export class InteriorView {
     const list: PropInstance[] = [];
     for (const p of this.panelList) {
       if (Math.abs(p.x - at.x) > near || Math.abs(p.y - at.y) > near) continue;
-      const b = this.staticInfo[p.model]?.bounds;
+      const info = this.staticInfo[p.model];
+      const b = info?.bounds;
       if (!b) continue;
       // the piece is about 0.7 wide, 0.95 high and 0.08 thick: stretched to the cell's width and the wall's height (the pieces keep their proportions), and pressed to `PANEL_DEPTH`
       // whatever its own relief (the banners hang a hand's breadth from the wall; a deeper piece cut through them). An end that closes a corner reaches over the notch (`WallPanel.grow`)
       const thick = PANEL_DEPTH;
       const sx = (CELL_SIZE + thick * p.grow.length) / (b[3] - b[0]);
-      const sy = height / (b[4] - b[1]);
+      // (1.3.9: a piece with a `sink` stands that deep in the floor and is that much taller, so its top stays at the wall's height)
+      const sunk = height * (info?.sink ?? 0);
+      const sy = (height + sunk) / (b[4] - b[1]);
       const sz = thick / (b[5] - b[2]);
       // the face looks into the cell: its normal is the opposite of the direction of the wall
       const d = FACING_DELTA[p.dir];
@@ -662,7 +665,7 @@ export class InteriorView {
         cx += FACING_DELTA[side].dx * thick * 0.5;
         cz -= FACING_DELTA[side].dy * thick * 0.5;
       }
-      list.push({ model: p.model, x: cx, y: -b[1] * sy, z: cz, rotY: Math.atan2(nx, nz) + PANEL_YAW, scale: sx, scaleXYZ: [sx, sy, sz], atOrigin: true });
+      list.push({ model: p.model, x: cx, y: -b[1] * sy - sunk, z: cz, rotY: Math.atan2(nx, nz) + PANEL_YAW, scale: sx, scaleXYZ: [sx, sy, sz], atOrigin: true });
     }
     this.props.setInstances(owner, list);
     this.props.flush();

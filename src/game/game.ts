@@ -103,7 +103,7 @@ import { PIRATE_SHIP_MODEL, PirateShip } from "../render/pirateShip";
 import { hutScene } from "../data/hut-texts";
 import { generateItem, generateRing, questItem } from "../sim/items";
 import { cheats } from "../sim/cheats";
-import { RANGE_TARGETS, readSettings, writeSettings, type Settings } from "./settings";
+import { RANGE_TARGETS, readSettings, sfxPackFactor, writeSettings, type Settings } from "./settings";
 import { Explored, fromSaveFile, spanOf, isCampaignPlace, kindOfState, newCampaignState, newGameState, readSave, describeSave, exportSaves, importSaves, writeSave, deleteNamedSave, findNamedSave, listNamedSaves, readNamedSave, writeNamedSave, LISTED_KINDS, SAVE_SLOTS, MAX_SAVE_NAME, cleanSaveName, type GameKind, type GameState, type LootPile, type PirateState, type SaveFile, type SaveSlot } from "./state";
 import { openQuartermaster } from "../ui/quartermaster";
 import { askSpellDetails, openInventory, pickCaster, pickHeroPortrait, pickSpell, type CharacterView, type SpellChoice } from "../ui/panels";
@@ -255,7 +255,7 @@ const VIEW_NAMES: Record<ViewDistance, string> = { close: "Close", medium: "Medi
 const MUSIC_VOLUME = 0.45;
 const SFX_VOLUME = 0.7;
 const musicGain = (s: Settings): number => (s.music ? MUSIC_VOLUME * (s.musicVolume / 50) : 0);
-const sfxGain = (s: Settings): number => (s.sfx ? SFX_VOLUME * (s.sfxVolume / 50) : 0);
+const sfxGain = (s: Settings): number => (s.sfx ? SFX_VOLUME * (s.sfxVolume / 50) * sfxPackFactor(activePackId()) : 0);
 /** How much of its daytime colour the distance fog keeps at night (the sky and the ground are as dark by then, a bright fog would stand out as a white wall). */
 const NIGHT_FOG = 0.05;
 /** Chunks around the party (of 10 x 10 tiles) whose wild monsters are alive: nine across, which is 90 tiles, more than any view distance reaches. */
