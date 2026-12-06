@@ -94,7 +94,13 @@ export interface TownFace {
   y: number;
   dir: Facing;
   block: TownBlock;
+  /** Where the flat block's two triangles lie in `InteriorGeometry.indices` (the view empties them beside the party, where the 3D pieces stand). */
+  flatStart: number;
+  flatCount: number;
 }
+
+/** How far the plain backing of a town block lies behind the flat one (world units): the flat block hides it, it shows only where the flat one is switched off. */
+const TOWN_BACKING = 0.2;
 
 const OPPOSITE: Record<Facing, Facing> = { N: "S", S: "N", E: "W", W: "E" };
 
@@ -353,13 +359,14 @@ export function meshInterior(map: InteriorMap, cracked: Set<string> = new Set(),
   const w = map.width;
   const panels: WallPanel[] = [];
   const townFaces: TownFace[] = [];
+  const flatRanges: { face: TownFace; key: string; start: number; count: number }[] = [];
   // the half-timbered wall of Fantastic Islands' towns: every face is a block of its own kind, flat texture and, where the pieces are loaded, 3D pieces in front of it (`townWall.ts`)
   const blockOf = options.townWall && map.kind === "town" && !map.styles ? townBlocks(map) : null;
   const piecesLoaded = !!blockOf && !!options.models && townPieceKeys(map).every((k) => options.models!.has(k));
   const buckets = new Map<string, Bucket>(); // key = `${material}|${section}`
+  const bucketKey = (material: string, cx: number, cy: number): string => `${material}|${Math.floor(cy / SECTION) * 100 + Math.floor(cx / SECTION)}`;
   const bucket = (material: string, cx: number, cy: number) => {
-    const section = Math.floor(cy / SECTION) * 100 + Math.floor(cx / SECTION);
-    const key = `${material}|${section}`;
+    const key = bucketKey(material, cx, cy);
     let b = buckets.get(key);
     if (!b) buckets.set(key, (b = new Bucket()));
     return b;
@@ -477,22 +484,32 @@ export function meshInterior(map: InteriorMap, cracked: Set<string> = new Set(),
         } else if (doorFaces.has(`${nx},${ny}|${cx},${cy}`)) material = "door";
         else if (kind === CELL.BUILDING) material = "building";
         else if (cracked.has(`${nx},${ny}`)) material = "wall_cracked";
+        let face: TownFace | undefined;
         let panel = options.models && `${nx},${ny}|${cx},${cy}` !== gateFace ? wallModelOfMaterial(map, material) : undefined;
         const block = blockOf?.get(faceKey(cx, cy, dir));
         if (block) {
           // (the face is one block of the half-timbered wall: its flat picture, and its pieces when they are loaded; the gate's has none, the castle's gate stands in front of it)
           material = `tw:${flatKindOf(block)}`;
           panel = undefined;
-          if (piecesLoaded && TOWN_PIECES[block].length > 0) townFaces.push({ x: cx, y: cy, dir, block });
+          if (piecesLoaded && TOWN_PIECES[block].length > 0) face = { x: cx, y: cy, dir, block, flatStart: 0, flatCount: 0 };
         }
         if (panel && options.models!.has(panel)) panels.push({ x: cx, y: cy, dir, model: panel, grow: [] });
         const b = bucket(material, cx, cy);
+        const before = b.indices.length;
         const s = shade * (dir === "N" || dir === "S" ? 1 : 0.93);
         if (shaft !== undefined) {
           // a storey of wall under a storey of wall: the texture once over each
           wallQuad(b, bl, br, n, s, 0, H);
           wallQuad(b, bl, br, n, s, H, 2 * H);
         } else wallQuad(b, bl, br, n, s, 0, roof);
+        if (face) {
+          // the flat block shows only where the 3D pieces are not drawn (far away: `TownFace.flat*` lets the view switch it off beside the party, its glass and its seams would show the picture
+          // of a window or a crack at another place than the 3D one); a plain backing lies a hand's breadth behind it for what the pieces leave open (the glass of a window)
+          flatRanges.push({ face, key: bucketKey(material, cx, cy), start: before, count: b.indices.length - before });
+          const back = bucket("tw:standard", cx, cy);
+          wallQuad(back, [bl[0] - n[0] * TOWN_BACKING, bl[1] - n[2] * TOWN_BACKING], [br[0] - n[0] * TOWN_BACKING, br[1] - n[2] * TOWN_BACKING], n, s, 0, roof);
+          townFaces.push(face);
+        }
       }
     }
   }
@@ -587,6 +604,7 @@ export function meshInterior(map: InteriorMap, cracked: Set<string> = new Set(),
   };
   let v = 0;
   let ii = 0;
+  const groupStart = new Map<string, number>();
   for (const k of keys) {
     const b = buckets.get(k)!;
     const [material, section] = k.split("|") as [string, string];
@@ -596,8 +614,13 @@ export function meshInterior(map: InteriorMap, cracked: Set<string> = new Set(),
     out.colors.set(b.colors, v * 4);
     for (let i = 0; i < b.indices.length; i++) out.indices[ii + i] = b.indices[i]! + v;
     out.groups.push({ material, section: Number(section), start: ii, count: b.indices.length });
+    groupStart.set(k, ii);
     v += b.positions.length / 3;
     ii += b.indices.length;
+  }
+  for (const r of flatRanges) {
+    r.face.flatStart = groupStart.get(r.key)! + r.start;
+    r.face.flatCount = r.count;
   }
   return out;
 }

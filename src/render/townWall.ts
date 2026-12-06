@@ -15,7 +15,7 @@ import { CELL, FACING_DELTA, type Facing, type InteriorMap } from "../interiors/
  */
 export type TownBlock = "standard" | "cracked_1" | "cracked_2" | "cracked_3" | "windows2" | "window" | "door" | "gate";
 
-/** The 3D pieces of each block, all standing in the frame's coordinates (the frame first). The gate has none: the castle's gate stands in front of its flat wall. */
+/** The 3D pieces of each block, all standing in the frame's coordinates (the frame first). The gate (the castle's gate stands in front of it) is a plain block. */
 export const TOWN_PIECES: Readonly<Record<TownBlock, readonly string[]>> = {
   standard: ["tw_frame", "tw_standard"],
   cracked_1: ["tw_frame", "tw_cracked_1"],
@@ -24,14 +24,26 @@ export const TOWN_PIECES: Readonly<Record<TownBlock, readonly string[]>> = {
   windows2: ["tw_frame", "tw_windows2"],
   window: ["tw_frame", "tw_standard", "tw_window"],
   door: ["tw_frame", "tw_standard", "tw_door"],
-  gate: [],
+  gate: ["tw_frame", "tw_standard"],
 };
 
 /** The picture of a block's flat wall (`tex/tw_<kind>.webp`): the gate's wall is a plain block. */
 export const flatKindOf = (block: TownBlock): Exclude<TownBlock, "gate"> => (block === "gate" ? "standard" : block);
 
-/** The share of the block's own width that a single element is moved to the left: it stands in the middle of the frame's opening, which the log on the right narrows (frame units, see `cut-town-walls.ts`). */
-export const ELEMENT_SHIFT = -0.0585;
+/** The inner edge of the frame's log (frame units): the opening of a block reaches from the frame's left end to here, and a single element stands in the middle of it. */
+export const LOG_INNER_X = 0.324;
+/** The height of the opening of the frame (frame units, `FIT.y1` of `cut-town-walls.ts`): its upper beam begins here. */
+export const OPENING_TOP = 0.41;
+/** The door of a block is this share of its file's size (1.3.11: the doors of the shops were too big) and stands this far (world units) in front of the wall, so that the lower beam of the frame does not hide its foot. */
+export const DOOR_SCALE = 0.8;
+export const DOOR_FORWARD = 0.15;
+/** The window's width in frame units (its file is 1.0 wide with the shutters open, the opening 0.76): it keeps the proportions of its file in all three directions, depth included. */
+export const WINDOW_FIT = 0.7;
+/** The window's file has its body behind its origin (the front of the head lies on z = 0) and the shutters in front: the origin stands this far (world units) in front of the wall, so that the infill (0.06 deep) does not hide the glass. */
+export const WINDOW_FORWARD = 0.3;
+
+/** The pieces of a wall that gave way (1.3.11, the user's `broken_unprocessed.glb`): a frame, in "Full 3D", and the plaster with the hole. */
+export const TOWN_BROKEN: readonly string[] = ["tw_frame", "tw_broken"];
 
 /** Does the active version bring the town wall (the pack's pictures are there)? Only a town of a generated world has it. */
 export const townWallActive = (map: InteriorMap): boolean => map.kind === "town" && !map.styles && packBrings("tex/tw_standard.webp");
@@ -53,12 +65,14 @@ const PLAIN_SHARE = 50;
 /** The key of a face: the floor cell it looks into and the direction of the wall. */
 export const faceKey = (x: number, y: number, dir: Facing): string => `${x},${y},${dir}`;
 
-const cache = new WeakMap<InteriorMap, Map<string, TownBlock>>();
+/** The blocks by map; a wall that gave way changes the cells of the same map object, so the cells are part of the key. */
+const cache = new WeakMap<InteriorMap, { cells: string; blocks: Map<string, TownBlock> }>();
 
 /** The block of every wall face of a town, by `faceKey`. */
 export function townBlocks(map: InteriorMap): Map<string, TownBlock> {
+  const cells = map.cells.join("");
   const known = cache.get(map);
-  if (known) return known;
+  if (known && known.cells === cells) return known.blocks;
   const out = new Map<string, TownBlock>();
   const w = map.width;
   const isFloor = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < map.width && y < map.height && map.cells[y * w + x] === CELL.FLOOR;
@@ -95,6 +109,6 @@ export function townBlocks(map: InteriorMap): Map<string, TownBlock> {
       }
     }
   }
-  cache.set(map, out);
+  cache.set(map, { cells, blocks: out });
   return out;
 }

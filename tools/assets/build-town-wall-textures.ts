@@ -28,7 +28,7 @@ const SIZE = 1024;
  * the middle of the bottom edge lies (the share of the height).
  */
 const DECALS: { file: string; kind: string; width: number; bottom: number; centre: number }[] = [
-  { file: "door.png", kind: "door", width: 0.54, bottom: 0.975, centre: 0.5 },
+  { file: "door.png", kind: "door", width: 0.43, bottom: 0.975, centre: 0.5 },
   { file: "1_window.png", kind: "window", width: 0.7, bottom: 0.76, centre: 0.5 },
 ];
 
