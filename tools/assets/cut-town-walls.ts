@@ -41,6 +41,8 @@ const CUTS: Cut[] = [
   { from: "cracked_2_unprocessed.glb", to: "Town_Wall_Cracked_2.glb", box: { x0: -0.405, x1: 0.375, y0: -0.355, y1: 0.35 } },
   { from: "2_windows_unprocessed.glb", to: "Town_Wall_Windows_2.glb", box: { x0: -0.322, x1: 0.33, y0: -0.32, y1: 0.32 } },
   { from: "cracked_1.glb", to: "Town_Wall_Cracked_1.glb", box: null },
+  // 1.3.11: the wall that gave way (a hole through the plaster, its rim and rubble); it has no logs at the sides, only the plank that bears it at the foot
+  { from: "broken_unprocessed.glb", to: "Town_Wall_Broken.glb", box: { x0: -0.474, x1: 0.47, y0: -0.388, y1: 0.466 } },
 ];
 /** The files that need no work (the frame and the two single elements): copied under the names of the pack. */
 const COPIES: [string, string][] = [

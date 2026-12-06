@@ -41,7 +41,7 @@ const browser = await puppeteer.launch({
 });
 try {
   const page = await browser.newPage();
-  await page.evaluateOnNewDocument((v: string) => localStorage.setItem("mm3-seed-rpg:settings:v1", v), JSON.stringify({ environment }));
+  await page.evaluateOnNewDocument((v: string) => localStorage.setItem("mm3-seed-rpg:settings:v1", v), JSON.stringify({ environment, ...(process.env.PACK ? { pack: process.env.PACK } : {}) }));
   const evalJs = <T>(code: string) => page.evaluate(code) as Promise<T>;
   const shot = (name: string) => page.screenshot({ path: join(outDir, `${environment}-${name}.png`) });
   const press = async (label: string) => evalJs<boolean>(`(() => { const b = [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === ${JSON.stringify(label)}); if (b) b.click(); return !!b; })()`);

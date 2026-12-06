@@ -115,9 +115,9 @@ describe("release 1.3.10", () => {
       expect(share).toBeLessThan(0.58);
     });
 
-    it("stands single elements on a plain infill and takes the flat picture of the gate from a plain block", () => {
+    it("stands single elements on a plain infill and builds the gate as a plain block", () => {
       for (const kind of ["window", "door"] as const) expect(TOWN_PIECES[kind]).toEqual(["tw_frame", "tw_standard", `tw_${kind}`]);
-      expect(TOWN_PIECES.gate).toEqual([]);
+      expect(TOWN_PIECES.gate).toEqual(["tw_frame", "tw_standard"]);
       expect(flatKindOf("gate")).toBe("standard");
       expect(townPieceKeys(maps[0]!)).toContain("tw_frame");
     });
@@ -138,7 +138,7 @@ describe("release 1.3.10", () => {
     expect([...new Set(classic.groups.map((g) => g.material))].some((m) => m.startsWith("tw:"))).toBe(false);
   });
 
-  it("has installer version 1.3.10", () => {
-    expect(json<{ version: string }>("installer", "package.json").version).toBe("1.3.10");
+  it("has an installer version of 1.3.10 or later", () => {
+    expect(json<{ version: string }>("installer", "package.json").version).toMatch(/^1.3.1[0-9]$/);
   });
 });

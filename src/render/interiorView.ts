@@ -18,7 +18,7 @@ import { groundTexture, type FlatTileSet } from "./flatGround";
 import { InteriorDoors } from "./interiorDoors";
 import { BROKEN_PIECES, CEILING_RELIEF, floorModelOfTexture, hasGroundModels, hasWallModels, wallModelOfTexture, type Environment } from "./environment";
 import { CELL_SIZE, ceilingDropOf, ceilingWindow, ceilingHeightOf, cellCenterX, cellCenterZ, cellX, cellZ, ceilingModelAt, environmentModels, floorModelAt, meshInterior, modelCeilingCells, modelFloorCells, wallHeightOf, type DoorFrame, type TownFace, type WallPanel } from "./interiorMesher";
-import { ELEMENT_SHIFT, TOWN_PIECES, townWallActive } from "./townWall";
+import { DOOR_FORWARD, DOOR_SCALE, LOG_INNER_X, OPENING_TOP, TOWN_BROKEN, TOWN_PIECES, WINDOW_FIT, WINDOW_FORWARD, townWallActive } from "./townWall";
 import { DECO_MODELS } from "../data/wall-deco";
 import { ALTAR_SCALE, decoSink, shownItem, themedProp, wallHolderDistance, WALL_HUNG } from "./interiorProps";
 import { floatY, ITEM_MODELS, itemModelKey, itemProp, MAGIC_FLAMES_ITEM } from "./itemProps";
@@ -95,9 +95,12 @@ const TILE_PARITY_LIFT = 0.004;
 const PANEL_DEPTH = 0.175;
 /** How deep (share of the wall's height) the blocks of a town's half-timbered wall stand in the floor, so that the uneven floor leaves no gap under the bottom beam (1.3.10). */
 const TOWN_SINK = 0.03;
-/** How far the window of the town wall reaches out of the wall and into it (world units, shutters included): the file's box is 0.95 deep, which would fill the street. */
-const WINDOW_DEPTH = 0.4;
-const WINDOW_SUNK = 0.1;
+/** How far the infills of a town block sit behind the middle plane of its frame (world units): seen from the side, they have to vanish behind the log. */
+const INFILL_BACK = 0.07;
+/** How far under the upper beam the castle's gate ends in a town (world units). */
+const GATE_MARGIN = 0.15;
+/** How far a shop's sign is moved towards the street along the wall that carries it, in a town with the half-timbered wall (world units): the windows beside the door fill the middle of that wall. */
+const SIGN_FORWARD = 1.45;
 /** Yaw of a wall piece in front of its wall: the piece is turned so that its front, the side with the relief, looks into the cell. */
 const PANEL_YAW = 0;
 
@@ -198,6 +201,8 @@ const FORT_BROKEN_HALF_WALL = 0.12;
 export function brokenWallModelKeys(map: InteriorMap, content: MapContent): string[] {
   if (!content.actions.some((a) => a.kind === "breakable_wall")) return [];
   if (map.theme.wall === FORT_WALL) return [FORT_BROKEN];
+  // 1.3.11: the wall that gave way in a town of Fantastic Islands is the user's broken block (a frame and the plaster with the hole), in every environment
+  if (townWallActive(map)) return [...TOWN_BROKEN];
   const look = brokenWallLook(map);
   return look ? [look.model] : [];
 }
@@ -237,6 +242,10 @@ export class InteriorView {
   private panelList: WallPanel[] = [];
   /** The faces of a town's half-timbered wall that have 3D pieces (1.3.10); they are drawn with the panels. */
   private blockList: TownFace[] = [];
+  /** Every face of the town wall that has 3D pieces, the mesh's indices as they were built, and which flat blocks are switched off now (`hideFlatBlocks`). */
+  private townFaceList: TownFace[] = [];
+  private flatBase: Uint32Array | null = null;
+  private flatHidden = "";
   private floorFocus: { x: number; y: number } | null = null;
   private floorShown: { x: number; y: number } | null = null;
   private ceilingShown: { x: number; y: number } | null = null;
@@ -376,7 +385,31 @@ export class InteriorView {
     if (!map || !key || !this.props.has(key)) return;
     const info = ITEM_MODELS[String(CASTLE_GATE_ITEM)]!;
     const bearing = (Math.atan2(map.exit.x - map.spawn.x, map.spawn.y - map.exit.y) + 2 * Math.PI) % (2 * Math.PI);
-    this.props.setInstances(`${this.owner}:gate`, [{ model: key, x: cellCenterX(map.exit.x), y: 0, z: cellCenterZ(map.exit.y), rotY: bearing, scale: info.scale, scaleXYZ: info.scale3 }]);
+    let [x, z] = [cellCenterX(map.exit.x), cellCenterZ(map.exit.y)];
+    let scale = info.scale;
+    let scale3 = info.scale3;
+    const frame = this.staticInfo["tw_frame"]?.bounds;
+    const gate = this.staticInfo[key]?.bounds;
+    if (townWallActive(map) && frame && gate) {
+      // 1.3.11: the castle's gate is the way out of a town of Fantastic Islands, and it must not touch the upper beam of its block: it is made smaller (its slab keeps its place in the wall) and stands in the
+      // middle of the block's opening
+      const height = wallHeightOf(map);
+      const sunk = height * TOWN_SINK;
+      const sy = (height + sunk) / (frame[4] - frame[1]);
+      const top = (OPENING_TOP - frame[1]) * sy - sunk - GATE_MARGIN;
+      const f = Math.min(1, top / (gate[4] * info.scale));
+      const sx = CELL_SIZE / (frame[3] - frame[0]);
+      const forward = [Math.sin(bearing), Math.cos(bearing)] as const;
+      const slab = ((gate[2] + gate[5]) / 2) * info.scale;
+      const wallSide = (1 - f) * slab;
+      const shift = ((frame[0] + LOG_INNER_X) / 2) * sx;
+      const rotY = Math.atan2(-forward[0], -forward[1]);
+      x += forward[0] * wallSide - shift * Math.cos(rotY);
+      z += forward[1] * wallSide + shift * Math.sin(rotY);
+      scale *= f;
+      scale3 = [scale3[0] * f, scale3[1] * f, scale3[2] * f];
+    }
+    this.props.setInstances(`${this.owner}:gate`, [{ model: key, x, y: 0, z, rotY: bearing, scale, scaleXYZ: scale3 }]);
     this.props.flush();
   }
 
@@ -641,12 +674,61 @@ export class InteriorView {
     this.props.flush();
   }
 
+  /**
+   * The instances of one block of the half-timbered town wall (1.3.10, `render/townWall.ts`): all its pieces share the frame's origin, so they get the frame's transform. The frame's width is the
+   * cell's (blocks side by side show one log between them) and its height the wall's (a little of it in the floor), the depth grows like the width (the logs stay round); the middle plane lies on the
+   * wall face (`x`, `z` is its middle, `nx`, `nz` its normal, into the cell). A single element stands in the middle of the frame's opening, which the log on the right narrows: the door (`DOOR_SCALE`
+   * of its file, with its foot on the floor and `DOOR_FORWARD` in front of the wall, so that the lower beam does not hide it), the window (as wide as `WINDOW_FIT`, with the depth of its file).
+   */
+  private townBlockInstances(pieces: readonly string[], x: number, z: number, nx: number, nz: number, height: number): PropInstance[] {
+    const frame = this.staticInfo["tw_frame"]?.bounds;
+    if (!frame) return [];
+    const sunk = height * TOWN_SINK;
+    const sx = CELL_SIZE / (frame[3] - frame[0]);
+    const sy = (height + sunk) / (frame[4] - frame[1]);
+    const y = -frame[1] * sy - sunk;
+    const rotY = Math.atan2(nx, nz);
+    const openCx = (frame[0] + LOG_INNER_X) / 2;
+    const out: PropInstance[] = [];
+    for (const model of pieces) {
+      const b = model === "tw_window" || model === "tw_door" ? this.staticInfo[model]?.bounds : undefined;
+      if (!b) {
+        // the infill sits `INFILL_BACK` behind the frame's middle plane: seen from the side it disappears behind the log (1.3.11, it stood too far forward)
+        const back = model === "tw_frame" ? 0 : INFILL_BACK;
+        out.push({ model, x: x - nx * back, y, z: z - nz * back, rotY, scale: sx, scaleXYZ: [sx, sy, sx], atOrigin: true });
+        continue;
+      }
+      const door = model === "tw_door";
+      const k = door ? DOOR_SCALE : WINDOW_FIT / (b[3] - b[0]);
+      // (the loaded models are mirrored in x against the frame of the world: the log that stands on the right of the file is on the right of the viewer too, so a shift to the left of the file goes against `rotY`'s own x axis)
+      const shift = (openCx - (k * (b[0] + b[3])) / 2) * sx;
+      // the door's foot stands on the frame's foot, the window in the middle of the opening
+      const ey = door ? -sunk - b[1] * k * sy : y - ((b[1] + b[4]) / 2) * k * sy;
+      const forward = door ? DOOR_FORWARD : WINDOW_FORWARD;
+      out.push({ model, x: x - shift * Math.cos(rotY) + nx * forward, y: ey, z: z + shift * Math.sin(rotY) + nz * forward, rotY, scale: sx, scaleXYZ: [k * sx, k * sy, door ? sx : k * sx], atOrigin: true });
+    }
+    return out;
+  }
+
+  /** The flat blocks of the faces in `hidden` (`TownFace` keys) are drawn no more (their two triangles are emptied), all others are drawn. */
+  private hideFlatBlocks(hidden: Set<string>): void {
+    const mesh = this.mesh;
+    if (!mesh || !this.flatBase) return;
+    const signature = [...hidden].sort().join(";");
+    if (signature === this.flatHidden) return;
+    this.flatHidden = signature;
+    const indices = Uint32Array.from(this.flatBase);
+    for (const f of this.townFaceList) if (hidden.has(`${f.x},${f.y},${f.dir}`)) indices.fill(0, f.flatStart, f.flatStart + f.flatCount);
+    mesh.updateIndices(indices);
+  }
+
   /** The wall pieces of "Full 3D" within `PANEL_RADIUS` cells: each stands in the cell with its back on the wall, in front of the flat wall face. */
   private pushPanels(force: boolean): void {
     const map = this.map;
     const owner = `${this.owner}:panels`;
     if (!map || (this.panelList.length === 0 && this.blockList.length === 0) || !this.floorFocus) {
       this.props.removeOwner(owner);
+      this.hideFlatBlocks(new Set());
       this.panelShown = null;
       this.props.flush();
       return;
@@ -657,35 +739,16 @@ export class InteriorView {
     const near = Math.max(3, Math.round(PANEL_RADIUS * this.viewShare));
     const height = wallHeightOf(map);
     const list: PropInstance[] = [];
-    // (1.3.10) a block of a town's half-timbered wall: all its pieces share the frame's origin, so they get the frame's transform. The frame's width is the cell's (blocks side by side show one log between
-    // them) and its height the wall's (a little of it in the floor), the depth grows like the width (the logs stay round); the middle plane lies on the wall face, what is behind it is hidden by the flat block.
-    // A single element (a window, a door) stands in the middle of the frame's opening, which the log on the right narrows (`ELEMENT_SHIFT`).
-    const frame = this.staticInfo["tw_frame"]?.bounds;
-    if (frame) {
-      const sunk = height * TOWN_SINK;
-      const sx = CELL_SIZE / (frame[3] - frame[0]);
-      const sy = (height + sunk) / (frame[4] - frame[1]);
-      const y = -frame[1] * sy - sunk;
-      for (const k of this.blockList) {
-        if (Math.abs(k.x - at.x) > near || Math.abs(k.y - at.y) > near) continue;
-        const d = FACING_DELTA[k.dir];
-        const nx = -d.dx;
-        const nz = d.dy;
-        const rotY = Math.atan2(nx, nz);
-        const x = cellCenterX(k.x) - nx * (CELL_SIZE / 2);
-        const z = cellCenterZ(k.y) - nz * (CELL_SIZE / 2);
-        for (const model of TOWN_PIECES[k.block]) {
-          const element = model === "tw_window" || model === "tw_door";
-          // (the loaded models are mirrored in x against the frame of the world: the log that stands on the right of the file is on the right of the viewer too, so a shift to the left of the file goes against `rotY`'s own x axis)
-          const shift = element ? ELEMENT_SHIFT * sx : 0;
-          // the window of the file is a deep box with open shutters: pressed to `WINDOW_DEPTH` out of the wall (and `WINDOW_SUNK` into it), so that it does not reach into the street
-          const wb = model === "tw_window" ? this.staticInfo[model]?.bounds : undefined;
-          const zs = wb ? (WINDOW_DEPTH + WINDOW_SUNK) / (wb[5] - wb[2]) : sx;
-          const off = wb ? -wb[2] * zs - WINDOW_SUNK : 0;
-          list.push({ model, x: x - shift * Math.cos(rotY) + nx * off, y, z: z + shift * Math.sin(rotY) + nz * off, rotY, scale: sx, scaleXYZ: [sx, sy, zs], atOrigin: true });
-        }
-      }
+    // (1.3.10) a block of a town's half-timbered wall: see `townBlockInstances`. The flat block of a face is switched off where its 3D pieces stand (1.3.11): its picture of a window or a crack
+    // lay behind the glass and the seams at another place than the 3D one
+    const hidden = new Set<string>();
+    for (const k of this.blockList) {
+      if (Math.abs(k.x - at.x) > near || Math.abs(k.y - at.y) > near) continue;
+      hidden.add(`${k.x},${k.y},${k.dir}`);
+      const d = FACING_DELTA[k.dir];
+      list.push(...this.townBlockInstances(TOWN_PIECES[k.block], cellCenterX(k.x) + d.dx * (CELL_SIZE / 2), cellCenterZ(k.y) - d.dy * (CELL_SIZE / 2), -d.dx, d.dy, height));
     }
+    this.hideFlatBlocks(hidden);
     for (const p of this.panelList) {
       if (Math.abs(p.x - at.x) > near || Math.abs(p.y - at.y) > near) continue;
       const info = this.staticInfo[p.model];
@@ -757,6 +820,11 @@ export class InteriorView {
     vd.colors = geo.colors;
     vd.indices = geo.indices;
     vd.applyToMesh(mesh, false);
+    // a town of Fantastic Islands switches the flat blocks off beside the party (`hideFlatBlocks`): its indices can be changed
+    this.townFaceList = geo.townFaces;
+    this.flatBase = geo.townFaces.length > 0 ? Uint32Array.from(geo.indices) : null;
+    this.flatHidden = "";
+    if (this.flatBase) mesh.setIndices(Uint32Array.from(geo.indices), null, true);
     mesh.hasVertexAlpha = false;
     const multi = new MultiMaterial("interior", this.r.scene);
     const index = new Map<string, number>();
@@ -862,6 +930,13 @@ export class InteriorView {
   }
 
   private pushBrokenPiece(instances: PropInstance[], map: InteriorMap, alongX: boolean, x: number, z: number, cx: number, cy: number, uid: string): boolean {
+    if (townWallActive(map)) {
+      // a block like the others (`townBlockInstances`), standing on the edge of the cell towards the side the party is on, its front (the rim of the hole) to that side
+      if (!TOWN_BROKEN.every((k) => this.props.has(k))) return false;
+      const edge = this.brokenWallShift(map, cx, cy, alongX, 0, 0, uid);
+      instances.push(...this.townBlockInstances(TOWN_BROKEN, x + edge.dx, z + edge.dz, edge.sx, edge.sz, wallHeightOf(map)));
+      return true;
+    }
     const fort = map.theme.wall === FORT_WALL;
     const piece = fort ? FORT_BROKEN : hasWallModels(this.environment) ? BROKEN_PIECES[wallModelOfTexture(map.theme.wall) ?? ""] : undefined;
     const b = piece ? this.staticInfo[piece]?.bounds : undefined;
@@ -1098,6 +1173,11 @@ export class InteriorView {
       const walls = [1, -1].filter((s) => solidAt(beside(s).x, beside(s).y));
       if (walls.length > 0) {
         const wallSide = walls[(hash2(0x73, door.x, door.y) >>> 4) % walls.length]!;
+        // 1.3.11 (Fantastic Islands' town wall): the windows beside a door take the middle of the side wall, so the sign hangs from its front end, at the street (`SIGN_FORWARD`)
+        if (townWallActive(map)) {
+          px += ox * SIGN_FORWARD;
+          pz += oz * SIGN_FORWARD;
+        }
         // grid delta of the side wall; the model's +x points away from it
         rotY = Math.atan2(-(wallSide * out.dx), -(wallSide * -out.dy));
       } else {

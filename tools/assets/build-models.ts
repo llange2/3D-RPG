@@ -1048,7 +1048,7 @@ export const STATIC_MODELS: ModelSpec[] = [
   // 1.3.10 (6. 12. 2026, Fantastic Islands only, built with `--pack=fantastic --only=tw_`; Classic has no such sources and skips them): the half-timbered town wall in pieces. A frame (a log on its right, a
   // beam above and below: pieces stand side by side with one log between two of them), the infills that sit in it (cut and fitted by `cut-town-walls.ts`, so that they reach a little under the logs and
   // never through them) and the single elements that stand on a plain block (a window, a door). All share the frame's origin; the view scales them together (`render/townWall.ts`). `drop: []`: no floor slab.
-  ...(["frame", "standard", "cracked_1", "cracked_2", "cracked_3", "windows2", "window", "door"] as const).map((k) => ({
+  ...(["frame", "standard", "cracked_1", "cracked_2", "cracked_3", "windows2", "window", "door", "broken"] as const).map((k) => ({
     ...S(`tw_${k}`, `new:Town_Wall_${k === "windows2" ? "Windows_2" : k.replace(/(^|_)(\w)/g, (_, u: string, c: string) => `${u}${c.toUpperCase()}`)}.glb`, 3000, 2048),
     drop: [],
   })),
