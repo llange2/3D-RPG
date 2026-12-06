@@ -1,0 +1,199 @@
+/**
+ * Pre-processing of the half-timbered town wall of Fantastic Islands (1.3.10, 6. 12. 2026, the user's files `.ignore/Town_Walls`).
+ *
+ * The wall is built from a frame (`frame.glb`: a round log on the right, a beam on top and one below, so that pieces stand side by side with one log between two of them) and an
+ * infill that sits in it. The user delivers the infills as whole blocks with a frame of their own (`*_unprocessed.glb`); only the inside must stay, cut the way the user cut `cracked_1.glb`.
+ * This tool does that once and writes the files the pack builds from (`tools/assets/sources-packs/fantastic/models/Town_Wall_*.glb`), so nothing needs `.ignore` any more:
+ *
+ *   1. the logs are cut off: every triangle is clipped against the box of the plaster that the logs leave free (`CUTS`, measured on the wood of the texture, minus a hair so that no sliver of wood stays),
+ *   2. the rest is fitted into the opening of the frame (`FIT`): it reaches under the log on the right, the beams and the log of the piece on the left a little, so that there is no gap, and no further than that
+ *      (little of the infill is hidden), and its depth is pressed into the beams' (`DEPTH`): nothing reaches through the frame,
+ *   3. the textures are cut down to 1024 pixels (the atlas holds the logs too, which are gone now).
+ *
+ * Usage: tsx tools/assets/cut-town-walls.ts <folder with the user's files> [--out <folder>]
+ */
+import { mkdirSync, copyFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { Document, NodeIO, type Primitive } from "@gltf-transform/core";
+import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
+import sharp from "sharp";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+/** The opening of `frame.glb` in its own units: the infill fills this box (x to the middle of the log, y to the middle of the beams, x to the left a hair over the end of the beams). */
+export const FIT = { x0: -0.445, x1: 0.375, y0: -0.41, y1: 0.41 };
+/** The depth of the beams of the frame (the log is deeper, the beams are the thinner part): the infill stays inside. */
+export const DEPTH = { z0: -0.037, z1: 0.037 };
+
+interface Cut {
+  /** The file of the user and the file it becomes (in the pack's sources). */
+  from: string;
+  to: string;
+  /** The plaster that the logs leave free, in the file's own units (null: the file is cut already, it is only fitted). */
+  box: { x0: number; x1: number; y0: number; y1: number } | null;
+}
+
+/** Measured on the wood of each texture (`tools/dev/model-render.mjs` shows the result); `standard_3` and `cracked_3` are one mesh with two textures. */
+const CUTS: Cut[] = [
+  { from: "standard_3_unprocessed.glb", to: "Town_Wall_Standard.glb", box: { x0: -0.385, x1: 0.405, y0: -0.365, y1: 0.345 } },
+  { from: "cracked_3_unprocessed.glb", to: "Town_Wall_Cracked_3.glb", box: { x0: -0.385, x1: 0.405, y0: -0.365, y1: 0.345 } },
+  { from: "cracked_2_unprocessed.glb", to: "Town_Wall_Cracked_2.glb", box: { x0: -0.405, x1: 0.375, y0: -0.355, y1: 0.35 } },
+  { from: "2_windows_unprocessed.glb", to: "Town_Wall_Windows_2.glb", box: { x0: -0.322, x1: 0.33, y0: -0.32, y1: 0.32 } },
+  { from: "cracked_1.glb", to: "Town_Wall_Cracked_1.glb", box: null },
+];
+/** The files that need no work (the frame and the two single elements): copied under the names of the pack. */
+const COPIES: [string, string][] = [
+  ["frame.glb", "Town_Wall_Frame.glb"],
+  ["1_window.glb", "Town_Wall_Window.glb"],
+  ["door.glb", "Town_Wall_Door.glb"],
+];
+
+type Vertex = Record<string, number[]>;
+type Box = { x0: number; x1: number; y0: number; y1: number };
+
+/** Clips a convex polygon against one half plane (`axis` is 0 for x, 1 for y; keeps what is on the `keep` side of `at`), interpolating every attribute. */
+function clip(poly: Vertex[], axis: number, at: number, keepGreater: boolean): Vertex[] {
+  const out: Vertex[] = [];
+  const inside = (v: Vertex): boolean => (keepGreater ? v.POSITION![axis]! >= at : v.POSITION![axis]! <= at);
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i]!;
+    const b = poly[(i + 1) % poly.length]!;
+    if (inside(a)) out.push(a);
+    if (inside(a) !== inside(b)) {
+      const t = (at - a.POSITION![axis]!) / (b.POSITION![axis]! - a.POSITION![axis]!);
+      const mixed: Vertex = {};
+      for (const k of Object.keys(a)) mixed[k] = a[k]!.map((v, n) => v + (b[k]![n]! - v) * t);
+      out.push(mixed);
+    }
+  }
+  return out;
+}
+
+/** The mesh of a document as triangles of vertices with the node's transform baked in; replaced by `rebuild`. */
+function trianglesOf(doc: Document): { tris: Vertex[][]; prim: Primitive; semantics: string[] } {
+  const root = doc.getRoot();
+  const node = root.listNodes().find((n) => n.getMesh());
+  if (!node) throw new Error("no mesh");
+  const prim = node.getMesh()!.listPrimitives()[0]!;
+  const m = node.getWorldMatrix();
+  const semantics = prim.listSemantics();
+  const idx = prim.getIndices()!.getArray()!;
+  const tris: Vertex[][] = [];
+  const attr = (s: string, i: number): number[] => {
+    const acc = prim.getAttribute(s)!;
+    const size = acc.getElementSize();
+    const arr = acc.getArray()!;
+    return Array.from({ length: size }, (_, k) => arr[i * size + k]!);
+  };
+  // the transform is a scale and a shift (the user's pieces carry a scale on the node); the normals follow the inverse scale
+  const sx = Math.hypot(m[0]!, m[1]!, m[2]!);
+  const sy = Math.hypot(m[4]!, m[5]!, m[6]!);
+  const sz = Math.hypot(m[8]!, m[9]!, m[10]!);
+  for (let t = 0; t < idx.length; t += 3) {
+    const tri: Vertex[] = [];
+    for (let k = 0; k < 3; k++) {
+      const i = idx[t + k]!;
+      const v: Vertex = {};
+      for (const s of semantics) v[s] = attr(s, i);
+      const p = v.POSITION!;
+      v.POSITION = [p[0]! * sx + m[12]!, p[1]! * sy + m[13]!, p[2]! * sz + m[14]!];
+      if (v.NORMAL) {
+        const n = v.NORMAL;
+        const q = [n[0]! / sx, n[1]! / sy, n[2]! / sz];
+        const len = Math.hypot(q[0]!, q[1]!, q[2]!) || 1;
+        v.NORMAL = q.map((c) => c / len);
+      }
+      tri.push(v);
+    }
+    tris.push(tri);
+  }
+  return { tris, prim, semantics };
+}
+
+async function shrinkTextures(doc: Document, size: number): Promise<void> {
+  for (const tex of doc.getRoot().listTextures()) {
+    const image = tex.getImage();
+    if (!image) continue;
+    const mime = tex.getMimeType();
+    const pipeline = sharp(Buffer.from(image)).resize(size, size, { fit: "inside", withoutEnlargement: true });
+    const data = mime === "image/jpeg" ? await pipeline.jpeg({ quality: 88 }).toBuffer() : await pipeline.png().toBuffer();
+    tex.setImage(new Uint8Array(data));
+  }
+}
+
+export async function cutOne(io: NodeIO, source: string, target: string, box: Box | null): Promise<{ tris: number; bounds: number[] }> {
+  const doc = await io.read(source);
+  const { tris, prim, semantics } = trianglesOf(doc);
+  // 1. the cut
+  const kept: Vertex[][] = [];
+  for (const tri of tris) {
+    let poly: Vertex[] = tri;
+    if (box) {
+      poly = clip(poly, 0, box.x0, true);
+      if (poly.length >= 3) poly = clip(poly, 0, box.x1, false);
+      if (poly.length >= 3) poly = clip(poly, 1, box.y0, true);
+      if (poly.length >= 3) poly = clip(poly, 1, box.y1, false);
+    }
+    if (poly.length < 3) continue;
+    // (copies: the fit below changes every corner, and a corner of the fan is shared by several triangles)
+    const copy = (v: Vertex): Vertex => Object.fromEntries(Object.entries(v).map(([k, a]) => [k, [...a]]));
+    for (let k = 1; k + 1 < poly.length; k++) kept.push([copy(poly[0]!), copy(poly[k]!), copy(poly[k + 1]!)]);
+  }
+  if (kept.length === 0) throw new Error(`${source}: nothing is left of the cut`);
+  // 2. the fit: x and y to the opening, z into the beams' depth
+  const lo = [Infinity, Infinity, Infinity];
+  const hi = [-Infinity, -Infinity, -Infinity];
+  for (const tri of kept) for (const v of tri) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a]!, v.POSITION![a]!); hi[a] = Math.max(hi[a]!, v.POSITION![a]!); }
+  const sx = (FIT.x1 - FIT.x0) / (hi[0]! - lo[0]!);
+  const sy = (FIT.y1 - FIT.y0) / (hi[1]! - lo[1]!);
+  // (the depth is only pressed when it does not fit: the relief of the cracks keeps its shape where it is shallow already)
+  const depth = hi[2]! - lo[2]!;
+  const sz = depth > DEPTH.z1 - DEPTH.z0 ? (DEPTH.z1 - DEPTH.z0) / depth : 1;
+  const midZ = (lo[2]! + hi[2]!) / 2;
+  const zShift = (DEPTH.z0 + DEPTH.z1) / 2;
+  for (const tri of kept) {
+    for (const v of tri) {
+      const p = v.POSITION!;
+      v.POSITION = [FIT.x0 + (p[0]! - lo[0]!) * sx, FIT.y0 + (p[1]! - lo[1]!) * sy, zShift + (p[2]! - midZ) * sz];
+      if (v.NORMAL) {
+        const q = [v.NORMAL[0]! / sx, v.NORMAL[1]! / sy, v.NORMAL[2]! / sz];
+        const len = Math.hypot(q[0]!, q[1]!, q[2]!) || 1;
+        v.NORMAL = q.map((c) => c / len);
+      }
+    }
+  }
+  // 3. write the mesh back (one vertex per triangle corner: the build of the pack welds and simplifies)
+  const count = kept.length * 3;
+  for (const s of semantics) {
+    const acc = prim.getAttribute(s)!;
+    const size = acc.getElementSize();
+    const arr = new Float32Array(count * size);
+    let n = 0;
+    for (const tri of kept) for (const v of tri) for (let k = 0; k < size; k++) arr[n++] = v[s]![k]!;
+    acc.setArray(arr);
+  }
+  prim.getIndices()!.setArray(Uint32Array.from({ length: count }, (_, i) => i));
+  for (const node of doc.getRoot().listNodes()) {
+    node.setTranslation([0, 0, 0]);
+    node.setRotation([0, 0, 0, 1]);
+    node.setScale([1, 1, 1]);
+  }
+  await shrinkTextures(doc, 1024);
+  await io.write(target, doc);
+  return { tris: kept.length, bounds: [FIT.x0, FIT.y0, DEPTH.z0, FIT.x1, FIT.y1, DEPTH.z1] };
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const src = process.argv[2];
+  if (!src) throw new Error("usage: tsx tools/assets/cut-town-walls.ts <folder with the user's files> [--out <folder>]");
+  const outAt = process.argv.indexOf("--out");
+  const out = outAt >= 0 ? process.argv[outAt + 1]! : join(ROOT, "tools", "assets", "sources-packs", "fantastic", "models");
+  mkdirSync(out, { recursive: true });
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+  for (const [from, to] of COPIES) copyFileSync(join(src, from), join(out, to));
+  for (const cut of CUTS) {
+    const r = await cutOne(io, join(src, cut.from), join(out, cut.to), cut.box);
+    console.log(`${cut.to}: ${r.tris} triangles`);
+  }
+}

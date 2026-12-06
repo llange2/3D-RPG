@@ -28,7 +28,8 @@ describe("release 1.3.8", () => {
   });
 
   it("brings the marble town pieces as the pack's own files, Classic's stay", () => {
-    for (const key of ["blk_city_wall", "blk_city_cracked", "blk_city_pillar", "frame_city"]) {
+    // (1.3.10: the wall piece is gone from the pack, the town's wall is built of the `tw_*` pieces, see release1310.test.ts)
+    for (const key of ["blk_city_cracked", "blk_city_pillar", "frame_city"]) {
       expect(statics[key], key).toBeDefined();
       expect(existsSync(join(packDir, statics[key]!.file)), `${key} file`).toBe(true);
       expect(classicStatics[key], `${key} in Classic`).toBeDefined();

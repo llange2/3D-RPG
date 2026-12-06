@@ -297,6 +297,11 @@ export interface InteriorMap {
   lots: Lot[];
   /** Towns: the cells for talent sellers, chests, fountains and decoration. */
   sites?: TownSite[];
+  /**
+   * Fantastic Islands' towns (1.3.10): doors that lead nowhere, 2 to 4 per town, each on a cell that is a dead end or a niche, like a shop's. Stepping on the cell shows a funny line
+   * (`lore`, pool `dummy_door`); `facing` points out of the house, the wall behind the cell carries the door like a shop's (`Lot.door`).
+   */
+  dummyDoors?: { x: number; y: number; facing: Facing }[];
   /** The old towns have no square; kept for maps that have one. */
   plaza?: { x: number; y: number; w: number; h: number };
   theme: InteriorTheme;

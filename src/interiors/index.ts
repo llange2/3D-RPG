@@ -13,6 +13,7 @@ import { generateShowcase, SHOWCASE_ID } from "./showcase";
 import { codeWordsOf } from "./codeWords";
 import { generateSpaceship } from "./spaceship";
 import { generateTown } from "./town";
+import { addDummyDoors } from "./dummyDoors";
 import type { InteriorMap } from "./types";
 
 export * from "./types";
@@ -48,7 +49,9 @@ export function generateInterior(world: World, poi: Poi, floor = 0): InteriorMap
       return generateCastle(rng, ctx, alignment, SIZE_SCALE[world.size] ?? 1, poi.tier === 2 || poi.tier === 3 ? COINS_PER_CASTLE : 0, world.castleWord(poi.id) ?? 0, world.castleSpellsOf(poi.id), poi.tier === 3 || poi.tier === 4 ? PEARLS_PER_CASTLE : 0);
     }
     case "town": {
-      const map = generateTown(rng, ctx);
+      // Fantastic Islands' towns (1.3.10) also have 2 to 4 doors that lead nowhere; they draw from a stream of their own, so that nothing else of the town moves
+      const built = generateTown(rng, ctx);
+      const map = world.ruleset === "fantastic" ? addDummyDoors(built, rngFor(world.rootSeed, LAYER.INTERIOR, poi.x, poi.y, floor, "dummy-doors")) : built;
       const hints = townHintsOf(world, poi);
       return hints ? { ...map, townHints: hints } : map;
     }

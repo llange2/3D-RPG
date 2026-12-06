@@ -17,7 +17,8 @@ import { faceOpenYaw } from "./facing";
 import { groundTexture, type FlatTileSet } from "./flatGround";
 import { InteriorDoors } from "./interiorDoors";
 import { BROKEN_PIECES, CEILING_RELIEF, floorModelOfTexture, hasGroundModels, hasWallModels, wallModelOfTexture, type Environment } from "./environment";
-import { CELL_SIZE, ceilingDropOf, ceilingWindow, ceilingHeightOf, cellCenterX, cellCenterZ, cellX, cellZ, ceilingModelAt, environmentModels, floorModelAt, meshInterior, modelCeilingCells, modelFloorCells, wallHeightOf, type DoorFrame, type WallBlock, type WallPanel } from "./interiorMesher";
+import { CELL_SIZE, ceilingDropOf, ceilingWindow, ceilingHeightOf, cellCenterX, cellCenterZ, cellX, cellZ, ceilingModelAt, environmentModels, floorModelAt, meshInterior, modelCeilingCells, modelFloorCells, wallHeightOf, type DoorFrame, type TownFace, type WallPanel } from "./interiorMesher";
+import { ELEMENT_SHIFT, TOWN_PIECES, townWallActive } from "./townWall";
 import { DECO_MODELS } from "../data/wall-deco";
 import { ALTAR_SCALE, decoSink, shownItem, themedProp, wallHolderDistance, WALL_HUNG } from "./interiorProps";
 import { floatY, ITEM_MODELS, itemModelKey, itemProp, MAGIC_FLAMES_ITEM } from "./itemProps";
@@ -92,9 +93,11 @@ const RISE_SKIP: readonly string[] = ["floor", "ceiling", "panels", "walls", "ro
 const TILE_PARITY_LIFT = 0.004;
 /** How far a wall piece stands out of its wall, in world units (the old piece was 0.175 thick: the banners and the gate were set for that). */
 const PANEL_DEPTH = 0.175;
-/** How much wider than its cell a wall block is (world units, in all, so it overlaps its neighbours and the flat wall's edge by half of that on each side) and how much higher than the wall (1.3.9). */
-const BLOCK_GROW = 0.3;
-const BLOCK_RISE = 0.3;
+/** How deep (share of the wall's height) the blocks of a town's half-timbered wall stand in the floor, so that the uneven floor leaves no gap under the bottom beam (1.3.10). */
+const TOWN_SINK = 0.03;
+/** How far the window of the town wall reaches out of the wall and into it (world units, shutters included): the file's box is 0.95 deep, which would fill the street. */
+const WINDOW_DEPTH = 0.4;
+const WINDOW_SUNK = 0.1;
 /** Yaw of a wall piece in front of its wall: the piece is turned so that its front, the side with the relief, looks into the cell. */
 const PANEL_YAW = 0;
 
@@ -121,7 +124,8 @@ const CASTLE_GATE_ITEM = 100;
 
 /** The model of the gate of a generated castle and of a tower (quest document 1.7: the Fort door of the castle is the entrance of a tower too); the walls of the other places carry the door texture of their theme instead. */
 export function castleGateModelKeys(map: InteriorMap): string[] {
-  const key = (map.castle || map.dungeon?.tower) && !map.styles ? itemModelKey(CASTLE_GATE_ITEM) : null;
+  // (1.3.10: the gate of the castle is the way out of a Fantastic Islands town, in front of a plain block of its half-timbered wall)
+  const key = (map.castle || map.dungeon?.tower || townWallActive(map)) && !map.styles ? itemModelKey(CASTLE_GATE_ITEM) : null;
   return key ? [key] : [];
 }
 
@@ -231,8 +235,8 @@ export class InteriorView {
   private floorCells: number[] = [];
   private ceilingCells: number[] = [];
   private panelList: WallPanel[] = [];
-  /** The wall cells that a block model fills (1.3.9); they are drawn with the panels. */
-  private blockList: WallBlock[] = [];
+  /** The faces of a town's half-timbered wall that have 3D pieces (1.3.10); they are drawn with the panels. */
+  private blockList: TownFace[] = [];
   private floorFocus: { x: number; y: number } | null = null;
   private floorShown: { x: number; y: number } | null = null;
   private ceilingShown: { x: number; y: number } | null = null;
@@ -284,6 +288,15 @@ export class InteriorView {
     }
     if (map.styles && key.includes(":")) {
       m = this.styleMaterial(key, map);
+      this.materials.set(key, m);
+      return m;
+    }
+    if (key.startsWith("tw:")) {
+      // a block of Fantastic Islands' half-timbered town wall (1.3.10): the picture is its own colour, only the light of the place tints it
+      m = new StandardMaterial(`interior:${key}`, this.r.scene);
+      m.diffuseTexture = this.textures.get(`tex/tw_${key.slice(3)}.webp`);
+      m.specularColor = Color3.Black();
+      m.diffuseColor = Color3.FromHexString(map.theme.ambient);
       this.materials.set(key, m);
       return m;
     }
@@ -644,18 +657,34 @@ export class InteriorView {
     const near = Math.max(3, Math.round(PANEL_RADIUS * this.viewShare));
     const height = wallHeightOf(map);
     const list: PropInstance[] = [];
-    // (1.3.9) a block fills the wall cell: a little wider than the cell (it hides the flat wall's edges and the seams between neighbours), set `sink` into the floor, and `BLOCK_RISE` higher than the
-    // wall so that its top board covers the flat wall's top edge and its posts stand out against the sky
-    for (const k of this.blockList) {
-      if (Math.abs(k.x - at.x) > near || Math.abs(k.y - at.y) > near) continue;
-      const info = this.staticInfo[k.model];
-      const b = info?.bounds;
-      if (!b) continue;
-      const sunk = height * (info?.sink ?? 0);
-      const sx = (CELL_SIZE + BLOCK_GROW) / (b[3] - b[0]);
-      const sz = (CELL_SIZE + BLOCK_GROW) / (b[5] - b[2]);
-      const sy = (height + sunk + BLOCK_RISE) / (b[4] - b[1]);
-      list.push({ model: k.model, x: cellCenterX(k.x), y: -b[1] * sy - sunk, z: cellCenterZ(k.y), rotY: 0, scale: sx, scaleXYZ: [sx, sy, sz], atOrigin: true });
+    // (1.3.10) a block of a town's half-timbered wall: all its pieces share the frame's origin, so they get the frame's transform. The frame's width is the cell's (blocks side by side show one log between
+    // them) and its height the wall's (a little of it in the floor), the depth grows like the width (the logs stay round); the middle plane lies on the wall face, what is behind it is hidden by the flat block.
+    // A single element (a window, a door) stands in the middle of the frame's opening, which the log on the right narrows (`ELEMENT_SHIFT`).
+    const frame = this.staticInfo["tw_frame"]?.bounds;
+    if (frame) {
+      const sunk = height * TOWN_SINK;
+      const sx = CELL_SIZE / (frame[3] - frame[0]);
+      const sy = (height + sunk) / (frame[4] - frame[1]);
+      const y = -frame[1] * sy - sunk;
+      for (const k of this.blockList) {
+        if (Math.abs(k.x - at.x) > near || Math.abs(k.y - at.y) > near) continue;
+        const d = FACING_DELTA[k.dir];
+        const nx = -d.dx;
+        const nz = d.dy;
+        const rotY = Math.atan2(nx, nz);
+        const x = cellCenterX(k.x) - nx * (CELL_SIZE / 2);
+        const z = cellCenterZ(k.y) - nz * (CELL_SIZE / 2);
+        for (const model of TOWN_PIECES[k.block]) {
+          const element = model === "tw_window" || model === "tw_door";
+          // (the loaded models are mirrored in x against the frame of the world: the log that stands on the right of the file is on the right of the viewer too, so a shift to the left of the file goes against `rotY`'s own x axis)
+          const shift = element ? ELEMENT_SHIFT * sx : 0;
+          // the window of the file is a deep box with open shutters: pressed to `WINDOW_DEPTH` out of the wall (and `WINDOW_SUNK` into it), so that it does not reach into the street
+          const wb = model === "tw_window" ? this.staticInfo[model]?.bounds : undefined;
+          const zs = wb ? (WINDOW_DEPTH + WINDOW_SUNK) / (wb[5] - wb[2]) : sx;
+          const off = wb ? -wb[2] * zs - WINDOW_SUNK : 0;
+          list.push({ model, x: x - shift * Math.cos(rotY) + nx * off, y, z: z + shift * Math.sin(rotY) + nz * off, rotY, scale: sx, scaleXYZ: [sx, sy, zs], atOrigin: true });
+        }
+      }
     }
     for (const p of this.panelList) {
       if (Math.abs(p.x - at.x) > near || Math.abs(p.y - at.y) > near) continue;
@@ -666,9 +695,7 @@ export class InteriorView {
       // whatever its own relief (the banners hang a hand's breadth from the wall; a deeper piece cut through them). An end that closes a corner reaches over the notch (`WallPanel.grow`)
       const thick = PANEL_DEPTH;
       const sx = (CELL_SIZE + thick * p.grow.length) / (b[3] - b[0]);
-      // (1.3.9: a piece with a `sink` stands that deep in the floor and is that much taller, so its top stays at the wall's height)
-      const sunk = height * (info?.sink ?? 0);
-      const sy = (height + sunk) / (b[4] - b[1]);
+      const sy = height / (b[4] - b[1]);
       const sz = thick / (b[5] - b[2]);
       // the face looks into the cell: its normal is the opposite of the direction of the wall
       const d = FACING_DELTA[p.dir];
@@ -683,7 +710,7 @@ export class InteriorView {
         cx += FACING_DELTA[side].dx * thick * 0.5;
         cz -= FACING_DELTA[side].dy * thick * 0.5;
       }
-      list.push({ model: p.model, x: cx, y: -b[1] * sy - sunk, z: cz, rotY: Math.atan2(nx, nz) + PANEL_YAW, scale: sx, scaleXYZ: [sx, sy, sz], atOrigin: true });
+      list.push({ model: p.model, x: cx, y: -b[1] * sy, z: cz, rotY: Math.atan2(nx, nz) + PANEL_YAW, scale: sx, scaleXYZ: [sx, sy, sz], atOrigin: true });
     }
     this.props.setInstances(owner, list);
     this.props.flush();
@@ -721,8 +748,7 @@ export class InteriorView {
     // the cave's flat ceiling lies `lift` above the wall height when the 3D ceiling hangs under it: the rock reaches up to it
     const lift = map.kind === "cave" ? Math.max(0, ...Object.values(ceilingLift)) : 0;
     this.caveWallStretch = lift > 0 ? (wallHeightOf(map) - ceilingDropOf(map) + lift + CAVE_WALL_OVERLAP - (1.5 - CAVE_WALL_HALF * 1.75)) / (2 * CAVE_WALL_HALF * 1.75) : 1;
-    const blockModels = new Set([...models].filter((m) => this.staticInfo[m]?.block));
-    const geo = meshInterior(map, new Set(), { models, holes, blockModels, modelWalls: this.caveModels, roundWalls: this.roundModels, flatTiles: this.flatTiles ?? undefined, ceilingLift, ...(doorFrames ? { doorFrames } : {}) });
+    const geo = meshInterior(map, new Set(), { models, holes, townWall: townWallActive(map), modelWalls: this.caveModels, roundWalls: this.roundModels, flatTiles: this.flatTiles ?? undefined, ceilingLift, ...(doorFrames ? { doorFrames } : {}) });
     const mesh = new Mesh(`interior:${map.key}`, this.r.scene);
     const vd = new VertexData();
     vd.positions = geo.positions;
@@ -752,7 +778,7 @@ export class InteriorView {
     this.multi = multi;
     // the wall pieces belong to the faces of this mesh: only "Full 3D" draws them
     this.panelList = hasWallModels(this.environment) ? geo.panels : [];
-    this.blockList = hasWallModels(this.environment) ? geo.blocks : [];
+    this.blockList = hasWallModels(this.environment) ? geo.townFaces : [];
     this.pushFloor(true);
     this.pushCeiling(true);
     this.pushPanels(true);
