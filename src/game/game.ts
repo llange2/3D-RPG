@@ -516,8 +516,8 @@ export class Game {
     this.monsters = new MonsterRenderer(this.r.scene, monsterInfo, staticInfo);
     this.interiorView = new InteriorView(this.r, this.textures, this.props, staticInfo);
     this.interiorView.setEnvironment(this.settings.environment);
-    // 1.3.14: Fantastic Islands shows every generated place indoors in 3D (no flat picture to change to); the version is fixed until the game reloads
-    this.interiorView.setAlways3d(activePackId() === "fantastic");
+    // 1.3.14: in Fantastic Islands the 3D pieces of a generated place reach as far as one sees (no change to the flat picture in the distance); the version is fixed until the game reloads
+    this.interiorView.setFullRange(activePackId() === "fantastic");
     this.interiorView.setViewShare(VIEW_SHARE[this.viewDistance]);
     this.campaignView = new CampaignView(this.interiorView, this.props, staticInfo, this.monsters);
     this.campaignView.setViewShare(VIEW_SHARE[this.viewDistance]);
@@ -1105,7 +1105,7 @@ export class Game {
         ...(map.showcase ? [...map.showcase.monsters.map((m) => m.defId), ...map.showcase.personas.map((p) => personaModelId(p.persona))] : []),
       ]);
       await this.ui.loading.step(LOAD_MONSTERS);
-      await this.props.ensure(this.staticInfo, [...INTERIOR_MODELS, ...(map.showcase ? map.showcase.extras.map((e) => e.model) : []), ...caveModelKeys(map), ...castleGateModelKeys(map), ...roundModelKeys(map), ...pillarModelKeys(map), ...environmentModels(map, this.interiorView.environmentFor(map, this.settings.environment)), ...doorModelKeys(map, content), ...brokenWallModelKeys(map, content), ...trapModelKeys(content), ...themeModelKeys(content)], (share) => this.ui.loading.set(LOAD_MONSTERS + (LOAD_MODELS - LOAD_MONSTERS) * share));
+      await this.props.ensure(this.staticInfo, [...INTERIOR_MODELS, ...(map.showcase ? map.showcase.extras.map((e) => e.model) : []), ...caveModelKeys(map), ...castleGateModelKeys(map), ...roundModelKeys(map), ...pillarModelKeys(map), ...environmentModels(map, this.settings.environment), ...doorModelKeys(map, content), ...brokenWallModelKeys(map, content), ...trapModelKeys(content), ...themeModelKeys(content)], (share) => this.ui.loading.set(LOAD_MONSTERS + (LOAD_MODELS - LOAD_MONSTERS) * share));
       await this.ui.loading.step(LOAD_MODELS);
       // walls broken earlier are open
       for (const a of content.actions) if (a.kind === "breakable_wall" && this.state.broken.has(a.uid)) map.cells[a.y * map.width + a.x] = CELL.FLOOR;
@@ -2277,7 +2277,7 @@ export class Game {
   /** Draws the mascots at their places, as the old game does: the one in the party is gone, the Crow leaves its perch and the Fairy its mushroom. */
   private syncMascots(): void {
     const spots = this.mascotSpots();
-    const sig = `${this.mascotCache?.key ?? ""}|${this.state.party.mascot}`;
+    const sig = `${this.mascotCache?.key ?? ""}|${this.state.party.mascot}|${this.mode === "interior" ? Math.round(this.interiorView.floorLift * 1000) : 0}`;
     if (sig === this.mascotShown) return;
     this.mascotShown = sig;
     const list: PropInstance[] = [];
@@ -2293,7 +2293,8 @@ export class Game {
       const inst: PropInstance | null =
         shown === CAPYBARA_ITEM ? { model: CAPYBARA_MODEL, x: w.x, y: 0, z: w.z, rotY: (((bearing + CAPYBARA_YAW) % 360) * Math.PI) / 180, scale: CAPYBARA_SCALE } : itemProp(shown, (bearing + 360) % 360, w.x, w.z, this.staticInfo);
       if (!inst) continue;
-      inst.y += w.y + (this.mode === "overworld" ? groundPropLift() : 0);
+      // (1.3.14: in a town the floor lies on its 3D plates, a hand over the flat quad, like the persons the mascots stand on them: the Capybara had sunk into the new floor)
+      inst.y += w.y + (this.mode === "overworld" ? groundPropLift() : this.mode === "interior" ? this.interiorView.floorLift : 0);
       list.push(inst);
     }
     this.props.setInstances("mascots", list);
@@ -6540,12 +6541,14 @@ export class Game {
       // under the open sky of a town or castle the fog follows the day like the overworld's does (white fog around a black night looks wrong)
       const nightK = open ? NIGHT_FOG + (1 - NIGHT_FOG) * this.lightLevel : 1;
       const target = hex(t.fog.color);
-      this.interiorView.setFogDensity(t.fog.density * (lit ? 0.7 : 1));
+      // (1.3.14: in a closed place the fog is at least as thick as the view distance's windows of 3D pieces need, so that their edge is never seen)
+      const density = Math.max(t.fog.density * (lit ? 0.7 : 1), this.interiorView.minFogDensity());
+      this.interiorView.setFogDensity(density);
       this.fog = {
         r: this.fog.r + (target.r * nightK - this.fog.r) * k,
         g: this.fog.g + (target.g * nightK - this.fog.g) * k,
         b: this.fog.b + (target.b * nightK - this.fog.b) * k,
-        d: this.fog.d + (t.fog.density * (lit ? 0.7 : 1) - this.fog.d) * k,
+        d: this.fog.d + (density - this.fog.d) * k,
       };
       this.r.setAtmosphere({
         fogColor: toHex(this.fog),

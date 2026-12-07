@@ -115,10 +115,11 @@ describe("release 1.3.10", () => {
       expect(share).toBeLessThan(0.58);
     });
 
-    it("stands the window on a plain infill and builds the doors and the way out of the door frame (1.3.14)", () => {
+    it("stands the window on a plain infill, builds the doors of the door frame (1.3.14) and the gate as a plain block", () => {
       expect(TOWN_PIECES.window).toEqual(["tw_frame", "tw_standard", "tw_window"]);
-      for (const kind of ["door", "gate"] as const) expect(TOWN_PIECES[kind]).toEqual(["tw_frame", "tw_doorframe", "tw_door"]);
-      expect(flatKindOf("gate")).toBe("door");
+      expect(TOWN_PIECES.door).toEqual(["tw_frame", "tw_doorframe", "tw_door"]);
+      expect(TOWN_PIECES.gate).toEqual(["tw_frame", "tw_standard"]);
+      expect(flatKindOf("gate")).toBe("standard");
       expect(townPieceKeys(maps[0]!)).toContain("tw_frame");
     });
   });

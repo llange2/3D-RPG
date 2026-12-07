@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateInterior } from "../../src/interiors";
 import type { InteriorMap } from "../../src/interiors/types";
-import { castleGateModelKeys } from "../../src/render/interiorView";
 import { DOOR_DEPTH, DOOR_FOOT, DOOR_LEAF, INFILL_DEPTH, OPENING_CENTER_X, TOWN_PIECES, flatKindOf, townBlocks, townPieceKeys } from "../../src/render/townWall";
 import { World } from "../../src/world/world";
 import { FIT } from "../../tools/assets/cut-town-walls";
@@ -36,14 +35,13 @@ describe("release 1.3.14", () => {
     expect(readFileSync(classicFloor).equals(readFileSync(join(packDir, "models-original", "blk_city_floor.glb")))).toBe(false);
   });
 
-  it("builds the doors of the shops and the way out of the door frame with the leaf in it, no castle gate in a town", () => {
-    for (const kind of ["door", "gate"] as const) expect(TOWN_PIECES[kind]).toEqual(["tw_frame", "tw_doorframe", "tw_door"]);
-    expect(flatKindOf("gate")).toBe("door");
+  it("builds the doors of the shops of the door frame with the leaf in it; the way out stays the castle's gate on a plain block", () => {
+    expect(TOWN_PIECES.door).toEqual(["tw_frame", "tw_doorframe", "tw_door"]);
+    expect(TOWN_PIECES.gate).toEqual(["tw_frame", "tw_standard"]);
+    expect(flatKindOf("gate")).toBe("standard");
     for (const seed of ["birch-reach-493", "iron-vale-164"]) {
       for (const map of towns(fantastic(seed))) {
         expect(townPieceKeys(map), map.key).toContain("tw_doorframe");
-        // the gate of the castle is for castles and towers only
-        expect(castleGateModelKeys(map), map.key).toEqual([]);
         expect([...townBlocks(map).values()], map.key).toContain("gate");
       }
     }
