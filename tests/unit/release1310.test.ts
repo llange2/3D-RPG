@@ -35,7 +35,7 @@ describe("release 1.3.10", () => {
 
   it("fits every infill into the frame's opening: the same size, nothing wider than the frame", () => {
     const frame = statics["tw_frame"]!.bounds;
-    for (const key of ["tw_standard", "tw_cracked_1", "tw_cracked_2", "tw_cracked_3", "tw_windows2"]) {
+    for (const key of ["tw_standard", "tw_cracked_1", "tw_cracked_2", "tw_cracked_3", "tw_windows2", "tw_doorframe"]) {
       const b = statics[key]!.bounds;
       // (the left edge reaches a hair into the log of the block on the left, where the infills of two blocks side by side meet)
       expect(b[0]!, key).toBeGreaterThanOrEqual(frame[0]! - 0.012);
@@ -115,10 +115,10 @@ describe("release 1.3.10", () => {
       expect(share).toBeLessThan(0.58);
     });
 
-    it("stands single elements on a plain infill and builds the gate as a plain block", () => {
-      for (const kind of ["window", "door"] as const) expect(TOWN_PIECES[kind]).toEqual(["tw_frame", "tw_standard", `tw_${kind}`]);
-      expect(TOWN_PIECES.gate).toEqual(["tw_frame", "tw_standard"]);
-      expect(flatKindOf("gate")).toBe("standard");
+    it("stands the window on a plain infill and builds the doors and the way out of the door frame (1.3.14)", () => {
+      expect(TOWN_PIECES.window).toEqual(["tw_frame", "tw_standard", "tw_window"]);
+      for (const kind of ["door", "gate"] as const) expect(TOWN_PIECES[kind]).toEqual(["tw_frame", "tw_doorframe", "tw_door"]);
+      expect(flatKindOf("gate")).toBe("door");
       expect(townPieceKeys(maps[0]!)).toContain("tw_frame");
     });
   });

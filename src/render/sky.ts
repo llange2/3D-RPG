@@ -1,5 +1,6 @@
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
@@ -12,6 +13,9 @@ const AROUND = 36;
 const RINGS = 16;
 const MIN_ELEVATION = -12; // degrees below the horizon, hidden by the terrain and the fog
 const SPAN = 90 - MIN_ELEVATION;
+/** The haze over the horizon (1.3.14): as dense as the fog up to `HAZE_FULL` degrees above the horizon, gone at `HAZE_GONE`. A wall or a hill that the fog has swallowed or the far plane has cut off ends at the horizon, and the sky behind it was blue there. */
+const HAZE_FULL = 5;
+const HAZE_GONE = 26;
 
 /**
  * Sky dome that follows the camera. The panorama of the old game (dark zenith, clouds near the horizon) is mapped by
@@ -20,6 +24,9 @@ const SPAN = 90 - MIN_ELEVATION;
 export class SkyDome {
   readonly mesh: Mesh;
   private readonly material: StandardMaterial;
+  /** 1.3.14: a second dome in the colour of the fog, opaque at the horizon and clear above it (`setHaze`), so that what the far plane or the thin fog leaves out fades into the fog and not into the blue sky. */
+  private readonly haze: Mesh;
+  private readonly hazeMaterial: StandardMaterial;
 
   constructor(scene: Scene, textures: TextureCache) {
     const positions: number[] = [];
@@ -70,6 +77,46 @@ export class SkyDome {
     mesh.material = m;
     this.mesh = mesh;
     this.material = m;
+
+    // the gradient: a column of grey values read as opacity (white at the horizon, black from `HAZE_GONE` up), the rows from the zenith (top of the canvas) to the bottom of the dome
+    const rows = 128;
+    const gradient = new DynamicTexture("skyHazeGradient", { width: 1, height: rows }, scene, false);
+    const context = gradient.getContext();
+    for (let row = 0; row < rows; row++) {
+      const elevation = 90 - ((row + 0.5) / rows) * SPAN;
+      const t = Math.min(1, Math.max(0, (HAZE_GONE - elevation) / (HAZE_GONE - HAZE_FULL)));
+      const grey = Math.round(255 * t * t * (3 - 2 * t));
+      context.fillStyle = `rgb(${grey},${grey},${grey})`;
+      context.fillRect(0, row, 1, 1);
+    }
+    gradient.update();
+    gradient.wrapU = Texture.CLAMP_ADDRESSMODE;
+    gradient.wrapV = Texture.CLAMP_ADDRESSMODE;
+    gradient.getAlphaFromRGB = true;
+    const hm = new StandardMaterial("skyHaze", scene);
+    hm.opacityTexture = gradient;
+    hm.diffuseColor = Color3.Black();
+    hm.specularColor = Color3.Black();
+    hm.emissiveColor = Color3.White();
+    hm.disableLighting = true;
+    hm.backFaceCulling = false;
+    hm.fogEnabled = false;
+    hm.disableDepthWrite = true;
+    const haze = mesh.clone("skyHaze");
+    haze.scaling.setAll(0.98);
+    haze.material = hm;
+    haze.infiniteDistance = true;
+    haze.isPickable = false;
+    haze.applyFog = false;
+    haze.alwaysSelectAsActiveMesh = true;
+    haze.renderingGroupId = 0;
+    this.haze = haze;
+    this.hazeMaterial = hm;
+  }
+
+  /** The colour of the haze: the colour of the fog as it is now (night included). */
+  setHaze(fogColor: string): void {
+    this.hazeMaterial.emissiveColor = Color3.FromHexString(fogColor);
   }
 
   /** `tint` washes the panorama with a biome colour, `light` (0..1) darkens it for night. */
@@ -84,5 +131,6 @@ export class SkyDome {
 
   setVisible(visible: boolean): void {
     this.mesh.setEnabled(visible);
+    this.haze.setEnabled(visible);
   }
 }

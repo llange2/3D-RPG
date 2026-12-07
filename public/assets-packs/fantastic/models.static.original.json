@@ -466,5 +466,41 @@
   "surface": -0.395,
   "fromObj": false,
   "mean": 0.506
+ },
+ "blk_city_floor": {
+  "file": "models-original/blk_city_floor.glb",
+  "tris": 1400,
+  "bytes": 1071344,
+  "bounds": [
+   -0.47729501128196716,
+   -0.022216999903321263,
+   -0.47631800174713135,
+   0.47973600029945374,
+   0.023682000115513878,
+   0.47582998871803284
+  ],
+  "animations": [],
+  "groundTop": 0,
+  "surface": 0.0175,
+  "fromObj": false,
+  "mean": 0.499
+ },
+ "tw_doorframe": {
+  "file": "models-original/tw_doorframe.glb",
+  "tris": 1204,
+  "bytes": 217388,
+  "bounds": [
+   -0.4659000039100647,
+   -0.4099999964237213,
+   -0.03700000047683716,
+   0.35409998893737793,
+   0.4099999964237213,
+   0.03700000047683716
+  ],
+  "animations": [],
+  "groundTop": -0.4,
+  "surface": 0.2675,
+  "fromObj": false,
+  "mean": 0.412
  }
 }

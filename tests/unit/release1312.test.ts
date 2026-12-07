@@ -4,7 +4,7 @@ import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { describe, expect, it } from "vitest";
 import { CELL_SIZE } from "../../src/render/interiorMesher";
-import { FRAME_PERIOD, GATE_SCALE, INFILL_BACK, LOG_CENTER_X, LOG_INNER_X, OPENING_CENTER_X, WINDOW_DEPTH, WINDOW_FIT, WINDOW_FORWARD, WINDOW_GLASS_GAP, WINDOW_GLASS_Z } from "../../src/render/townWall";
+import { FRAME_PERIOD, INFILL_BACK, INFILL_DEPTH, LOG_CENTER_X, LOG_INNER_X, OPENING_CENTER_X, WINDOW_DEPTH, WINDOW_FIT, WINDOW_FORWARD, WINDOW_GLASS_GAP, WINDOW_GLASS_Z } from "../../src/render/townWall";
 import { BEAM_EXTEND, BEAM_LEFT_END, STRUT_RIGHT } from "../../tools/assets/cut-town-walls";
 
 const root = join(__dirname, "../..");
@@ -40,15 +40,14 @@ describe("release 1.3.12", () => {
     expect(existsSync(join(sources, "Town_Wall_Frame.glb"))).toBe(true);
   });
 
-  it("gives the gate 90 % of its size, and the windows half the depth with the glass in front of the plaster", () => {
-    expect(GATE_SCALE).toBe(0.9);
+  it("gives the windows half the depth with the glass in front of the plaster", () => {
     expect(WINDOW_DEPTH).toBe(0.5);
     const window = statics["tw_window"]!.bounds;
     const k = WINDOW_FIT / (window[3]! - window[0]!);
     const glassZ = WINDOW_FORWARD + WINDOW_GLASS_Z * k * sx * WINDOW_DEPTH;
     // the plain infill that the window stands on: its front lies `INFILL_BACK` behind the wall's plane, less half its depth
     const infill = statics["tw_standard"]!.bounds;
-    const infillFront = -INFILL_BACK + infill[5]! * sx;
+    const infillFront = -INFILL_BACK + infill[5]! * sx * INFILL_DEPTH;
     expect(glassZ).toBeGreaterThanOrEqual(infillFront + WINDOW_GLASS_GAP - 0.005);
     // the window does not stand out of the wall by more than half of what it did (the shutters were 0.85 in front of it)
     const front = WINDOW_FORWARD + window[5]! * k * sx * WINDOW_DEPTH;

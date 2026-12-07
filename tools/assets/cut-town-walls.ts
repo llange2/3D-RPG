@@ -32,6 +32,8 @@ interface Cut {
   to: string;
   /** The plaster that the logs leave free, in the file's own units (null: the file is cut already, it is only fitted). */
   box: { x0: number; x1: number; y0: number; y1: number } | null;
+  /** 1.3.14: the fitted piece moves this far along x (frame units): the door frame's opening lies on the cell's middle (`OPENING_CENTER_X` in `render/townWall.ts`), not on the middle of `FIT`. */
+  shiftX?: number;
 }
 
 /** Measured on the wood of each texture (`tools/dev/model-render.mjs` shows the result); `standard_3` and `cracked_3` are one mesh with two textures. */
@@ -43,6 +45,10 @@ const CUTS: Cut[] = [
   { from: "cracked_1.glb", to: "Town_Wall_Cracked_1.glb", box: null },
   // 1.3.11: the wall that gave way (a hole through the plaster, its rim and rubble); it has no logs at the sides, only the plank that bears it at the foot
   { from: "broken_unprocessed.glb", to: "Town_Wall_Broken.glb", box: { x0: -0.474, x1: 0.47, y0: -0.388, y1: 0.466 } },
+  // 1.3.14 (7. 12. 2026, `.ignore/Fantastic_Islands_Door_Frame_unprocessed.glb`): the plaster with the frame of a door, for the doors of the shops and the way out. Measured on the wood of the texture like the others
+  // (the logs' inner rims run from -0.379 to -0.355 on the left and 0.355 to 0.385 on the right, the beams' from 0.362 to 0.372 above and -0.358 to -0.368 below); its opening (x -0.134 to 0.135, y from the cut up to
+  // 0.179) is centred on x = 0 of the file, so after the fit it lies at `FIT` x0 + 0.352 * sx; `shiftX` brings it to the middle of the block's opening (OPENING_CENTER_X = -0.0559)
+  { from: "Fantastic_Islands_Door_Frame_unprocessed.glb", to: "Town_Wall_Doorframe.glb", box: { x0: -0.352, x1: 0.352, y0: -0.357, y1: 0.36 }, shiftX: -0.0209 },
 ];
 /**
  * 1.3.12: the beams of the frame begin in the log of the block on the left. The frame's beams end on their left at x = -0.4358, the rim of that log (a block is one log-to-log period wide, the log's
@@ -141,7 +147,7 @@ async function shrinkTextures(doc: Document, size: number): Promise<void> {
   }
 }
 
-export async function cutOne(io: NodeIO, source: string, target: string, box: Box | null): Promise<{ tris: number; bounds: number[] }> {
+export async function cutOne(io: NodeIO, source: string, target: string, box: Box | null, shiftX = 0): Promise<{ tris: number; bounds: number[] }> {
   const doc = await io.read(source);
   const { tris, prim, semantics } = trianglesOf(doc);
   // 1. the cut
@@ -174,7 +180,7 @@ export async function cutOne(io: NodeIO, source: string, target: string, box: Bo
   for (const tri of kept) {
     for (const v of tri) {
       const p = v.POSITION!;
-      v.POSITION = [FIT.x0 + (p[0]! - lo[0]!) * sx, FIT.y0 + (p[1]! - lo[1]!) * sy, zShift + (p[2]! - midZ) * sz];
+      v.POSITION = [FIT.x0 + shiftX + (p[0]! - lo[0]!) * sx, FIT.y0 + (p[1]! - lo[1]!) * sy, zShift + (p[2]! - midZ) * sz];
       if (v.NORMAL) {
         const q = [v.NORMAL[0]! / sx, v.NORMAL[1]! / sy, v.NORMAL[2]! / sz];
         const len = Math.hypot(q[0]!, q[1]!, q[2]!) || 1;
@@ -245,15 +251,21 @@ export async function trimFrame(io: NodeIO, source: string, target: string): Pro
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const src = process.argv[2];
-  if (!src) throw new Error("usage: tsx tools/assets/cut-town-walls.ts <folder with the user's files> [--out <folder>]");
+  if (!src) throw new Error("usage: tsx tools/assets/cut-town-walls.ts <folder with the user's files> [--out <folder>] [--only <file of the pack, e.g. Town_Wall_Doorframe.glb>]");
+  // 1.3.14: `--only` cuts one piece (the user's first files are not at hand any more): no copies, no frame, no repair of the others
+  const onlyAt = process.argv.indexOf("--only");
+  const only = onlyAt >= 0 ? process.argv[onlyAt + 1]! : null;
   const outAt = process.argv.indexOf("--out");
   const out = outAt >= 0 ? process.argv[outAt + 1]! : join(ROOT, "tools", "assets", "sources-packs", "fantastic", "models");
   mkdirSync(out, { recursive: true });
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
-  for (const [from, to] of COPIES) copyFileSync(join(src, from), join(out, to));
-  await trimFrame(io, join(src, "frame.glb"), join(out, "Town_Wall_Frame.glb"));
+  if (!only) {
+    for (const [from, to] of COPIES) copyFileSync(join(src, from), join(out, to));
+    await trimFrame(io, join(src, "frame.glb"), join(out, "Town_Wall_Frame.glb"));
+  }
   for (const cut of CUTS) {
-    const r = await cutOne(io, join(src, cut.from), join(out, cut.to), cut.box);
+    if (only && cut.to !== only) continue;
+    const r = await cutOne(io, join(src, cut.from), join(out, cut.to), cut.box, cut.shiftX ?? 0);
     console.log(`${cut.to}: ${r.tris} triangles`);
     if (cut.to === "Town_Wall_Windows_2.glb") console.log(`  strut: ${await repairWindowStruts(io, join(out, cut.to))} vertices put back`);
   }
