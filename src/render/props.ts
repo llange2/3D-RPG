@@ -13,7 +13,6 @@ import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import "@babylonjs/loaders/glTF";
-import { packBrings } from "../assets/pack";
 import { QUEST_PROP } from "../data/quest-table";
 import { assetUrl, type StaticModelInfo } from "./assets";
 import { createProceduralModels } from "./proceduralProps";
@@ -339,8 +338,7 @@ export class PropRenderer {
         }
         const dim = MODEL_DIM[key];
         if (dim !== undefined) std.diffuseColor = std.diffuseColor.scale(dim);
-        // (the orange of the support beam is the beam's: Fantastic Islands' statue head of item 99 has its own colours)
-        const tint = key === "ci_99" && packBrings("models-original/ci_99.glb") ? undefined : MODEL_TINT[key];
+        const tint = MODEL_TINT[key];
         if (tint) std.diffuseColor = std.diffuseColor.multiply(new Color3(...tint));
         // like the wall's texture: level 1, the tint comes from the diffuse colour (`setWallTint`)
         if (WALL_PIECES.has(key) && std.diffuseTexture) std.diffuseTexture.level = 1;

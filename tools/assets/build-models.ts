@@ -345,15 +345,19 @@ function splitChest(doc: Document, spec: ModelSpec): void {
     const tri = [idx.getScalar(k), idx.getScalar(k + 1), idx.getScalar(k + 2)];
     (pos.getElement(tri[0]!, v)[1]! > split ? lidTris : bodyTris).push(...tri);
   }
-  let bodyTop = -Infinity;
-  let lidBottom = Infinity;
-  let lidBack = Infinity;
-  for (const i of new Set(bodyTris)) bodyTop = Math.max(bodyTop, pos.getElement(i, v)[1]!);
-  for (const i of new Set(lidTris)) {
-    pos.getElement(i, v);
-    lidBottom = Math.min(lidBottom, v[1]!);
-    lidBack = Math.min(lidBack, v[2]!);
-  }
+  // the rims, not the extremes: the Sapphire chest's latch hangs 0.02 under the lid's rim, and the lid, lowered by that, stood 0.04 (in the end) over the body; the rim is where many vertices lie in a thin band (1.3.16)
+  const bodyPts = [...new Set(bodyTris)].map((i) => [...pos.getElement(i, v)]);
+  const lidPts = [...new Set(lidTris)].map((i) => [...pos.getElement(i, v)]);
+  const rimEdge = (ys: number[], dir: 1 | -1): number => {
+    const first = dir > 0 ? Math.min(...ys) : Math.max(...ys);
+    const bins = new Map<number, number>();
+    for (const y of ys) bins.set(Math.floor(Math.abs(y - first) / 0.005), (bins.get(Math.floor(Math.abs(y - first) / 0.005)) ?? 0) + 1);
+    for (let b = 0; b < 40; b++) if ((bins.get(b) ?? 0) >= 30) return first + dir * b * 0.005;
+    return first;
+  };
+  const bodyTop = rimEdge(bodyPts.map((p) => p[1]!), -1);
+  const lidBottom = rimEdge(lidPts.map((p) => p[1]!), 1);
+  const lidBack = Math.min(...lidPts.filter((p) => p[1]! < lidBottom + 0.03).map((p) => p[2]!));
   const semantics = prim.listSemantics();
   const make = (tris: number[], offset: readonly [number, number, number]): Primitive => {
     const keep = [...new Set(tris)].sort((a, b) => a - b);
@@ -954,7 +958,7 @@ const CHEST_BOTTOM: Readonly<Record<number, number>> = { 1: -0.61, 74: -0.71, 72
 const PACK_ITEMS: Record<string, Record<number, Pick<ModelSpec, "source" | "rotateY" | "dropSkin" | "scale" | "finalHeight" | "bottom" | "chest">>> = {
   fantastic: {
     // 1.3.15 (7. 12. 2026, the user's files of that day): the chests (1, 74, 72, 96: closed, lid on the body; the interior view draws them in two parts, see `PACK_EXTRA_MODELS`), the Large stone head (33), the Amethyst altar
-    // (35), the Skull on a spike (38), the Transporter (40), the statue head (99, variant A; B to D are `obj_statue_head_*`) and the Orb of ultimate power (109). The files are normalised to 0.95 and centred on their middle,
+    // (35), the Skull on a spike (38), the Transporter (40), the statue head (29, variant A; B to D are `obj_statue_head_*`; 1.3.16: it was item 99, the support beam, by mistake) and the Orb of ultimate power (109). The files are normalised to 0.95 and centred on their middle,
     // the old models stood on the floor with their lowest point at the table's `y` less their stretched half height: `finalHeight` (after the table's stretch) and `bottom` (the old register's lowest point) put the new ones there
     1: { source: "new:Chest_Wooden.glb", chest: "whole", scale: CHEST_SCALE[1]!, bottom: CHEST_BOTTOM[1]! },
     74: { source: "new:Chest_Iron.glb", chest: "whole", scale: CHEST_SCALE[74]!, bottom: CHEST_BOTTOM[74]! },
@@ -964,8 +968,9 @@ const PACK_ITEMS: Record<string, Record<number, Pick<ModelSpec, "source" | "rota
     35: { source: "new:Amethyst_Altar.glb", finalHeight: 1.82, bottom: -0.91 },
     38: { source: "new:Skull_on_a_Spike.glb", finalHeight: 1.2, bottom: -1 },
     40: { source: "new:Transporter.glb", finalHeight: 2.5, bottom: -1 },
-    99: { source: "new:Statue_Head_A.glb", finalHeight: 1.7, bottom: -1 },
-    109: { source: "new:Orb_of_Ultimate_Power.glb", finalHeight: 1, bottom: -1 },
+    // (1.3.16: the head is as high as the old one, 2.6 = 2 x 1.3 of the table; the Orb stands 0.12 over the floor: its base plate lay in the uneven dungeon floor)
+    29: { source: "new:Statue_Head_A.glb", finalHeight: 2.6, bottom: -1 },
+    109: { source: "new:Orb_of_Ultimate_Power.glb", finalHeight: 1, bottom: -0.8 },
     // (the new lion is 1.9 high against the old 1.6 and the new dragon 1.5 against 2.0 with its wings spread: grown or shrunk to the old height, as the item table's scales are made for it)
     // (1.3.6: the barrel (item 5, the one every level uses) of the user's `barrel.glb` of 2. 12. 2026: 1.64 x 1.91 x 1.61 like the old one, 1.72 x 2.0 x 1.72, so the item table's scale and height stay)
     5: { source: "new:Barrel.glb" },
@@ -1004,7 +1009,7 @@ const PACK_STATIC_OVERRIDES: Record<string, Record<string, Partial<ModelSpec>>> 
 
 /**
  * Static models that only a pack has (they need a source of the pack's own folder, Classic's build never sees them): 1.3.15, the lids of Fantastic Islands' chests (origin on the hinge, `pivot` in the register) and the
- * statue heads B to D (item 99 has A; the table's stretch of item 99 is folded in like in `PACK_ITEMS`, so the four stand alike).
+ * statue heads B to D (item 29 has A; the table's stretch of item 29 is folded in like in `PACK_ITEMS`, so the four stand alike).
  */
 const PACK_EXTRA_MODELS: Record<string, ModelSpec[]> = {
   fantastic: [
@@ -1012,7 +1017,7 @@ const PACK_EXTRA_MODELS: Record<string, ModelSpec[]> = {
     { ...S("obj_chest_iron_lid", "new:Chest_Iron.glb", 600, 256), chest: "lid", scale: CHEST_SCALE[74]! },
     { ...S("obj_chest_noble_lid", "new:Chest_Noble.glb", 600, 256), chest: "lid", scale: CHEST_SCALE[72]! },
     { ...S("obj_chest_sapphire_lid", "new:Chest_Saphire.glb", 600, 256), chest: "lid", scale: CHEST_SCALE[96]! },
-    ...(["b", "c", "d"] as const).map((v) => ({ ...S(`obj_statue_head_${v}`, `new:Statue_Head_${v.toUpperCase()}.glb`, 3000, 512), finalHeight: 1.7, table: [2.2, 2.3, 2.2] as const, bottom: -1 })),
+    ...(["b", "c", "d"] as const).map((v) => ({ ...S(`obj_statue_head_${v}`, `new:Statue_Head_${v.toUpperCase()}.glb`, 3000, 512), finalHeight: 2.6, table: [1.3, 1.3, 1.3] as const, bottom: -1 })),
   ],
 };
 

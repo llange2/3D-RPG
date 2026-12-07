@@ -45,7 +45,7 @@ import { INTERIOR_MODELS, InteriorView, brokenWallModelKeys, castleGateModelKeys
 import { CHEST_LID_MODELS } from "../render/chestLid";
 import { themeModelKeys } from "../render/interiorProps";
 import { trapKindOf, trapModelKeys } from "../render/interiorTraps";
-import { CRYSTAL_LAMP_REACH, CRYSTAL_PATH_LINE, CRYSTAL_PATH_LIT, CRYSTAL_PATH_WAITING, FANTASTIC_MONSTER_LAMPS, ITEM_LAMPS, LINE_LAMP_EVERY, LOOT_LAMP, MASCOT_ORB_KEY, MASCOT_ORB_LAMP, MONSTER_LAMPS, TOWER_TORCH_LAMP, crystalLamps, lampSource, objectTaken, type LampKind, type LampSource, type MonsterLamp } from "../render/lamps";
+import { CRYSTAL_LAMP_REACH, CRYSTAL_PATH_LINE, CRYSTAL_PATH_LIT, CRYSTAL_PATH_WAITING, FANTASTIC_MONSTER_LAMPS, LINE_LAMP_EVERY, LOOT_LAMP, MASCOT_ORB_KEY, MASCOT_ORB_LAMP, MONSTER_LAMPS, TOWER_TORCH_LAMP, crystalLamps, itemLamp, lampSource, objectTaken, type LampKind, type LampSource, type MonsterLamp } from "../render/lamps";
 import { cellsOfLine } from "../render/glowLineGeometry";
 import { ceilingHeightOf, cellCenterX, cellCenterZ, environmentModels } from "../render/interiorMesher";
 import { TerrainMaterials } from "../render/materials";
@@ -328,12 +328,6 @@ const TORCH = { range: 13.5, intensity: 1.26 };
  * sun the light has to be about twice as strong as the old 1.465; it still falls off linearly to nothing at the old limit.
  */
 const TORCH_LIT = { range: 25, intensity: 2.7 };
-/**
- * Map objects of the campaign that give light (their item numbers): where the old game only drew them, they light their
- * surroundings here, about one cell around (`LAMP_RANGE` is set in the engine), the others (`render/lamps.ts`, which also lights the
- * objects of generated places) further. `y` is the height of the light.
- */
-const LAMPS: Readonly<Record<number, LampKind>> = ITEM_LAMPS;
 /** The monsters that glow, by the number in the monster table (`MONSTER_LAMPS` names them). */
 const MONSTER_GLOW: ReadonlyMap<number, MonsterLamp> = new Map(
   monsterIdsOf("fantastic")
@@ -6637,7 +6631,7 @@ export class Game {
   private collectLamps(model: CampaignMapModel): LampSource[] {
     const out: LampSource[] = [];
     for (const [x, y, c] of model.entries()) {
-      const lamp = c.i === undefined ? undefined : LAMPS[c.i];
+      const lamp = c.i === undefined ? undefined : itemLamp(c.i);
       if (!lamp) continue;
       const l = model.toLocal(x, y);
       out.push(lampSource(lamp, cellCenterX(l.x), cellCenterZ(l.y), c.i === 10 ? `${MASCOT_ORB_KEY}${x},${y}` : undefined));
@@ -6939,7 +6933,7 @@ export class Game {
   }
 
   get internals() {
-    return { r: this.r, player: this.player, props: this.props, enc: this.enc, interior: this.interior, ui: this.ui, chunks: this.chunks, monsters: this.monsters, projectiles: this.projectiles, effects: this.effects };
+    return { r: this.r, interiorView: this.interiorView, player: this.player, props: this.props, enc: this.enc, interior: this.interior, ui: this.ui, chunks: this.chunks, monsters: this.monsters, projectiles: this.projectiles, effects: this.effects };
   }
 }
 
