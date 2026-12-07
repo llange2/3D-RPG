@@ -67,10 +67,10 @@ export const SHOWCASE_EXTRAS: readonly { model: string; scale: number; height?: 
 ];
 
 /**
- * Models that only Fantastic Islands has and no item stands for (1.3.15): the statue heads B to D (item 99 shows A; they are drawn with the table's stretch of item 99, 2.2 x 2.3 x 2.2, folded into the file). The lids of the chests are
+ * Models that only Fantastic Islands has and no item stands for (1.3.15): the statue heads B to D (item 29 shows A; they are drawn with the table's scale of item 29, 1.3, folded into the file). The lids of the chests are
  * part of the chests (the chest items show them shut).
  */
-export const PACK_SHOWCASE_EXTRAS: readonly { model: string; scale: number; height?: number }[] = ["b", "c", "d"].map((v) => ({ model: `obj_statue_head_${v}`, scale: 2.2, height: 2.3 / 2.2 }));
+export const PACK_SHOWCASE_EXTRAS: readonly { model: string; scale: number; height?: number }[] = ["b", "c", "d"].map((v) => ({ model: `obj_statue_head_${v}`, scale: 1.3 }));
 
 /** How big a weapon or shield of the equipment room stands (the models are about 1.9 high: 0.8 makes a sword the height of a man's chest). */
 export const EQUIPMENT_SCALE = 0.8;

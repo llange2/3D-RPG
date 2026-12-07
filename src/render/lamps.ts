@@ -5,6 +5,7 @@ import { ENGINE_CRYSTAL_FLAG, LIFE_FLAG, TORCHLIGHT_ITEM } from "../data/quest-t
 import type { ActionInstance, MapContent } from "../actions/types";
 import { cellCenterX, cellCenterZ } from "./interiorMesher";
 import { TORCH_FLAME_Y, TORCH_TIP_Y, shownItem, torchFlameSpot } from "./interiorProps";
+import { packBrings } from "../assets/pack";
 import { TRAP_OBJECT, elementOf } from "./interiorTraps";
 
 /** The little things that rise round a lamp (`LampKind.fx`). */
@@ -107,6 +108,13 @@ export const CRYSTAL_LAMP_REACH = 34;
 /** The lamps of a line stand on every second cell of it. */
 export const LINE_LAMP_EVERY = 2;
 
+/**
+ * The Orb of ultimate power (item 109) of Fantastic Islands (1.3.16, the user's model with its stand): its light is blue like the swirl in the ball, with a halo and glints, where Classic's old orb glows gold (`ORB_LAMP`).
+ * `itemLamp` takes it when the pack brings the model.
+ */
+export const ORB_LAMP_BLUE: LampKind = { y: 0.95, color: [0.3, 0.55, 1], range: 7, intensity: 3.6, fx: "crystal", fxY: 0.75, halo: true };
+const ORB_ITEM = 109;
+
 /** The map objects that give light, by the number of the old item: the crystals, the traps' elements, the chalice, wells, altar, runes, portal, orb, fireplace and lantern. */
 export const ITEM_LAMPS: Readonly<Record<number, LampKind>> = {
   117: CRYSTAL_LAMP,
@@ -130,6 +138,11 @@ export const ITEM_LAMPS: Readonly<Record<number, LampKind>> = {
   [TORCHLIGHT_ITEM]: TORCHLIGHT_LAMP,
   71: { y: 0.8, color: [1, 0.58, 0.26], fx: "campfire", fxY: 0.45 }, // the cooking pot over a fire (22. 11. 2026; bug_fix_83: flame tongues rise from the fire, since the flames of the model do not move; `Cauldron_over_campfire.glb`: the flames stand in the ring of stones, under the pot, a good half unit high)
 };
+
+/** The light a map object of the item gives, if it gives one: the table `ITEM_LAMPS`, with the blue orb of Fantastic Islands in the place of the gold one. */
+export function itemLamp(item: number): LampKind | undefined {
+  return item === ORB_ITEM && packBrings("models-original/ci_109.glb") ? ORB_LAMP_BLUE : ITEM_LAMPS[item];
+}
 
 /**
  * The lantern of a generated place (item 76) under a ceiling at `ceiling` (59th playtest, point 3): its light hangs 0.6 under the origin as before, but the origin follows the ceiling
@@ -218,7 +231,7 @@ export function crystalLamps(content: MapContent, opened: ReadonlySet<string> = 
     }
     const element = elementOf(a);
     const item = element !== null ? TRAP_OBJECT[element] : shownItem(a);
-    const kind = item === null ? undefined : item === LANTERN_ITEM && ceiling !== undefined ? lanternLamp(ceiling) : ITEM_LAMPS[item];
+    const kind = item === null ? undefined : item === LANTERN_ITEM && ceiling !== undefined ? lanternLamp(ceiling) : itemLamp(item);
     if (kind && item === TORCHLIGHT_ITEM) {
       const spot = torchFlameSpot(a, cellCenterX(a.x), cellCenterZ(a.y));
       out.push(lampSource(kind, spot.x, spot.z, lampKeyOf(a)));
