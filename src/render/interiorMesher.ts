@@ -61,7 +61,7 @@ export const CEILING_RADIUS_MIN = 6;
 /** ... nor larger than this: it only holds the cells that have a piece, but each is a few thousand triangles. */
 export const CEILING_RADIUS_MAX = 11;
 /** What is left of a ceiling piece in the fog at the edge of the window: a piece that pops in is seen at once if more than this shows. */
-const CEILING_EDGE_VISIBLE = 0.05;
+export const CEILING_EDGE_VISIBLE = 0.05;
 
 /**
  * How many cells around the party get a 3D ceiling piece (bug_fix_73, 19th November 2026): the edge of the window is where the next piece appears with each step, so it lies where

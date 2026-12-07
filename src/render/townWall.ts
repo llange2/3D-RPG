@@ -23,13 +23,13 @@ export const TOWN_PIECES: Readonly<Record<TownBlock, readonly string[]>> = {
   cracked_3: ["tw_frame", "tw_cracked_3"],
   windows2: ["tw_frame", "tw_windows2"],
   window: ["tw_frame", "tw_standard", "tw_window"],
-  // 1.3.14: a door is the plaster with the user's door frame in it (the leaf stands behind it, in the opening), and so is the way out of the town: it was the castle's iron gate in front of a plain block
+  // 1.3.14: a door is the plaster with the user's door frame in it (the leaf stands behind it, in the opening); the way out stays the castle's gate in front of a plain block, sized like the door (`InteriorView.pushCastleGate`)
   door: ["tw_frame", "tw_doorframe", "tw_door"],
-  gate: ["tw_frame", "tw_doorframe", "tw_door"],
+  gate: ["tw_frame", "tw_standard"],
 };
 
-/** The picture of a block's flat wall (`tex/tw_<kind>.webp`): the way out has the picture of a door. */
-export const flatKindOf = (block: TownBlock): Exclude<TownBlock, "gate"> => (block === "gate" ? "door" : block);
+/** The picture of a block's flat wall (`tex/tw_<kind>.webp`): the gate's wall is a plain block. */
+export const flatKindOf = (block: TownBlock): Exclude<TownBlock, "gate"> => (block === "gate" ? "standard" : block);
 
 /** The inner edge of the frame's log (frame units): the opening of a block reaches from the frame's left end to here, and a single element stands in the middle of it. */
 export const LOG_INNER_X = 0.324;
@@ -53,7 +53,7 @@ export const OPENING_CENTER_X = LOG_CENTER_X - FRAME_PERIOD / 2;
 /** The height of the opening of the frame (frame units, `FIT.y1` of `cut-town-walls.ts`): its upper beam begins here. */
 export const OPENING_TOP = 0.41;
 /**
- * The door leaf in the opening of the door frame (1.3.14, replaces the leaf on a plain block and the castle's gate): its size in frame units (the opening of `Town_Wall_Doorframe` is 0.31 wide between its posts and
+ * The door leaf in the opening of the door frame (1.3.14, replaces the leaf on a plain block; the castle's gate as the way out has the same size and foot): its size in frame units (the opening of `Town_Wall_Doorframe` is 0.31 wide between its posts and
  * 0.58 high from the lower beam to the lintel; the leaf is wider and higher, the plaster hides the rest of it and the arch of its top), its foot `DOOR_FOOT` (the upper edge of the lower beam, a hair under it:
  * the beam is seen in full, nothing of the leaf stands in front of it), its depth a share of the file's (the leaf is a thin board in the wall, not a slab) and its front on the middle of the infill.
  */
