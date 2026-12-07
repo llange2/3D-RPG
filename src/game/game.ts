@@ -42,6 +42,7 @@ import { doorLook, doorModelKeys, doorSound } from "../render/interiorDoors";
 import { ROBOT_SOUND, ROBOT_STEP_PAUSE, firesLaser, fliesAsMissile, isRobot, robotAttackSound, robotStepSounds, robotWakeSound } from "../data/robot-sounds";
 import { ENVIRONMENTS, ENVIRONMENT_NAMES, hasGroundModels } from "../render/environment";
 import { INTERIOR_MODELS, InteriorView, brokenWallModelKeys, castleGateModelKeys, caveModelKeys, pillarModelKeys, roundModelKeys } from "../render/interiorView";
+import { CHEST_LID_MODELS } from "../render/chestLid";
 import { themeModelKeys } from "../render/interiorProps";
 import { trapKindOf, trapModelKeys } from "../render/interiorTraps";
 import { CRYSTAL_LAMP_REACH, CRYSTAL_PATH_LINE, CRYSTAL_PATH_LIT, CRYSTAL_PATH_WAITING, FANTASTIC_MONSTER_LAMPS, ITEM_LAMPS, LINE_LAMP_EVERY, LOOT_LAMP, MASCOT_ORB_KEY, MASCOT_ORB_LAMP, MONSTER_LAMPS, TOWER_TORCH_LAMP, crystalLamps, lampSource, objectTaken, type LampKind, type LampSource, type MonsterLamp } from "../render/lamps";
@@ -1105,7 +1106,7 @@ export class Game {
         ...(map.showcase ? [...map.showcase.monsters.map((m) => m.defId), ...map.showcase.personas.map((p) => personaModelId(p.persona))] : []),
       ]);
       await this.ui.loading.step(LOAD_MONSTERS);
-      await this.props.ensure(this.staticInfo, [...INTERIOR_MODELS, ...(map.showcase ? map.showcase.extras.map((e) => e.model) : []), ...caveModelKeys(map), ...castleGateModelKeys(map), ...roundModelKeys(map), ...pillarModelKeys(map), ...environmentModels(map, this.settings.environment), ...doorModelKeys(map, content), ...brokenWallModelKeys(map, content), ...trapModelKeys(content), ...themeModelKeys(content)], (share) => this.ui.loading.set(LOAD_MONSTERS + (LOAD_MODELS - LOAD_MONSTERS) * share));
+      await this.props.ensure(this.staticInfo, [...INTERIOR_MODELS, ...CHEST_LID_MODELS, ...(map.showcase ? map.showcase.extras.map((e) => e.model) : []), ...caveModelKeys(map), ...castleGateModelKeys(map), ...roundModelKeys(map), ...pillarModelKeys(map), ...environmentModels(map, this.settings.environment), ...doorModelKeys(map, content), ...brokenWallModelKeys(map, content), ...trapModelKeys(content), ...themeModelKeys(content)], (share) => this.ui.loading.set(LOAD_MONSTERS + (LOAD_MODELS - LOAD_MONSTERS) * share));
       await this.ui.loading.step(LOAD_MODELS);
       // walls broken earlier are open
       for (const a of content.actions) if (a.kind === "breakable_wall" && this.state.broken.has(a.uid)) map.cells[a.y * map.width + a.x] = CELL.FLOOR;
@@ -1137,7 +1138,7 @@ export class Game {
         for (const a of content.actions) if (a.kind === "door" && a.params.airlock !== true && Math.max(Math.abs(a.x - from.x), Math.abs(a.y - from.y)) >= Game.DOOR_CLOSE_DISTANCE) this.state.opened.delete(a.uid);
         this.interiorView.slideSeconds = this.audio.durationOf(doorSound("slide"), 1.536);
       }
-      this.interiorView.show(map, content, this.state.opened, this.state.broken);
+      this.interiorView.show(map, content, this.state.opened, this.state.broken, Object.keys(this.state.chestLeft));
       this.setLamps(crystalLamps(content, this.state.opened, ceilingHeightOf(map)), true);
       this.loadCrystals();
       this.syncShip(true);
@@ -2981,6 +2982,8 @@ export class Game {
       this.audio.play(9007);
       this.interiorView.openPit(a.uid);
     }
+    // a chest that gave its contents (or kept some, that did not fit) swings its lid open (1.3.15, Fantastic Islands' chests); a lock that held or a chest the party left alone does not
+    if (a.kind === "treasure" && (outcome.consumed || this.state.chestLeft[a.uid] !== undefined)) this.interiorView.openChest(a.uid);
     // the key or key card in its chest is gone from the map once it is taken; the runes of the gongs appear with the last gong
     if ((a.kind === "treasure" && outcome.consumed && typeof a.params.quest === "string") || (a.kind === "gong" && outcome.state)) this.interiorView.refreshObjects();
     // (and the glow of the key or the heap goes out with it; the runes light up with the last gong)

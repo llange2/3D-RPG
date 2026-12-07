@@ -62,6 +62,21 @@ export interface ModelSpec {
   shiftY?: number;
   /** Turns the model about the z axis (degrees) first of all, before `rotateX` and `rotateY`: the bow of the Archer comes out of the modelling tool slanted by 45 degrees. */
   rotateZ?: number;
+  /** Moves the model along x (item units, after it is sized): the new tavern sign is centred on its origin, the old one hung with its middle 2.0 out (1.3.15). */
+  shiftX?: number;
+  /**
+   * 1.3.15: sizes a model for the item table of the old game. The table stretches a model per axis (`scale3`, the Large stone head 1.5 x 1.7 x 1.5), the files of the user are made for a uniform size: the
+   * model is grown to `finalHeight` AFTER the table's stretch (`table`), i.e. its proportions stay those of the file whatever the table says.
+   */
+  finalHeight?: number;
+  table?: readonly [number, number, number];
+  /** The lowest point of the model (item units) after it is sized: the old models stand on the floor with their lowest point at the table's `y` minus the stretched half height, the new ones are put there too. */
+  bottom?: number;
+  /**
+   * 1.3.15 (Fantastic Islands' chests): the file holds the lid lifted off the body (two groups of triangles with a gap between them in y). `body` keeps the body, `lid` keeps the lid with its origin on the hinge (the
+   * back edge of its underside), lowered onto the body, `whole` keeps both with the lid lowered onto the body: a closed chest. The register of a lid carries `pivot`, the place of its hinge in the body's coordinates.
+   */
+  chest?: "body" | "lid" | "whole";
   /**
    * Base colour (linear 0 to 1) for a source that has no material at all: the lion of the decorations comes as bare geometry and would show in the engine's default grey.
    * Parts that do have a material keep it.
@@ -133,6 +148,8 @@ export interface ModelInfo {
   animations: string[];
   /** Top of the slab a tile model stands on (model units); 0 for animated models. */
   groundTop: number;
+  /** A chest's lid (`ModelSpec.chest`): where its hinge lies in the coordinates of the chest's body (the lid's own origin is the hinge), in model units. */
+  pivot?: [number, number, number];
   /**
    * Height (model units) of the upward facing plane that holds most of the area: the face of a floor tile, as opposed to `bounds[4]`, which is the
    * tip of its highest engraving. A floor tile is set by this height, or its face lies under the flat floor quad and only the engravings show.
@@ -300,9 +317,78 @@ function dropFlatTriangles(doc: Document): void {
   }
 }
 
+/** The hinge of every chest lid built in this run, in model units before the scale (`ModelSpec.chest`); `buildModel` writes it, scaled, into the lid's register entry. */
+const hinges = new Map<string, [number, number, number]>();
+
+/**
+ * The chests of Fantastic Islands (1.3.15) come as one primitive whose lid hangs above the body with a gap between them. The largest gap in y between the triangles tells the two apart; the lid is lowered onto the
+ * body (its lowest point on the body's highest) and, for `lid`, moved so that its origin is the hinge: the back edge (lowest z) of its underside.
+ */
+function splitChest(doc: Document, spec: ModelSpec): void {
+  const part = spec.chest!;
+  const v: number[] = [];
+  const mesh = doc.getRoot().listMeshes()[0];
+  const prim = mesh?.listPrimitives()[0];
+  const pos = prim?.getAttribute("POSITION");
+  const idx = prim?.getIndices();
+  if (!mesh || !prim || !pos || !idx) throw new Error(`${spec.key}: no chest geometry`);
+  // the gap: the largest empty stretch of y between the vertices that triangles use
+  const used = [...new Set(Array.from({ length: idx.getCount() }, (_, k) => idx.getScalar(k)))];
+  const ys = used.map((i) => pos.getElement(i, v)[1]!).sort((a, b) => a - b);
+  let gap = 0;
+  let split = 0;
+  for (let k = 1; k < ys.length; k++) if (ys[k]! - ys[k - 1]! > gap) [gap, split] = [ys[k]! - ys[k - 1]!, (ys[k]! + ys[k - 1]!) / 2];
+  if (gap < 0.05) throw new Error(`${spec.key}: no gap between lid and body (${gap.toFixed(3)})`);
+  const lidTris: number[] = [];
+  const bodyTris: number[] = [];
+  for (let k = 0; k < idx.getCount(); k += 3) {
+    const tri = [idx.getScalar(k), idx.getScalar(k + 1), idx.getScalar(k + 2)];
+    (pos.getElement(tri[0]!, v)[1]! > split ? lidTris : bodyTris).push(...tri);
+  }
+  let bodyTop = -Infinity;
+  let lidBottom = Infinity;
+  let lidBack = Infinity;
+  for (const i of new Set(bodyTris)) bodyTop = Math.max(bodyTop, pos.getElement(i, v)[1]!);
+  for (const i of new Set(lidTris)) {
+    pos.getElement(i, v);
+    lidBottom = Math.min(lidBottom, v[1]!);
+    lidBack = Math.min(lidBack, v[2]!);
+  }
+  const semantics = prim.listSemantics();
+  const make = (tris: number[], offset: readonly [number, number, number]): Primitive => {
+    const keep = [...new Set(tris)].sort((a, b) => a - b);
+    const at = new Map(keep.map((old, n) => [old, n]));
+    const out = doc.createPrimitive().setMaterial(prim.getMaterial());
+    for (const s of semantics) {
+      const a = prim.getAttribute(s)!;
+      const size = a.getElementSize();
+      const arr = new Float32Array(keep.length * size);
+      const e: number[] = [];
+      keep.forEach((old, n) => {
+        a.getElement(old, e);
+        for (let c = 0; c < size; c++) arr[n * size + c] = e[c]! + (s === "POSITION" ? offset[c]! : 0);
+      });
+      out.setAttribute(s, doc.createAccessor().setType(a.getType()).setArray(arr));
+    }
+    return out.setIndices(doc.createAccessor().setType("SCALAR").setArray(new Uint32Array(tris.map((t) => at.get(t)!))));
+  };
+  const down = bodyTop - lidBottom;
+  const keepBody = part === "body" || part === "whole";
+  const keepLid = part === "lid" || part === "whole";
+  const made: Primitive[] = [];
+  if (keepBody) made.push(make(bodyTris, [0, 0, 0]));
+  // the lid: onto the body (`whole`), or with its origin on the hinge (`lid`)
+  if (keepLid) made.push(make(lidTris, part === "lid" ? [0, -lidBottom, -lidBack] : [0, down, 0]));
+  for (const p of mesh.listPrimitives()) mesh.removePrimitive(p);
+  for (const p of made) mesh.addPrimitive(p);
+  prim.dispose();
+  if (part === "lid") hinges.set(spec.key, [0, bodyTop, lidBack]);
+}
+
 async function processDoc(doc: Document, spec: ModelSpec, profile: ModelProfile): Promise<void> {
   doc.setLogger(new Logger(Logger.Verbosity.WARN));
   for (const node of doc.getRoot().listNodes()) if (spec.drop?.includes(node.getName())) node.dispose();
+  if (spec.chest) splitChest(doc, spec);
   if (spec.dropFlat) dropFlatTriangles(doc);
   if (spec.renameClips) for (const anim of doc.getRoot().listAnimations()) anim.setName(spec.renameClips[anim.getName()] ?? anim.getName());
   if (spec.dropSkin) {
@@ -353,11 +439,34 @@ async function processDoc(doc: Document, spec: ModelSpec, profile: ModelProfile)
       }
     }
   }
-  if (spec.shiftY) {
+  if (spec.finalHeight !== undefined) {
+    // the item table stretches the model per axis afterwards: the factors that undo it are folded in, so that the height of the file's proportions ends up `finalHeight` high
+    const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0]!;
+    const b = getBounds(scene);
+    const k = spec.finalHeight / (b.max[1] - b.min[1]);
+    const t = spec.table ?? [1, 1, 1];
+    const f = [k / t[0], k / t[1], k / t[2]] as const;
+    for (const node of scene.listChildren()) {
+      const [tx, ty, tz] = node.getTranslation();
+      const [kx, ky, kz] = node.getScale();
+      node.setTranslation([tx * f[0], ty * f[1], tz * f[2]]);
+      node.setScale([kx * f[0], ky * f[1], kz * f[2]]);
+    }
+  }
+  if (spec.shiftY || spec.shiftX) {
     for (const scene of doc.getRoot().listScenes()) {
       for (const node of scene.listChildren()) {
         const [x, y, z] = node.getTranslation();
-        node.setTranslation([x, y + spec.shiftY, z]);
+        node.setTranslation([x + (spec.shiftX ?? 0), y + (spec.shiftY ?? 0), z]);
+      }
+    }
+  }
+  if (spec.bottom !== undefined) {
+    for (const scene of doc.getRoot().listScenes()) {
+      const lowest = getBounds(scene).min[1];
+      for (const node of scene.listChildren()) {
+        const [x, y, z] = node.getTranslation();
+        node.setTranslation([x, y + spec.bottom - lowest, z]);
       }
     }
   }
@@ -782,6 +891,7 @@ export async function buildModel(spec: ModelSpec, profile: ModelProfile = "origi
     surface: spec.animated ? undefined : surfaceOf(doc),
     fromObj: extname(src).toLowerCase() === ".obj",
     mean: await meanBrightness(doc, spec.tint !== undefined),
+    ...(hinges.has(spec.key) ? { pivot: hinges.get(spec.key)!.map((v) => Math.round(v * (spec.scale ?? 1) * 10000) / 10000) as [number, number, number] } : {}),
   };
   ensureDir(cacheFile);
   writeFileSync(cacheFile, JSON.stringify(info));
@@ -831,11 +941,31 @@ const REPLACED_ITEMS: Record<number, Pick<ModelSpec, "source" | "rotateY" | "dro
 };
 
 /**
+ * 1.3.15, the chests of Fantastic Islands (items 1, 74, 72, 96): the factor that grows a file (0.89 to 0.96 wide, normalised) to about the width of the old chests (2.0; the file is a bit taller against its width,
+ * 0.70 against 0.6 high with the lid on), and the lowest point of the old chest in the register (the table's `y` puts the old chest 0.1 above the floor).
+ */
+const CHEST_SCALE: Readonly<Record<number, number>> = { 1: 2.03, 74: 2.19, 72: 2.12, 96: 2.07 };
+const CHEST_BOTTOM: Readonly<Record<number, number>> = { 1: -0.61, 74: -0.71, 72: -0.64, 96: -0.65 };
+
+/**
  * Items whose model a pack replaces (built with `--pack=<id> --only=ci_<n>`; the pack's register is merged over Classic's, so Classic keeps its own): 1.3.4, Fantastic Islands' lion statue (27) and
  * obsidian dragon statue (34), the user's files of 30. 11. 2026.
  */
-const PACK_ITEMS: Record<string, Record<number, Pick<ModelSpec, "source" | "rotateY" | "dropSkin" | "scale">>> = {
+const PACK_ITEMS: Record<string, Record<number, Pick<ModelSpec, "source" | "rotateY" | "dropSkin" | "scale" | "finalHeight" | "bottom" | "chest">>> = {
   fantastic: {
+    // 1.3.15 (7. 12. 2026, the user's files of that day): the chests (1, 74, 72, 96: closed, lid on the body; the interior view draws them in two parts, see `PACK_EXTRA_MODELS`), the Large stone head (33), the Amethyst altar
+    // (35), the Skull on a spike (38), the Transporter (40), the statue head (99, variant A; B to D are `obj_statue_head_*`) and the Orb of ultimate power (109). The files are normalised to 0.95 and centred on their middle,
+    // the old models stood on the floor with their lowest point at the table's `y` less their stretched half height: `finalHeight` (after the table's stretch) and `bottom` (the old register's lowest point) put the new ones there
+    1: { source: "new:Chest_Wooden.glb", chest: "whole", scale: CHEST_SCALE[1]!, bottom: CHEST_BOTTOM[1]! },
+    74: { source: "new:Chest_Iron.glb", chest: "whole", scale: CHEST_SCALE[74]!, bottom: CHEST_BOTTOM[74]! },
+    72: { source: "new:Chest_Noble.glb", chest: "whole", scale: CHEST_SCALE[72]!, bottom: CHEST_BOTTOM[72]! },
+    96: { source: "new:Chest_Saphire.glb", chest: "whole", scale: CHEST_SCALE[96]!, bottom: CHEST_BOTTOM[96]! },
+    33: { source: "new:Giant_Stone_Head.glb", finalHeight: 2.6, bottom: -1 },
+    35: { source: "new:Amethyst_Altar.glb", finalHeight: 1.82, bottom: -0.91 },
+    38: { source: "new:Skull_on_a_Spike.glb", finalHeight: 1.2, bottom: -1 },
+    40: { source: "new:Transporter.glb", finalHeight: 2.5, bottom: -1 },
+    99: { source: "new:Statue_Head_A.glb", finalHeight: 1.7, bottom: -1 },
+    109: { source: "new:Orb_of_Ultimate_Power.glb", finalHeight: 1, bottom: -1 },
     // (the new lion is 1.9 high against the old 1.6 and the new dragon 1.5 against 2.0 with its wings spread: grown or shrunk to the old height, as the item table's scales are made for it)
     // (1.3.6: the barrel (item 5, the one every level uses) of the user's `barrel.glb` of 2. 12. 2026: 1.64 x 1.91 x 1.61 like the old one, 1.72 x 2.0 x 1.72, so the item table's scale and height stay)
     5: { source: "new:Barrel.glb" },
@@ -863,13 +993,33 @@ const PACK_STATIC_OVERRIDES: Record<string, Record<string, Partial<ModelSpec>>> 
     blk_city_pillar: { source: "new:Town_Column.glb", scale: 1.05 },
     // 1.3.14 (7. 12. 2026, `.ignore/Fantastic_Islands_Town_Floor.glb`): the town's floor of the user's, 0.96 x 0.95 x 0.05 like the old tiles (upright in the file, laid down by `rotateX` of the register like those)
     blk_city_floor: { source: "new:Town_Floor.glb" },
+    // 1.3.15: the interior view's chests are the bodies of the user's chests (the lid is a model of its own, `PACK_EXTRA_MODELS`, that opens), the altar of the shrines is the new Amethyst altar
+    obj_chest: { source: "new:Chest_Wooden.glb", chest: "body", scale: CHEST_SCALE[1]! },
+    obj_chest_iron: { source: "new:Chest_Iron.glb", chest: "body", scale: CHEST_SCALE[74]! },
+    obj_chest_noble: { source: "new:Chest_Noble.glb", chest: "body", scale: CHEST_SCALE[72]! },
+    obj_chest_sapphire: { source: "new:Chest_Saphire.glb", chest: "body", scale: CHEST_SCALE[96]! },
+    obj_altar: { source: "new:Amethyst_Altar.glb", finalHeight: 1.9, bottom: -0.96 },
   },
+};
+
+/**
+ * Static models that only a pack has (they need a source of the pack's own folder, Classic's build never sees them): 1.3.15, the lids of Fantastic Islands' chests (origin on the hinge, `pivot` in the register) and the
+ * statue heads B to D (item 99 has A; the table's stretch of item 99 is folded in like in `PACK_ITEMS`, so the four stand alike).
+ */
+const PACK_EXTRA_MODELS: Record<string, ModelSpec[]> = {
+  fantastic: [
+    { ...S("obj_chest_lid", "new:Chest_Wooden.glb", 600, 256), chest: "lid", scale: CHEST_SCALE[1]! },
+    { ...S("obj_chest_iron_lid", "new:Chest_Iron.glb", 600, 256), chest: "lid", scale: CHEST_SCALE[74]! },
+    { ...S("obj_chest_noble_lid", "new:Chest_Noble.glb", 600, 256), chest: "lid", scale: CHEST_SCALE[72]! },
+    { ...S("obj_chest_sapphire_lid", "new:Chest_Saphire.glb", 600, 256), chest: "lid", scale: CHEST_SCALE[96]! },
+    ...(["b", "c", "d"] as const).map((v) => ({ ...S(`obj_statue_head_${v}`, `new:Statue_Head_${v.toUpperCase()}.glb`, 3000, 512), finalHeight: 1.7, table: [2.2, 2.3, 2.2] as const, bottom: -1 })),
+  ],
 };
 
 function campaignItemModels(): ModelSpec[] {
   const path = join(ROOT, "src", "data", "item-models.json");
   if (!existsSync(path)) return [];
-  const table = JSON.parse(readFileSync(path, "utf-8")) as Record<string, { source: string | null; persona: boolean }>;
+  const table = JSON.parse(readFileSync(path, "utf-8")) as Record<string, { source: string | null; persona: boolean; scale3: [number, number, number] }>;
   const specs: ModelSpec[] = [];
   for (const [id, item] of Object.entries(table)) {
     const n = Number(id);
@@ -880,6 +1030,7 @@ function campaignItemModels(): ModelSpec[] {
     const closeUp = [2, 6, 27, 28, 29, 30, 33, 34, 61, 95].includes(n);
     // the bone pile (70) keeps its 10 000 triangles: its texture is a baked atlas, any simplification (even to 3000) shatters it
     const spec = { ...S(`ci_${n}`, item.source, n === 70 ? 10000 : closeUp ? 3000 : big ? 1800 : 800, big || closeUp ? 512 : 256), ...REPLACED_ITEMS[n], ...(PACK ? PACK_ITEMS[PACK]?.[n] : undefined) };
+    if (PACK && PACK_ITEMS[PACK]?.[n]?.finalHeight !== undefined) spec.table = item.scale3;
     // the rounded corners of the spaceship: their .mtl points at a path on the author's disk (the outer one at the dungeon ceiling by mistake); both wear the cyber wall
     // (the inner one without its flat caps: they lay in the ceiling and the floor of the curve and showed the wall's texture there)
     specs.push(n === 84 || n === 85 ? { ...spec, texture: "textures/tex_cyber_wall.jpg", ...(n === 84 ? { dropFlat: true } : {}) } : spec);
@@ -995,7 +1146,8 @@ export const STATIC_MODELS: ModelSpec[] = [
   S("obj_sign_bank", "Sign Bank.glb", 500, 256),
   S("obj_sign_guild", "Sign Guild.glb", 500, 256),
   S("obj_sign_smith", "Sign Smith.glb", 500, 256),
-  S("obj_sign_tavern", "Sign Tavern.glb", 500, 256),
+  // 1.3.15: the user's new tavern sign (`Tavern_Sign.glb`, both versions): 1.73 x 2.0 x 0.51 around its middle, the old one hung with its middle 2.0 out along x and 3.0 up (x 1.14 to 2.86, y 2 to 4)
+  { ...S("obj_sign_tavern", "new:Tavern_Sign.glb", 500, 256), shiftX: 2, shiftY: 3 },
   S("obj_sign_temple", "Sign Temple.glb", 500, 256),
   S("obj_sign_training", "Sign Training.glb", 500, 256),
   S("obj_banner_good", "Good Banner.glb", 400, 256),
@@ -1221,7 +1373,7 @@ export async function buildFantasticMonsters(profile: ModelProfile = "original",
 export async function buildAllModels(only?: string, profile: ModelProfile = "original"): Promise<Record<string, ModelInfo>> {
   const registry: Record<string, ModelInfo> = {};
   // (a pack's overrides of a static model's source: the table above stays Classic's)
-  const specs = STATIC_MODELS.filter((s) => !only || s.key.startsWith(only)).map((s) => (PACK ? { ...s, ...PACK_STATIC_OVERRIDES[PACK]?.[s.key] } : s));
+  const specs = [...STATIC_MODELS, ...(PACK ? (PACK_EXTRA_MODELS[PACK] ?? []) : [])].filter((s) => !only || only.split(",").some((o) => (o.endsWith("!") ? s.key === o.slice(0, -1) : s.key.startsWith(o)))).map((s) => (PACK ? { ...s, ...PACK_STATIC_OVERRIDES[PACK]?.[s.key] } : s));
   await pool(specs, 3, async (spec) => {
     const info = await buildModel(spec, profile);
     if (info) registry[spec.key] = info;

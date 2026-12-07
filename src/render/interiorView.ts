@@ -13,6 +13,7 @@ import type { ActionInstance, MapContent } from "../actions/types";
 import { hasRoundWalls, roundCorners, ROUND_ITEM, type RoundCorner } from "../interiors/roundCorners";
 import { CELL, FACING_DELTA, type Facing, type InteriorMap, type LightLine } from "../interiors/types";
 import type { StaticModelInfo, TextureCache } from "./assets";
+import { LID_OF, LID_SECONDS, chestLidProp, lidEase } from "./chestLid";
 import { faceOpenYaw } from "./facing";
 import { groundTexture, type FlatTileSet } from "./flatGround";
 import { InteriorDoors } from "./interiorDoors";
@@ -99,6 +100,13 @@ const PANEL_DEPTH = 0.175;
 const TOWN_SINK = 0.03;
 /** How far a shop's sign is moved towards the street along the wall that carries it, in a town with the half-timbered wall (world units): the windows beside the door fill the middle of that wall. */
 const SIGN_FORWARD = 1.45;
+/**
+ * 1.3.15 (Fantastic Islands' town wall): the bracket of a sign sat in the log it hangs on, and its hook stood over the log's top. The sign is moved away from the log (towards the street, along the way the model's hook points from)
+ * by `SIGN_OUT` and down by `SIGN_DOWN`, so that the bracket touches the log's side and the top of its hook is level with the beam above the wall (the user's marks, `.ignore/Sign_positions.png`: about half the log's width
+ * and the height of the hook's curl).
+ */
+const SIGN_OUT = 0.16;
+const SIGN_DOWN = 0.15;
 /** Yaw of a wall piece in front of its wall: the piece is turned so that its front, the side with the relief, looks into the cell. */
 const PANEL_YAW = 0;
 
@@ -320,7 +328,8 @@ export class InteriorView {
     return m;
   }
 
-  show(map: InteriorMap, content: MapContent, opened: Set<string>, broken: Set<string>): void {
+  /** `chestsLeft`: the chests that kept something (`GameState.chestLeft`): they were opened too. */
+  show(map: InteriorMap, content: MapContent, opened: Set<string>, broken: Set<string>, chestsLeft: readonly string[] = [], keepLids = false): void {
     this.dispose();
     // style indices mean something different in every campaign map, so their materials are not shared between maps;
     // the role materials (floor, wall, ...) are only shared inside one theme: a town opened after a dungeon would
@@ -341,6 +350,11 @@ export class InteriorView {
     this.props.setWallTint(map.styles ? null : map.theme.ambient);
     this.brokenWalls = new Set(broken);
     this.opened = opened;
+    // the chests that were used before this visit stand open (the view that is built again for the same map, `keepLids`, keeps what the party opened since)
+    if (!keepLids) {
+      this.lidSwing.clear();
+      this.lidOpen = new Map(content.actions.filter((a) => a.kind === "treasure" && (opened.has(a.uid) || chestsLeft.includes(a.uid))).map((a) => [a.uid, 1]));
+    }
     this.owner = `interior:${map.key}`;
     this.floorFocus = null;
     this.caveShown = null;
@@ -498,7 +512,7 @@ export class InteriorView {
       // a floor that lies higher carries its objects: they are built again where the lift changes
       if (this.updateRise() && this.content) {
         const at = this.floorFocus;
-        this.show(this.map, this.content, new Set(this.opened), this.brokenWalls);
+        this.show(this.map, this.content, new Set(this.opened), this.brokenWalls, [], true);
         if (at) this.focus(at.x, at.y);
       }
     }
@@ -1023,6 +1037,14 @@ export class InteriorView {
   /** Cells (`y * width + x`) that an object stands on (a chest, a statue, a person): another object does not turn its front to them. */
   private objectCells = new Set<number>();
 
+  /**
+   * The chests of a version whose chest has a lid of its own (Fantastic Islands, 1.3.15): the body as it stands, by the uid of its action, how far each lid is open (0 shut, 1 open; a chest used earlier is open at
+   * once) and the lids that are swinging up right now (seconds gone).
+   */
+  private lidBodies: { uid: string; body: PropInstance }[] = [];
+  private lidOpen = new Map<string, number>();
+  private lidSwing = new Map<string, number>();
+
   /** The props of keys and key cards (before their turn) and how far they have turned. */
   private spinners: PropInstance[] = [];
   private spin = 0;
@@ -1043,6 +1065,7 @@ export class InteriorView {
   private buildObjects(): void {
     const map = this.map!;
     let instances: PropInstance[] = [];
+    this.lidBodies = [];
     this.spinners = [];
     this.turners = [];
     this.wallLike = new Set(this.content!.actions.filter((a) => a.kind === "door" || (a.kind === "breakable_wall" && !this.brokenWalls.has(a.uid))).map((a) => a.y * map.width + a.x));
@@ -1090,12 +1113,13 @@ export class InteriorView {
           themed.x += Math.sin(themed.rotY) * out;
           themed.z += Math.cos(themed.rotY) * out;
         }
-        (a.kind === "treasure" && typeof a.params.chest === "number" && SPINNING_ITEMS.has(a.params.chest) ? this.spinners : instances).push(themed);
+        if (a.kind === "treasure" && typeof a.params.chest === "number" && SPINNING_ITEMS.has(a.params.chest)) this.spinners.push(themed);
+        else this.addObject(instances, themed, a.uid);
         continue;
       }
       switch (a.kind) {
         case "treasure":
-          instances.push({ model: CHESTS[h % CHESTS.length]!, x, y: 0, z, rotY: this.faceOpen(map, a, h >>> 8), scale: 0.85 });
+          this.addObject(instances, { model: CHESTS[h % CHESTS.length]!, x, y: 0, z, rotY: this.faceOpen(map, a, h >>> 8), scale: 0.85 }, a.uid);
           break;
         case "shrine": {
           const model = SHRINES[h % SHRINES.length]!;
@@ -1171,7 +1195,32 @@ export class InteriorView {
     this.pushSpinners();
     this.pushFlames();
     this.pushTurners();
+    this.pushLids();
     this.props.flush();
+  }
+
+  /** An object goes among the instances; a chest of a version with lids (`LID_OF`) is noted, so that its lid is drawn apart (`pushLids`). */
+  private addObject(instances: PropInstance[], prop: PropInstance, uid: string): void {
+    instances.push(prop);
+    if (chestLidProp(prop, this.staticInfo, 0) && this.props.has(LID_OF[prop.model]!)) this.lidBodies.push({ uid, body: prop });
+  }
+
+  /** The lids of the chests, shut, swinging or open: they have an owner of their own, redrawn while one swings. */
+  private pushLids(): void {
+    const lids: PropInstance[] = [];
+    for (const { uid, body } of this.lidBodies) {
+      const swing = this.lidSwing.get(uid);
+      const lid = chestLidProp(body, this.staticInfo, swing !== undefined ? lidEase(swing / LID_SECONDS) : (this.lidOpen.get(uid) ?? 0));
+      if (lid) lids.push(lid);
+    }
+    this.props.setInstances(`${this.owner}:lid`, lids);
+  }
+
+  /** A chest was opened: its lid swings up (a chest that is not drawn with a lid of its own just counts as open). */
+  openChest(uid: string): void {
+    if ((this.lidOpen.get(uid) ?? 0) >= 1 || this.lidSwing.has(uid)) return;
+    if (this.lidBodies.some((l) => l.uid === uid)) this.lidSwing.set(uid, 0);
+    else this.lidOpen.set(uid, 1);
   }
 
   /** The heads that are turning: they have an owner of their own, redrawn every frame with the angle still to go. */
@@ -1245,7 +1294,12 @@ export class InteriorView {
         }
       }
     }
-    return { model, x: px, y: 0.9 + 2 * SIGN_SCALE, z: pz, rotY, scale: SIGN_SCALE };
+    if (townWallActive(map)) {
+      // (the model's hook points to its local -x, which the yaw turns to the way of the wall: the street lies the other way)
+      px += Math.cos(rotY) * SIGN_OUT;
+      pz -= Math.sin(rotY) * SIGN_OUT;
+    }
+    return { model, x: px, y: 0.9 + 2 * SIGN_SCALE - (townWallActive(map) ? SIGN_DOWN : 0), z: pz, rotY, scale: SIGN_SCALE };
   }
 
   /**
@@ -1317,6 +1371,16 @@ export class InteriorView {
   update(dt: number): void {
     this.doors.update(dt);
     this.traps.update(dt);
+    if (this.lidSwing.size > 0) {
+      for (const [uid, t] of this.lidSwing) {
+        if (t + dt >= LID_SECONDS) {
+          this.lidSwing.delete(uid);
+          this.lidOpen.set(uid, 1);
+        } else this.lidSwing.set(uid, t + dt);
+      }
+      this.pushLids();
+      this.props.flush();
+    }
     if (this.turners.length > 0) {
       let finished = false;
       for (const { uid } of this.turners) {
@@ -1512,6 +1576,7 @@ export class InteriorView {
       this.props.removeOwner(`${this.owner}:spin`);
       this.props.removeOwner(`${this.owner}:float`);
       this.props.removeOwner(`${this.owner}:turn`);
+      this.props.removeOwner(`${this.owner}:lid`);
       this.props.removeOwner(`${this.owner}:gate`);
       this.props.removeOwner(`${this.owner}:stairdoor`);
       this.props.removeOwner(`${this.owner}:crystals`);

@@ -120,6 +120,22 @@ export function leverPulled(a: Pick<ActionInstance, "uid" | "params">, opened: R
   return typeof a.params.airlock === "string" ? opened.has(`${a.params.airlock}@${String(a.params.side)}`) : opened.has(a.uid);
 }
 
+/**
+ * 1.3.15, Fantastic Islands: item 99 (the wooden support beam in Classic) is a statue head in four variants, the registry holds `ci_99` (A) and `obj_statue_head_b` to `_d`. A place shows ONE of them, picked from its key,
+ * so that its heads stand alike; Classic has only the beam (`ci_99`), which is then the only choice. The same goes for a statue of a quest that is item 99.
+ */
+export const HEAD_VARIANTS: readonly string[] = ["ci_99", "obj_statue_head_b", "obj_statue_head_c", "obj_statue_head_d"];
+
+/** The model of item 99 for the place an action belongs to (the key of its uid, up to the `#`). */
+export function headModelOf(uid: string, staticInfo: Record<string, StaticModelInfo>): string {
+  const have = HEAD_VARIANTS.filter((k) => staticInfo[k] !== undefined);
+  if (have.length <= 1) return HEAD_VARIANTS[0]!;
+  const place = uid.slice(0, uid.indexOf("#") < 0 ? uid.length : uid.indexOf("#"));
+  let h = 5381;
+  for (let i = 0; i < place.length; i++) h = (Math.imul(h, 33) + place.charCodeAt(i)) >>> 0;
+  return have[h % have.length]!;
+}
+
 /** Static model keys that a map's themed objects need besides the interior view's own models. */
 export function themeModelKeys(content: MapContent): string[] {
   const keys = new Set<string>();
@@ -128,6 +144,8 @@ export function themeModelKeys(content: MapContent): string[] {
     if (item === null) continue;
     const key = OWN_MODELS[item]?.model ?? itemModelKey(item);
     if (key) keys.add(key);
+    // (all four statue heads: the version that has only the beam finds the others missing and leaves them out)
+    if (item === 99) for (const k of HEAD_VARIANTS) keys.add(k);
     // a broken crystal that is mended is the intact one
     if (item === BROKEN_CRYSTAL_ITEM) {
       const whole = itemModelKey(POWER_CRYSTAL_ITEM);
@@ -232,6 +250,7 @@ export function themedProp(a: ActionInstance, x: number, z: number, bearing: num
   if (own) return { model: own.model, x, y: own.lift ?? 0, z, rotY: (bearing * Math.PI) / 180, scale: own.scale, ...(own.scale3 ? { scaleXYZ: own.scale3 } : {}) };
   // the lantern hangs from the ceiling of this place, whatever height it has (59th playtest, point 3)
   const prop = itemProp(item, bearing, x, z, staticInfo, item === LANTERN_ITEM && ceiling !== undefined ? lanternOriginY(ceiling) : undefined);
+  if (prop && item === 99) prop.model = headModelOf(a.uid, staticInfo);
   // 56th playtest, point 3: the base plate of the lever lies off the model's origin (its middle is 0.31 towards the side the handle points away from), so the half circle moved it by twice that.
   // The turned lever moves back by the rotated offset, and the plate stays where it was while the handle swings over
   if (prop && pulledLever && LEVER_BASE_X[item] !== undefined) {
