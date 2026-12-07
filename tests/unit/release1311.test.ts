@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { generateInterior } from "../../src/interiors";
 import { CELL, type InteriorMap } from "../../src/interiors/types";
 import { meshInterior } from "../../src/render/interiorMesher";
-import { DOOR_FORWARD, DOOR_SCALE, LOG_INNER_X, OPENING_TOP, TOWN_BROKEN, WINDOW_FIT, townBlocks, townPieceKeys } from "../../src/render/townWall";
+import { DOOR_LEAF, LOG_INNER_X, OPENING_TOP, TOWN_BROKEN, WINDOW_FIT, townBlocks, townPieceKeys } from "../../src/render/townWall";
 import { World } from "../../src/world/world";
 
 const root = join(__dirname, "../..");
@@ -29,13 +29,11 @@ describe("release 1.3.11", () => {
     expect(broken.bounds[4]!).toBeLessThanOrEqual(OPENING_TOP + 1e-6);
   });
 
-  it("scales the door to 80 % and the window to a fixed width, inside the opening", () => {
-    expect(DOOR_SCALE).toBe(0.8);
-    expect(DOOR_FORWARD).toBeGreaterThan(0);
+  it("fits the door leaf (1.3.14: sized to the door frame) and the window to a fixed width, inside the opening", () => {
     const frame = statics["tw_frame"]!.bounds;
     const opening = LOG_INNER_X - frame[0]!;
-    const door = statics["tw_door"]!.bounds;
-    expect((door[3]! - door[0]!) * DOOR_SCALE).toBeLessThan(opening);
+    expect(DOOR_LEAF.width).toBeLessThan(opening);
+    expect(DOOR_LEAF.height).toBeLessThan(OPENING_TOP * 2);
     expect(WINDOW_FIT).toBeLessThan(opening);
   });
 

@@ -516,6 +516,8 @@ export class Game {
     this.monsters = new MonsterRenderer(this.r.scene, monsterInfo, staticInfo);
     this.interiorView = new InteriorView(this.r, this.textures, this.props, staticInfo);
     this.interiorView.setEnvironment(this.settings.environment);
+    // 1.3.14: Fantastic Islands shows every generated place indoors in 3D (no flat picture to change to); the version is fixed until the game reloads
+    this.interiorView.setAlways3d(activePackId() === "fantastic");
     this.interiorView.setViewShare(VIEW_SHARE[this.viewDistance]);
     this.campaignView = new CampaignView(this.interiorView, this.props, staticInfo, this.monsters);
     this.campaignView.setViewShare(VIEW_SHARE[this.viewDistance]);
@@ -1103,7 +1105,7 @@ export class Game {
         ...(map.showcase ? [...map.showcase.monsters.map((m) => m.defId), ...map.showcase.personas.map((p) => personaModelId(p.persona))] : []),
       ]);
       await this.ui.loading.step(LOAD_MONSTERS);
-      await this.props.ensure(this.staticInfo, [...INTERIOR_MODELS, ...(map.showcase ? map.showcase.extras.map((e) => e.model) : []), ...caveModelKeys(map), ...castleGateModelKeys(map), ...roundModelKeys(map), ...pillarModelKeys(map), ...environmentModels(map, this.settings.environment), ...doorModelKeys(map, content), ...brokenWallModelKeys(map, content), ...trapModelKeys(content), ...themeModelKeys(content)], (share) => this.ui.loading.set(LOAD_MONSTERS + (LOAD_MODELS - LOAD_MONSTERS) * share));
+      await this.props.ensure(this.staticInfo, [...INTERIOR_MODELS, ...(map.showcase ? map.showcase.extras.map((e) => e.model) : []), ...caveModelKeys(map), ...castleGateModelKeys(map), ...roundModelKeys(map), ...pillarModelKeys(map), ...environmentModels(map, this.interiorView.environmentFor(map, this.settings.environment)), ...doorModelKeys(map, content), ...brokenWallModelKeys(map, content), ...trapModelKeys(content), ...themeModelKeys(content)], (share) => this.ui.loading.set(LOAD_MONSTERS + (LOAD_MODELS - LOAD_MONSTERS) * share));
       await this.ui.loading.step(LOAD_MODELS);
       // walls broken earlier are open
       for (const a of content.actions) if (a.kind === "breakable_wall" && this.state.broken.has(a.uid)) map.cells[a.y * map.width + a.x] = CELL.FLOOR;
@@ -6554,7 +6556,10 @@ export class Game {
         underground: !open,
         torch: { intensity: ring.intensity * (open ? 1 - this.lightLevel : 1), range: ring.range },
       });
-      if (open) this.sky.set("#ffffff", this.lightLevel);
+      if (open) {
+        this.sky.set("#ffffff", this.lightLevel);
+        this.sky.setHaze(toHex(this.fog));
+      }
       this.props.setDaylight(open ? this.lightLevel : 0);
       return;
     }
@@ -6579,6 +6584,7 @@ export class Game {
       torch: { intensity: ring.intensity * (1 - this.lightLevel), range: ring.range },
     });
     this.sky.set(theme.sky.horizon, this.lightLevel);
+    this.sky.setHaze(toHex(this.fog));
     this.props.setDaylight(this.lightLevel);
   }
 

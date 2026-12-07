@@ -16,7 +16,7 @@ mkdirSync(outDir, { recursive: true });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const size = process.env.SIZE ?? "default";
-const world = new World(seed, size as never, (process.env.DUNGEONS ?? "default") as never);
+const world = new World(seed, size as never, (process.env.DUNGEONS ?? "default") as never, process.env.PACK as never);
 const poi = world.allPois().find((p) => p.name.toLowerCase() === name.toLowerCase() || p.id === name);
 if (!poi) throw new Error(`no place named ${name}`);
 
@@ -34,8 +34,8 @@ try {
   page.on("console", (m) => {
     if ((m.type() === "error" || m.type() === "warn") && !/403|Failed to load resource/.test(m.text())) problems.push(`[console ${m.type()}] ${m.text().slice(0, 300)}`);
   });
-  await page.evaluateOnNewDocument((v: string) => localStorage.setItem("mm3-seed-rpg:settings:v1", v), JSON.stringify({ environment, ...(process.env.PACK ? { pack: process.env.PACK } : {}) }));
-  await page.goto(`${base}?autostart=1&seed=${seed}&size=${size}&dungeons=${process.env.DUNGEONS ?? "default"}&outside=1`, { waitUntil: "load", timeout: 60000 });
+  await page.evaluateOnNewDocument((v: string) => localStorage.setItem("mm3-seed-rpg:settings:v1", v), JSON.stringify({ environment, ...(process.env.PACK ? { pack: process.env.PACK } : {}), ...(process.env.VIEW ? { viewDistance: process.env.VIEW } : {}) }));
+  await page.goto(`${base}?autostart=1&seed=${seed}&size=${size}&dungeons=${process.env.DUNGEONS ?? "default"}&outside=1${process.env.VIEW ? `&view=${process.env.VIEW}` : ""}`, { waitUntil: "load", timeout: 60000 });
   await page.waitForFunction("window.__game !== undefined", { timeout: 60000 });
   await sleep(5000);
   await page.evaluate(`(async () => { await __game.enter(${JSON.stringify(poi.id)}); })()`);

@@ -23,12 +23,13 @@ export const TOWN_PIECES: Readonly<Record<TownBlock, readonly string[]>> = {
   cracked_3: ["tw_frame", "tw_cracked_3"],
   windows2: ["tw_frame", "tw_windows2"],
   window: ["tw_frame", "tw_standard", "tw_window"],
-  door: ["tw_frame", "tw_standard", "tw_door"],
-  gate: ["tw_frame", "tw_standard"],
+  // 1.3.14: a door is the plaster with the user's door frame in it (the leaf stands behind it, in the opening), and so is the way out of the town: it was the castle's iron gate in front of a plain block
+  door: ["tw_frame", "tw_doorframe", "tw_door"],
+  gate: ["tw_frame", "tw_doorframe", "tw_door"],
 };
 
-/** The picture of a block's flat wall (`tex/tw_<kind>.webp`): the gate's wall is a plain block. */
-export const flatKindOf = (block: TownBlock): Exclude<TownBlock, "gate"> => (block === "gate" ? "standard" : block);
+/** The picture of a block's flat wall (`tex/tw_<kind>.webp`): the way out has the picture of a door. */
+export const flatKindOf = (block: TownBlock): Exclude<TownBlock, "gate"> => (block === "gate" ? "door" : block);
 
 /** The inner edge of the frame's log (frame units): the opening of a block reaches from the frame's left end to here, and a single element stands in the middle of it. */
 export const LOG_INNER_X = 0.324;
@@ -42,17 +43,25 @@ export const FRAME_PERIOD = 0.867676;
 export const LOG_CENTER_X = 0.37794;
 /** How far the infills of a block sit behind the middle plane of its frame (world units): seen from the side, they have to vanish behind the log. */
 export const INFILL_BACK = 0.07;
+/**
+ * 1.3.14 (a trial, the user: "if it does not help, we take it back"): the infills are this much deeper than their files (the depth grows round the infill's middle, which stays `INFILL_BACK` behind the frame's
+ * middle plane), so that the plaster, and above all the cracked and the broken blocks with their rim and rubble, stand out of the wall. 1 restores the depth of 1.3.13.
+ */
+export const INFILL_DEPTH = 1.3;
 /** The middle of the opening between two logs (frame units): the single elements stand here, and it lies on the cell's middle. */
 export const OPENING_CENTER_X = LOG_CENTER_X - FRAME_PERIOD / 2;
 /** The height of the opening of the frame (frame units, `FIT.y1` of `cut-town-walls.ts`): its upper beam begins here. */
 export const OPENING_TOP = 0.41;
-/** The door of a block is this share of its file's size (1.3.11: the doors of the shops were too big) and stands this far (world units) in front of the wall, so that the lower beam of the frame does not hide its foot. */
-export const DOOR_SCALE = 0.8;
-export const DOOR_FORWARD = 0.15;
+/**
+ * The door leaf in the opening of the door frame (1.3.14, replaces the leaf on a plain block and the castle's gate): its size in frame units (the opening of `Town_Wall_Doorframe` is 0.31 wide between its posts and
+ * 0.58 high from the lower beam to the lintel; the leaf is wider and higher, the plaster hides the rest of it and the arch of its top), its foot `DOOR_FOOT` (the upper edge of the lower beam, a hair under it:
+ * the beam is seen in full, nothing of the leaf stands in front of it), its depth a share of the file's (the leaf is a thin board in the wall, not a slab) and its front on the middle of the infill.
+ */
+export const DOOR_LEAF = { width: 0.37, height: 0.71 };
+export const DOOR_FOOT = -0.4;
+export const DOOR_DEPTH = 0.35;
 /** The window's width in frame units (its file is 1.0 wide with the shutters open, the opening 0.76): it keeps the proportions of its file in all three directions, depth included. */
 export const WINDOW_FIT = 0.7;
-/** The castle's gate as the way out of a town is this share of the size that fits under the upper beam (1.3.12: 90 %). It stands in the middle of the cell, which is the middle of the block's opening. */
-export const GATE_SCALE = 0.9;
 /** The window's depth as a share of the depth its proportions give (1.3.12: the single windows were too deep, 50 %). */
 export const WINDOW_DEPTH = 0.5;
 /** Where the window's glass lies in its file (z of the big sheet, the head's front is on z = 0, the shutters stand in front of it). */
@@ -62,7 +71,7 @@ export const WINDOW_GLASS_Z = -0.1375;
  * plain infill (its front lies 0.013 behind the wall's plane: `INFILL_BACK` less half its depth): the infill must not hide the glass, which it did while the window was deep (the glass lay 0.02 behind
  * the plaster). With the depth halved the glass lies at `WINDOW_FORWARD + WINDOW_GLASS_Z * WINDOW_FIT / 0.9995 * (cell / FRAME_PERIOD) * WINDOW_DEPTH` (`release1312.test.ts` checks it).
  */
-export const WINDOW_FORWARD = 0.18;
+export const WINDOW_FORWARD = 0.2;
 export const WINDOW_GLASS_GAP = 0.025;
 
 /** The pieces of a wall that gave way (1.3.11, the user's `broken_unprocessed.glb`): a frame, in "Full 3D", and the plaster with the hole. */

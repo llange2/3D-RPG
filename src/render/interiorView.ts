@@ -18,7 +18,7 @@ import { groundTexture, type FlatTileSet } from "./flatGround";
 import { InteriorDoors } from "./interiorDoors";
 import { BROKEN_PIECES, CEILING_RELIEF, floorModelOfTexture, hasGroundModels, hasWallModels, wallModelOfTexture, type Environment } from "./environment";
 import { CELL_SIZE, ceilingDropOf, ceilingWindow, ceilingHeightOf, cellCenterX, cellCenterZ, cellX, cellZ, ceilingModelAt, environmentModels, floorModelAt, meshInterior, modelCeilingCells, modelFloorCells, wallHeightOf, type DoorFrame, type TownFace, type WallPanel } from "./interiorMesher";
-import { DOOR_FORWARD, DOOR_SCALE, FRAME_PERIOD, GATE_SCALE, INFILL_BACK, OPENING_CENTER_X, OPENING_TOP, TOWN_BROKEN, TOWN_PIECES, WINDOW_DEPTH, WINDOW_FIT, WINDOW_FORWARD, townWallActive } from "./townWall";
+import { DOOR_DEPTH, DOOR_FOOT, DOOR_LEAF, FRAME_PERIOD, INFILL_BACK, INFILL_DEPTH, OPENING_CENTER_X, TOWN_BROKEN, TOWN_PIECES, WINDOW_DEPTH, WINDOW_FIT, WINDOW_FORWARD, townWallActive } from "./townWall";
 import { DECO_MODELS } from "../data/wall-deco";
 import { ALTAR_SCALE, decoSink, shownItem, themedProp, wallHolderDistance, WALL_HUNG } from "./interiorProps";
 import { floatY, ITEM_MODELS, itemModelKey, itemProp, MAGIC_FLAMES_ITEM } from "./itemProps";
@@ -63,6 +63,8 @@ const FLOOR_RADIUS = 8;
 const CITY_FLOOR_RADIUS = 10;
 /** The wall pieces of "Full 3D" within this many cells of the party; farther off, the flat wall behind them shows. */
 const PANEL_RADIUS = 10;
+/** The windows above are 10 cells at the full view share, under the open sky they grow to the 25 tiles of the farthest view (1.3.14, `always3d`). */
+const OPEN_SIGHT = 2.5;
 /** A floor tile of the user's lies a hair above the flat floor quad it covers; a ceiling hangs a hair under the flat one (no z-fighting at 1 cm). */
 const TILE_LIFT = 0.012;
 const CEILING_GAP = 0.01;
@@ -95,8 +97,6 @@ const TILE_PARITY_LIFT = 0.004;
 const PANEL_DEPTH = 0.175;
 /** How deep (share of the wall's height) the blocks of a town's half-timbered wall stand in the floor, so that the uneven floor leaves no gap under the bottom beam (1.3.10). */
 const TOWN_SINK = 0.03;
-/** How far under the upper beam the castle's gate ends in a town (world units). */
-const GATE_MARGIN = 0.15;
 /** How far a shop's sign is moved towards the street along the wall that carries it, in a town with the half-timbered wall (world units): the windows beside the door fill the middle of that wall. */
 const SIGN_FORWARD = 1.45;
 /** Yaw of a wall piece in front of its wall: the piece is turned so that its front, the side with the relief, looks into the cell. */
@@ -125,8 +125,8 @@ const CASTLE_GATE_ITEM = 100;
 
 /** The model of the gate of a generated castle and of a tower (quest document 1.7: the Fort door of the castle is the entrance of a tower too); the walls of the other places carry the door texture of their theme instead. */
 export function castleGateModelKeys(map: InteriorMap): string[] {
-  // (1.3.10: the gate of the castle is the way out of a Fantastic Islands town, in front of a plain block of its half-timbered wall)
-  const key = (map.castle || map.dungeon?.tower || townWallActive(map)) && !map.styles ? itemModelKey(CASTLE_GATE_ITEM) : null;
+  // (1.3.14: the way out of a Fantastic Islands town is a door in its half-timbered wall now, no gate)
+  const key = (map.castle || map.dungeon?.tower) && !map.styles ? itemModelKey(CASTLE_GATE_ITEM) : null;
   return key ? [key] : [];
 }
 
@@ -380,30 +380,12 @@ export class InteriorView {
   private pushCastleGate(): void {
     const map = this.map;
     const key = map ? castleGateModelKeys(map)[0] : undefined;
-    if (!map || !key || !this.props.has(key)) return;
+    if (!map || !key || !this.props.has(key) || townWallActive(map)) return;
     const info = ITEM_MODELS[String(CASTLE_GATE_ITEM)]!;
     const bearing = (Math.atan2(map.exit.x - map.spawn.x, map.spawn.y - map.exit.y) + 2 * Math.PI) % (2 * Math.PI);
-    let [x, z] = [cellCenterX(map.exit.x), cellCenterZ(map.exit.y)];
-    let scale = info.scale;
-    let scale3 = info.scale3;
-    const frame = this.staticInfo["tw_frame"]?.bounds;
-    const gate = this.staticInfo[key]?.bounds;
-    if (townWallActive(map) && frame && gate) {
-      // 1.3.11: the castle's gate is the way out of a town of Fantastic Islands, and it must not touch the upper beam of its block: it is made smaller (its slab keeps its place in the wall).
-      // 1.3.12: 90 % of that, and in the middle of the cell: the block's opening lies on the cell's middle now (the logs stand on the corners, `townBlockInstances`), no shift to the side
-      const height = wallHeightOf(map);
-      const sunk = height * TOWN_SINK;
-      const sy = (height + sunk) / (frame[4] - frame[1]);
-      const top = (OPENING_TOP - frame[1]) * sy - sunk - GATE_MARGIN;
-      const f = Math.min(1, top / (gate[4] * info.scale)) * GATE_SCALE;
-      const forward = [Math.sin(bearing), Math.cos(bearing)] as const;
-      const slab = ((gate[2] + gate[5]) / 2) * info.scale;
-      const wallSide = (1 - f) * slab;
-      x += forward[0] * wallSide;
-      z += forward[1] * wallSide;
-      scale *= f;
-      scale3 = [scale3[0] * f, scale3[1] * f, scale3[2] * f];
-    }
+    const [x, z] = [cellCenterX(map.exit.x), cellCenterZ(map.exit.y)];
+    const scale = info.scale;
+    const scale3 = info.scale3;
     this.props.setInstances(`${this.owner}:gate`, [{ model: key, x, y: 0, z, rotY: bearing, scale, scaleXYZ: scale3 }]);
     this.props.flush();
   }
@@ -432,35 +414,72 @@ export class InteriorView {
    */
   setFogDensity(density: number): void {
     if (density === this.fogDensity) return;
-    const before = ceilingWindow(this.fogDensity, this.viewShare);
+    const before = ceilingWindow(this.fogDensity, this.radiusShare());
     this.fogDensity = density;
-    if (this.map && ceilingWindow(density, this.viewShare) !== before) this.pushCeiling(true);
+    if (this.map && ceilingWindow(density, this.radiusShare()) !== before) this.pushCeiling(true);
   }
 
   /** The 3D models of the environment on this map that are wanted and loaded: floors and ceilings from "3D Floor/Ceiling" on, wall pieces in "Full 3D". */
   private enabledModels(): Set<string> {
     const map = this.map;
-    return new Set(map ? environmentModels(map, this.environment).filter((k) => this.props.has(k)) : []);
+    return new Set(map ? environmentModels(map, this.env).filter((k) => this.props.has(k)) : []);
+  }
+
+  /**
+   * 1.3.14: Fantastic Islands draws every generated place indoors with its 3D models, whatever the setting says (the user: the change between the flat picture and the 3D model looked bad): the
+   * floors, ceilings and walls are "Full 3D", and the windows of 3D pieces reach as far as one sees (`radiusShare`); the view distance in the options sets the cost. Campaign maps keep the setting.
+   */
+  private always3d = false;
+  setAlways3d(on: boolean): void {
+    if (this.always3d === on) return;
+    const before = this.env;
+    this.always3d = on;
+    if (this.env !== before) this.restyle();
+  }
+
+  /** The environment that draws the map shown: "Full 3D" where `always3d` holds for it (a generated place), the player's choice elsewhere. */
+  private get env(): Environment {
+    return this.always3d && this.map && !this.map.styles ? "full" : this.environment;
+  }
+
+  /** The environment that draws `map`, for `Game` to load the models it needs before the map is shown. */
+  environmentFor(map: InteriorMap, chosen: Environment): Environment {
+    return this.always3d && !map.styles ? "full" : chosen;
+  }
+
+  /**
+   * The share of the windows of 3D pieces (floor tiles, wall pieces, rock): the view distance's, and, with `always3d`, a window that holds all that is seen: under the open sky of a town or castle
+   * the 25 tiles of the farthest view (the windows are 10 cells at full share), in a closed place the whole window (the fog swallows what lies beyond it, and the flat picture must not show before).
+   */
+  private radiusShare(): number {
+    const map = this.map;
+    if (!this.always3d || !map || map.styles) return this.viewShare;
+    return map.theme.open ? this.viewShare * OPEN_SIGHT : 1;
   }
 
   /** The player's choice of environment; takes effect at once on the map that is shown (the models it needs have to be loaded: `Game` asks for `environmentModels`). */
   setEnvironment(environment: Environment): void {
     if (this.environment === environment) return;
+    const before = this.env;
     this.environment = environment;
-    if (this.map) {
-      this.buildMesh();
-      // a floor that lies higher carries its objects: they are built again where the lift changes
-      if (this.updateRise() && this.content) {
-        const at = this.floorFocus;
-        this.show(this.map, this.content, new Set(this.opened), this.brokenWalls);
-        if (at) this.focus(at.x, at.y);
-      }
+    if (this.env !== before) this.restyle();
+  }
+
+  /** Builds the map shown again after the environment that draws it has changed. */
+  private restyle(): void {
+    if (!this.map) return;
+    this.buildMesh();
+    // a floor that lies higher carries its objects: they are built again where the lift changes
+    if (this.updateRise() && this.content) {
+      const at = this.floorFocus;
+      this.show(this.map, this.content, new Set(this.opened), this.brokenWalls);
+      if (at) this.focus(at.x, at.y);
     }
   }
 
   /** The models the environment wants on the map that is shown (empty when it is flat), for `Game` to load before it switches. */
   environmentKeys(environment: Environment): string[] {
-    return this.map ? environmentModels(this.map, environment) : [];
+    return this.map ? environmentModels(this.map, this.environmentFor(this.map, environment)) : [];
   }
 
   /** The painted ground tiles of the flat mode for the outdoor parts of campaign maps (null: the textured floor quads alone). Takes effect at once. */
@@ -528,7 +547,7 @@ export class InteriorView {
     const dx = map.exit.x - map.spawn.x;
     const dy = map.exit.y - map.spawn.y;
     const exitCell = (map.exit.y + dy) * map.width + map.exit.x + dx;
-    const wallRadius = Math.max(4, Math.round(CAVE_WALL_RADIUS * this.viewShare));
+    const wallRadius = Math.max(4, Math.round(CAVE_WALL_RADIUS * this.radiusShare()));
     for (const i of this.caveWalls) {
       if (i === exitCell) continue;
       const x = i % map.width;
@@ -561,7 +580,7 @@ export class InteriorView {
       const y = (i - x) / map.width;
       const model = floorModelAt(map, x, y);
       if (!model) continue;
-      const near = Math.max(3, Math.round((model === FLOOR_MODEL ? FLOOR_RADIUS : CITY_FLOOR_RADIUS) * this.viewShare));
+      const near = Math.max(3, Math.round((model === FLOOR_MODEL ? FLOOR_RADIUS : CITY_FLOOR_RADIUS) * this.radiusShare()));
       if (Math.abs(x - at.x) > near || Math.abs(y - at.y) > near) continue;
       if (model === FLOOR_MODEL) {
         // the old game set the model 0.05 above the origin of its block; 0.02 keeps the model's ceiling plane under the real one
@@ -590,7 +609,7 @@ export class InteriorView {
   /** How high the floor of the shown map stands over the flat quad (the face of its tiles), 0 where the floor is flat or its tiles keep their face at the quad. */
   private floorRise(): number {
     const map = this.map;
-    if (!map || !hasGroundModels(this.environment)) return 0;
+    if (!map || !hasGroundModels(this.env)) return 0;
     const model = floorModelOfTexture(map.theme.floor)?.model;
     if (!model || TILE_BOTTOM_BY_MODEL[model] === undefined || !this.props.has(model)) return 0;
     const fit = this.tileFit(model);
@@ -650,7 +669,7 @@ export class InteriorView {
     const at = this.floorFocus;
     if (!force && this.ceilingShown && this.ceilingShown.x === at.x && this.ceilingShown.y === at.y) return;
     this.ceilingShown = { ...at };
-    const near = ceilingWindow(this.fogDensity, this.viewShare);
+    const near = ceilingWindow(this.fogDensity, this.radiusShare());
     const height = wallHeightOf(map);
     const list: PropInstance[] = [];
     for (const i of this.ceilingCells) {
@@ -672,8 +691,8 @@ export class InteriorView {
   /**
    * The instances of one block of the half-timbered town wall (1.3.10, `render/townWall.ts`): all its pieces share the frame's origin, so they get the frame's transform. The frame's width is the
    * cell's (blocks side by side show one log between them) and its height the wall's (a little of it in the floor), the depth grows like the width (the logs stay round); the middle plane lies on the
-   * wall face (`x`, `z` is its middle, `nx`, `nz` its normal, into the cell). A single element stands in the middle of the frame's opening, which the log on the right narrows: the door (`DOOR_SCALE`
-   * of its file, with its foot on the floor and `DOOR_FORWARD` in front of the wall, so that the lower beam does not hide it), the window (as wide as `WINDOW_FIT`, `WINDOW_DEPTH` of the depth its proportions
+   * wall face (`x`, `z` is its middle, `nx`, `nz` its normal, into the cell). A single element stands in the middle of the frame's opening, which the log on the right narrows: the door (1.3.14: the leaf in the
+   * opening of the door frame, `DOOR_LEAF`, its foot on the upper edge of the lower beam), the window (as wide as `WINDOW_FIT`, `WINDOW_DEPTH` of the depth its proportions
    * give). 1.3.12: the block is as wide as the distance between two logs (`FRAME_PERIOD`) and stands with the middle of its log on the cell's corner.
    */
   private townBlockInstances(pieces: readonly string[], x: number, z: number, nx: number, nz: number, height: number): PropInstance[] {
@@ -696,17 +715,21 @@ export class InteriorView {
       if (!b) {
         // the infill sits `INFILL_BACK` behind the frame's middle plane: seen from the side it disappears behind the log (1.3.11, it stood too far forward)
         const back = model === "tw_frame" ? 0 : INFILL_BACK;
-        out.push({ model, x: bx - nx * back, y, z: bz - nz * back, rotY, scale: sx, scaleXYZ: [sx, sy, sx], atOrigin: true });
+        out.push({ model, x: bx - nx * back, y, z: bz - nz * back, rotY, scale: sx, scaleXYZ: [sx, sy, model === "tw_frame" ? sx : sx * INFILL_DEPTH], atOrigin: true });
         continue;
       }
       const door = model === "tw_door";
-      const k = door ? DOOR_SCALE : WINDOW_FIT / (b[3] - b[0]);
+      // the door leaf fills the opening of the door frame (`DOOR_LEAF`), the window keeps the proportions of its file
+      const kx = door ? DOOR_LEAF.width / (b[3] - b[0]) : WINDOW_FIT / (b[3] - b[0]);
+      const ky = door ? DOOR_LEAF.height / (b[4] - b[1]) : kx;
       // (the loaded models are mirrored in x against the frame of the world: the log that stands on the right of the file is on the right of the viewer too, so a shift to the left of the file goes against `rotY`'s own x axis)
-      const shift = (openCx - (k * (b[0] + b[3])) / 2) * sx;
-      // the door's foot stands on the frame's foot, the window in the middle of the opening
-      const ey = door ? -sunk - b[1] * k * sy : y - ((b[1] + b[4]) / 2) * k * sy;
-      const forward = door ? DOOR_FORWARD : WINDOW_FORWARD;
-      out.push({ model, x: bx - shift * Math.cos(rotY) + nx * forward, y: ey, z: bz + shift * Math.sin(rotY) + nz * forward, rotY, scale: sx, scaleXYZ: [k * sx, k * sy, door ? sx : k * sx * WINDOW_DEPTH], atOrigin: true });
+      const shift = (openCx - (kx * (b[0] + b[3])) / 2) * sx;
+      // the door's foot stands on the upper edge of the lower beam (`DOOR_FOOT`, the beam in front of it is seen in full), the window in the middle of the opening
+      const ey = door ? y + (DOOR_FOOT - b[1] * ky) * sy : y - ((b[1] + b[4]) / 2) * ky * sy;
+      // the door's front lies on the middle plane of the infill (it stands in the hole of the plaster, behind the posts of the door frame), the window in front of the plaster
+      const depth = door ? DOOR_DEPTH * sx : kx * sx * WINDOW_DEPTH;
+      const forward = door ? -INFILL_BACK - b[5] * depth : WINDOW_FORWARD;
+      out.push({ model, x: bx - shift * Math.cos(rotY) + nx * forward, y: ey, z: bz + shift * Math.sin(rotY) + nz * forward, rotY, scale: sx, scaleXYZ: [kx * sx, ky * sy, depth], atOrigin: true });
     }
     return out;
   }
@@ -737,7 +760,7 @@ export class InteriorView {
     const at = this.floorFocus;
     if (!force && this.panelShown && this.panelShown.x === at.x && this.panelShown.y === at.y) return;
     this.panelShown = { ...at };
-    const near = Math.max(3, Math.round(PANEL_RADIUS * this.viewShare));
+    const near = Math.max(3, Math.round(PANEL_RADIUS * this.radiusShare()));
     const height = wallHeightOf(map);
     const list: PropInstance[] = [];
     // (1.3.10) a block of a town's half-timbered wall: see `townBlockInstances`. The flat block of a face is switched off where its 3D pieces stand (1.3.11): its picture of a window or a crack
@@ -784,7 +807,7 @@ export class InteriorView {
     const map = this.map!;
     this.mesh?.dispose(false, false);
     this.multi?.dispose(false, false);
-    const models = hasGroundModels(this.environment) ? this.enabledModels() : new Set<string>();
+    const models = hasGroundModels(this.env) ? this.enabledModels() : new Set<string>();
     const holes = this.traps.holes();
     this.floorCells = modelFloorCells(map, holes, models);
     this.ceilingCells = modelCeilingCells(map, models);
@@ -846,8 +869,8 @@ export class InteriorView {
     this.mesh = mesh;
     this.multi = multi;
     // the wall pieces belong to the faces of this mesh: only "Full 3D" draws them
-    this.panelList = hasWallModels(this.environment) ? geo.panels : [];
-    this.blockList = hasWallModels(this.environment) ? geo.townFaces : [];
+    this.panelList = hasWallModels(this.env) ? geo.panels : [];
+    this.blockList = hasWallModels(this.env) ? geo.townFaces : [];
     this.pushFloor(true);
     this.pushCeiling(true);
     this.pushPanels(true);
@@ -939,7 +962,7 @@ export class InteriorView {
       return true;
     }
     const fort = map.theme.wall === FORT_WALL;
-    const piece = fort ? FORT_BROKEN : hasWallModels(this.environment) ? BROKEN_PIECES[wallModelOfTexture(map.theme.wall) ?? ""] : undefined;
+    const piece = fort ? FORT_BROKEN : hasWallModels(this.env) ? BROKEN_PIECES[wallModelOfTexture(map.theme.wall) ?? ""] : undefined;
     const b = piece ? this.staticInfo[piece]?.bounds : undefined;
     if (!piece || !b || !this.props.has(piece)) return false;
     const thick = fort ? b[5] - b[2] : PANEL_DEPTH * 2;
@@ -1072,7 +1095,7 @@ export class InteriorView {
           if (!look || !this.brokenWalls.has(a.uid) || !this.props.has(look.model)) break;
           // In "Full 3D" the walls beside it wear wall pieces that stand `PANEL_DEPTH` in front of the wall: the slab is as deep as two of them and centred on the edge, so its
           // face is flush with them (from the side it showed a step, and the slab's blue edge, 7. 11. 2026, 47th playtest). Otherwise it is pressed flat across the edge.
-          const panelled = hasWallModels(this.environment) && wallModelOfTexture(map.theme.wall) !== undefined;
+          const panelled = hasWallModels(this.env) && wallModelOfTexture(map.theme.wall) !== undefined;
           const slab = panelled ? PANEL_DEPTH * 2 : BROKEN_SLAB_DEPTH;
           const shift = this.brokenWallShift(map, a.x, a.y, a.params.axis === "x", panelled ? slab : 0, panelled ? PANEL_DEPTH : 0, a.uid);
           // The slopes of its hole face the open side (the street), not the pocket: the glTF model's relief lies on its local -x, which has to point to the open side
