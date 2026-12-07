@@ -390,23 +390,23 @@ export class InteriorView {
     const frame = this.staticInfo["tw_frame"]?.bounds;
     const gate = this.staticInfo[key]?.bounds;
     if (townWallActive(map) && frame && gate) {
-      // 1.3.14: the gate of a town of Fantastic Islands has the size and the place of the door (`DOOR_LEAF`, `DOOR_FOOT`): its foot on the upper edge of the lower beam, and clear of the upper beam and the logs
-      // (it was 90 % of what fits under the upper beam and stood on the floor, in front of the lower beam). It is stretched to that box, its slab keeps its place in the wall (the plane of the cell's edge)
-      // and its depth grows like its width.
+      // 1.3.14: the gate of a town of Fantastic Islands stands on the floor, in its own proportions, as high as the door leaf reaches (`DOOR_FOOT` + `DOOR_LEAF.height`), so that it is clear of the upper beam and
+      // the logs (it was 90 % of what fits under the upper beam in 1.3.12; stretched to the door's box on the lower beam it was too narrow). Its slab keeps its place in the wall (the plane of the cell's edge).
       const height = wallHeightOf(map);
       const sunk = height * TOWN_SINK;
-      const sxw = CELL_SIZE / FRAME_PERIOD;
       const syw = (height + sunk) / (frame[4] - frame[1]);
-      const kx = (DOOR_LEAF.width * sxw) / (gate[3] - gate[0]);
-      const ky = (DOOR_LEAF.height * syw) / (gate[4] - gate[1]);
+      const frameY = -frame[1] * syw - sunk;
+      const floor = this.rise;
+      const reach = frameY + (DOOR_FOOT + DOOR_LEAF.height) * syw - floor;
+      const k = Math.min(info.scale, reach / (gate[4] - gate[1]));
       const forward = [Math.sin(bearing), Math.cos(bearing)] as const;
       const slab = (gate[2] + gate[5]) / 2;
-      const wallSide = (info.scale - kx) * slab;
+      const wallSide = (info.scale - k) * slab;
       x += forward[0] * wallSide;
       z += forward[1] * wallSide;
-      y = -frame[1] * syw - sunk + DOOR_FOOT * syw - gate[1] * ky;
-      scale = kx;
-      scale3 = [kx, ky, kx];
+      y = floor - gate[1] * k;
+      scale = k;
+      scale3 = [k, k, k];
     }
     this.props.setInstances(`${this.owner}:gate`, [{ model: key, x, y, z, rotY: bearing, scale, scaleXYZ: scale3 }]);
     this.props.flush();

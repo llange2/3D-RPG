@@ -6561,7 +6561,7 @@ export class Game {
       });
       if (open) {
         this.sky.set("#ffffff", this.lightLevel);
-        this.sky.setHaze(toHex(this.fog));
+        this.sky.setHaze(toHex(this.fog), VIEW_FOG_RANGE[this.viewDistance]?.end);
       }
       this.props.setDaylight(open ? this.lightLevel : 0);
       return;
@@ -6587,7 +6587,7 @@ export class Game {
       torch: { intensity: ring.intensity * (1 - this.lightLevel), range: ring.range },
     });
     this.sky.set(theme.sky.horizon, this.lightLevel);
-    this.sky.setHaze(toHex(this.fog));
+    this.sky.setHaze(toHex(this.fog), VIEW_FOG_RANGE[this.viewDistance]?.end);
     this.props.setDaylight(this.lightLevel);
   }
 
