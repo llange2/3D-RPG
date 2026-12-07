@@ -66,6 +66,12 @@ export const SHOWCASE_EXTRAS: readonly { model: string; scale: number; height?: 
   ...Object.values(DECO_MODELS).map((model) => ({ model, scale: DECO_SCALE })),
 ];
 
+/**
+ * Models that only Fantastic Islands has and no item stands for (1.3.15): the statue heads B to D (item 99 shows A; they are drawn with the table's stretch of item 99, 2.2 x 2.3 x 2.2, folded into the file). The lids of the chests are
+ * part of the chests (the chest items show them shut).
+ */
+export const PACK_SHOWCASE_EXTRAS: readonly { model: string; scale: number; height?: number }[] = ["b", "c", "d"].map((v) => ({ model: `obj_statue_head_${v}`, scale: 2.2, height: 2.3 / 2.2 }));
+
 /** How big a weapon or shield of the equipment room stands (the models are about 1.9 high: 0.8 makes a sword the height of a man's chest). */
 export const EQUIPMENT_SCALE = 0.8;
 
@@ -172,9 +178,10 @@ export function generateShowcase(ruleset: Ruleset = "classic"): InteriorMap {
   });
   room(1, roomWidth - 2, "Portal 2: Objects", (y0) => {
     const big = slots(items.landmarks.length, y0 + 1, WIDE, Math.floor(COLUMNS / (WIDE / PITCH)), 3);
-    const small = slots(items.ordinary.length + SHOWCASE_EXTRAS.length, big.next, PITCH, COLUMNS, 2);
+    const extras = [...SHOWCASE_EXTRAS, ...(ruleset === "fantastic" ? PACK_SHOWCASE_EXTRAS : [])];
+    const small = slots(items.ordinary.length + extras.length, big.next, PITCH, COLUMNS, 2);
     layout.items.push(...items.landmarks.map((item, i) => ({ item, ...big.cells[i]! })), ...items.ordinary.map((item, i) => ({ item, ...small.cells[i]! })));
-    layout.extras.push(...SHOWCASE_EXTRAS.map((e, i) => ({ ...e, ...small.cells[items.ordinary.length + i]! })));
+    layout.extras.push(...extras.map((e, i) => ({ ...e, ...small.cells[items.ordinary.length + i]! })));
     return small.next;
   });
   groups.forEach((ids, g) => {

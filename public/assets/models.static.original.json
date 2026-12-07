@@ -936,12 +936,12 @@
  },
  "obj_sign_tavern": {
   "file": "models-original/obj_sign_tavern.glb",
-  "tris": 9992,
-  "bytes": 1109916,
+  "tris": 11892,
+  "bytes": 1201392,
   "bounds": [
    1.1356511116027832,
    2,
-   -0.19227400422096252,
+   -0.32041698694229126,
    2.864348888397217,
    4,
    0.19227400422096252
@@ -950,7 +950,7 @@
   "groundTop": 2.1,
   "surface": 3.63,
   "fromObj": false,
-  "mean": 0.295
+  "mean": 0.328
  },
  "obj_sign_temple": {
   "file": "models-original/obj_sign_temple.glb",

@@ -13,6 +13,7 @@ import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import "@babylonjs/loaders/glTF";
+import { packBrings } from "../assets/pack";
 import { QUEST_PROP } from "../data/quest-table";
 import { assetUrl, type StaticModelInfo } from "./assets";
 import { createProceduralModels } from "./proceduralProps";
@@ -86,6 +87,9 @@ const QUEST_GLOW = 1.5;
 const LIFTED_NORMALS: ReadonlySet<string> = new Set(["blk_wooden_floor"]);
 const NORMAL_LIFT = 0.45;
 const QUEST_MODELS: ReadonlySet<string> = new Set(Object.values(QUEST_PROP).map((item) => `ci_${item}`));
+
+/** How far an ordinary prop's lowest point lies under the height it is put at (world units), so that it does not float: a chest's lid is put by the same rule (`chestLid.ts`). */
+export const PROP_SINK = 0.02;
 
 /** The 3D dungeon floor as bright as the flat one at the same torch distance (measured: at 3 it came out 1.75 times brighter). */
 const FLOOR_BOOST = 1.7;
@@ -335,7 +339,8 @@ export class PropRenderer {
         }
         const dim = MODEL_DIM[key];
         if (dim !== undefined) std.diffuseColor = std.diffuseColor.scale(dim);
-        const tint = MODEL_TINT[key];
+        // (the orange of the support beam is the beam's: Fantastic Islands' statue head of item 99 has its own colours)
+        const tint = key === "ci_99" && packBrings("models-original/ci_99.glb") ? undefined : MODEL_TINT[key];
         if (tint) std.diffuseColor = std.diffuseColor.multiply(new Color3(...tint));
         // like the wall's texture: level 1, the tint comes from the diffuse colour (`setWallTint`)
         if (WALL_PIECES.has(key) && std.diffuseTexture) std.diffuseTexture.level = 1;
@@ -364,7 +369,7 @@ export class PropRenderer {
       meshes,
       base: tileModel ? info.groundTop : info.bounds[1],
       // the reduced ground tiles are sunk so that only their lumps show over the flat ground; the full ones (ultra) bring their own ground and lie on top of it, or the flat quad would hide it
-      sink: key.startsWith("gndx_") ? -0.03 : tileModel ? 0.04 : 0.02,
+      sink: key.startsWith("gndx_") ? -0.03 : tileModel ? 0.04 : PROP_SINK,
       centre: [(minX + maxX) / 2, (minZ + maxZ) / 2],
       buffers: new Map(),
       dirty: false,

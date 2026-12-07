@@ -21,6 +21,8 @@ export interface StaticModelInfo {
   surface?: number;
   /** Converted from OBJ: faces must be flipped at load time. */
   fromObj: boolean;
+  /** A chest's lid (1.3.15): the place of its hinge, which is the lid's own origin, in the coordinates of the chest's body (`chestLid.ts`). */
+  pivot?: [number, number, number];
   /** Mean brightness of the colour texture, 0 to 1 (what `textureBoost` brings to a common level). Absent for animated models and old registries. */
   mean?: number;
 }
