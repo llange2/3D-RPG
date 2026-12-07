@@ -114,9 +114,13 @@ export class SkyDome {
     this.hazeMaterial = hm;
   }
 
-  /** The colour of the haze: the colour of the fog as it is now (night included). */
-  setHaze(fogColor: string): void {
+  /**
+   * The colour of the haze: the colour of the fog as it is now (night included). `fogEnd` is where the fog is closed, which is the far plane: the haze dome stands just inside it, so that it
+   * covers only what lies beyond (what the far plane cuts) and never what the fog still shows. At a fixed radius it was drawn over every wall farther than that, whatever the view distance.
+   */
+  setHaze(fogColor: string, fogEnd?: number): void {
     this.hazeMaterial.emissiveColor = Color3.FromHexString(fogColor);
+    this.haze.scaling.setAll(fogEnd ? Math.max(0.2, (fogEnd - 0.6) / RADIUS) : 0.98);
   }
 
   /** `tint` washes the panorama with a biome colour, `light` (0..1) darkens it for night. */
