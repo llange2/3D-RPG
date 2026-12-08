@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 import { EQUIPMENT_MODELS } from "../../src/data/equipment";
 import { BUILTIN_GRIPS, SOCKETS } from "../../src/data/equipment-sockets";
 import { initPack, resetPack } from "../../src/assets/pack";
-import { formatGripFile, monsterGrips, savedBack, savedLift, savedScale, setMonsterGrips, type MonsterGripFile } from "../../src/data/monster-grips";
+import { formatGripFile, monsterGrips, savedBack, savedLift, savedScale, savedTurn, setMonsterGrips, type MonsterGripFile } from "../../src/data/monster-grips";
 import { MONSTERS, monsterIdsOf } from "../../src/data/tables";
 import { autoGrip, averageTemplates, rotate, slotOf, templateOf } from "../../src/render/grip-auto";
 import { referenceExamples } from "../../src/editor/auto-position";
-import { monsterBackOff, monsterLift, monsterScale, tableMonsterScale } from "../../src/render/monsters";
+import { monsterBackOff, monsterLift, monsterScale, monsterTurn, tableMonsterScale } from "../../src/render/monsters";
 
 /**
  * The grip editor (`grip-editor.html`): the file it writes (`src/data/monster-grips.json`), the sockets of the items and the auto position. The editor itself is a page and is looked at
@@ -22,10 +22,10 @@ describe("the grip file", () => {
     for (const [id, hands] of Object.entries(file.monsters)) {
       expect(fantastic.has(Number(id)), `monster ${id}`).toBe(true);
       for (const [hand, slot] of Object.entries(hands)) {
-        expect(["right", "left", "scale", "lift", "back"]).toContain(hand);
+        expect(["right", "left", "scale", "lift", "back", "turn"]).toContain(hand);
         // (1.3.7: `scale` is the size the monster is drawn at; 1.3.8: `lift`, how far the body stands over its floor)
         if (typeof slot === "number") {
-          expect(["scale", "lift", "back"]).toContain(hand);
+          expect(["scale", "lift", "back", "turn"]).toContain(hand);
           if (hand === "scale") expect(slot, `monster ${id} scale`).toBeGreaterThan(0);
           expect(Math.abs(slot), `monster ${id} ${hand}`).toBeLessThanOrEqual(20);
           continue;
@@ -214,6 +214,7 @@ describe("the height of a monster over its floor in the grip file", () => {
     const config = readFileSync(new URL("../../vite.config.ts", import.meta.url), "utf8");
     expect(config).toContain('k === "lift"');
     expect(config).toContain('k === "back"');
+    expect(config).toContain('k === "turn"');
   });
 
   it("has a floor of the editor for every kind of monster: the dungeon's, the spaceship's and the water's picture exist", () => {
@@ -238,6 +239,28 @@ describe("how far a monster stands behind its cell in the grip file", () => {
       expect(monsterBackOff(94)).toBe(0);
       expect(monsterBackOff(22)).toBe(0.4);
       expect(monsterBackOff(50)).toBeUndefined();
+    } finally {
+      resetPack();
+      setMonsterGrips(original);
+    }
+  });
+});
+
+/** 1.3.17: the turn the user gave a monster in the editor (so that it looks at the party) is saved as `turn` in degrees and drawn by the renderer (Fantastic Islands only). */
+describe("how far a monster is turned away from the party in the grip file", () => {
+  const original = monsterGrips();
+  const withTurn: MonsterGripFile = { version: 1, monsters: { "50": { turn: -35.5 } } };
+
+  it("is written and read back, and only counts in Fantastic Islands", async () => {
+    expect(JSON.parse(formatGripFile(withTurn)).monsters["50"]).toEqual({ turn: -35.5 });
+    setMonsterGrips(withTurn);
+    try {
+      expect(savedTurn(50)).toBe(-35.5);
+      expect(savedTurn(22)).toBeUndefined();
+      expect(monsterTurn(50)).toBe(0);
+      await initPack("fantastic", async () => new Response(JSON.stringify({ id: "fantastic", files: [], names: {} })));
+      expect(monsterTurn(50)).toBeCloseTo((-35.5 * Math.PI) / 180, 9);
+      expect(monsterTurn(22)).toBe(0);
     } finally {
       resetPack();
       setMonsterGrips(original);
