@@ -27,7 +27,8 @@ describe("the grip file", () => {
         if (typeof slot === "number") {
           expect(["scale", "lift", "back", "turn"]).toContain(hand);
           if (hand === "scale") expect(slot, `monster ${id} scale`).toBeGreaterThan(0);
-          expect(Math.abs(slot), `monster ${id} ${hand}`).toBeLessThanOrEqual(20);
+          // (a turn is an angle in degrees, the others are distances: the grip editor saves the turn of the body, 1.3.17)
+          expect(Math.abs(slot), `monster ${id} ${hand}`).toBeLessThanOrEqual(hand === "turn" ? 180 : 20);
           continue;
         }
         if (slot === null || slot === undefined) continue;

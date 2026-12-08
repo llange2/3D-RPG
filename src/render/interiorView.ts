@@ -21,6 +21,7 @@ import { BROKEN_PIECES, CEILING_RELIEF, floorModelOfTexture, hasGroundModels, ha
 import { CEILING_EDGE_VISIBLE, CELL_SIZE, ceilingDropOf, ceilingWindow, ceilingHeightOf, cellCenterX, cellCenterZ, cellX, cellZ, ceilingModelAt, environmentModels, floorModelAt, meshInterior, modelCeilingCells, modelFloorCells, wallHeightOf, type DoorFrame, type TownFace, type WallPanel } from "./interiorMesher";
 import { DOOR_DEPTH, DOOR_FOOT, DOOR_LEAF, FRAME_PERIOD, INFILL_BACK, INFILL_DEPTH, OPENING_CENTER_X, TOWN_BROKEN, TOWN_PIECES, WINDOW_DEPTH, WINDOW_FIT, WINDOW_FORWARD, townWallActive } from "./townWall";
 import { DECO_MODELS } from "../data/wall-deco";
+import { OVEN_ITEM } from "./ovenFx";
 import { ALTAR_SCALE, decoSink, shownItem, themedProp, wallHolderDistance, WALL_HUNG } from "./interiorProps";
 import { floatY, ITEM_MODELS, itemModelKey, itemProp, MAGIC_FLAMES_ITEM } from "./itemProps";
 import { InteriorTraps } from "./interiorTraps";
@@ -1062,12 +1063,21 @@ export class InteriorView {
     this.turnPending.set(uid, Math.max(0.2, seconds));
   }
 
+  /** The ovens of the place as drawn (action uid -> middle of the model and its turn), filled by `buildObjects`. */
+  private readonly ovens = new Map<string, { x: number; z: number; rotY: number }>();
+
+  /** Where the oven of the action stands and which way it looks, for its fire and smoke (`crystalLamps`); undefined while it is not drawn. */
+  ovenSpot(uid: string): { x: number; z: number; rotY: number } | undefined {
+    return this.ovens.get(uid);
+  }
+
   private buildObjects(): void {
     const map = this.map!;
     let instances: PropInstance[] = [];
     this.lidBodies = [];
     this.spinners = [];
     this.turners = [];
+    this.ovens.clear();
     this.wallLike = new Set(this.content!.actions.filter((a) => a.kind === "door" || (a.kind === "breakable_wall" && !this.brokenWalls.has(a.uid))).map((a) => a.y * map.width + a.x));
     this.objectCells = new Set(this.content!.actions.filter((a) => a.kind !== "service" && a.kind !== "trap" && a.kind !== "transfer" && a.kind !== "ambush" && !this.wallLike.has(a.y * map.width + a.x)).map((a) => a.y * map.width + a.x));
     for (const a of this.content!.actions) {
@@ -1080,6 +1090,8 @@ export class InteriorView {
       if (heapGone(a, this.opened)) continue;
       // a themed place shows the old items of its style (a barrel, a bone pile, a banner) instead of a chest or well picked by chance
       const themed = themedProp(a, x, z, (this.faceOpen(map, a, h >>> 8) * 180) / Math.PI, this.staticInfo, this.opened, this.content ?? undefined, ceilingHeightOf(map));
+      // the oven's fire and chimney lie at spots of its model: the lamp of the place asks where it stands and which way it looks (`ovenSpot`)
+      if (themed && shownItem(a) === OVEN_ITEM) this.ovens.set(a.uid, { x: themed.x, z: themed.z, rotY: themed.rotY });
       // a head of the ring that is not there leaves its cell empty
       if (!themed && a.kind === "head") continue;
       if (themed && a.kind === "head" && a.params.mode === "rotate") {

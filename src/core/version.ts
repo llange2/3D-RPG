@@ -197,8 +197,9 @@
  * spaceship keep three cells from the border of their section so that every airlock stands in a straight corridor (the walls round their corners and left gaps at the frame).
  * 84 = bug_fix_86: where a locked place has no room for its wagon (moss-mere-318/small, the pyramid and the cave between the mountains of the lava island), the world clears a tile for it (`World.wagonLanes`: one tile on the first ring
  * beyond the cleared ground round the place becomes plain land, whatever stood on it).
+ * 85 = 1.3.17: the Oven (item 46) is one of the pieces a dungeon is furnished with (`DUNGEON_DECOR`), so every dungeon draws its props from a list one longer.
  */
-export const GEN_VERSION = 84;
+export const GEN_VERSION = 85;
 
 /**
  * Version of what only Fantastic Islands generates: the monsters of its table and where they stand (`Ruleset` "fantastic", `docs/PLAN_FANTASTIC_ISLANDS.md` 4.6). It counts apart from `GEN_VERSION`
@@ -209,5 +210,7 @@ export const GEN_VERSION = 84;
  * 2 = the Frost Giant King (106), the boss of the Frost Giant, no longer stands in the wild (user, 25. 11. 2026: the sheet's column "entity 9" is empty for him); he is only the end boss of a place.
  * 3 = 1.3.10: every town has 2 to 4 doors that lead nowhere (`interiors/dummyDoors.ts`, a funny line on the scroll when the party steps in front of one); the party's cells in the town are the same, the
  * streets and shops are not touched, but a niche is dug into a house wall where the streets have too few dead ends.
+ * 4 = 1.3.17: every town has three to five people in its streets (the sellers, the job master, the Collector and the quartermaster count; villagers are added, or take the place of a plain piece of
+ * decoration, where fewer stand), the villagers of the dead ends are one of five people (two new ones) and say one of sixty-odd lines (`villager_fantastic`). Nothing of the town's shape changes.
  */
-export const FANTASTIC_GEN_VERSION = 3;
+export const FANTASTIC_GEN_VERSION = 4;

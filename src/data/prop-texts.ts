@@ -1,3 +1,4 @@
+import { personaName } from "./personas";
 /**
  * What the party reads when it steps on or against an object of the old maps. Every object says something (trees and mountains aside);
  * a few have several lines, one of which is picked from the object's uid, so a town with six wells does not repeat itself six times.
@@ -127,7 +128,7 @@ const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven
  */
 export function sethLine(points: number): string {
   const amount = NUMBER_WORDS[points] ?? String(points);
-  return `Seth Squirm grins at you. "Psst! The statues in this room are machines. Put a Quatloo coin in the slot of one and it makes you stronger, in whatever it is the master of: one coin buys ${amount} point${points === 1 ? "" : "s"}. The coins lie hidden in the chests of the dungeons, caves and castles of the first three levels. Read what each statue says."`;
+  return `${personaName(90)} grins at you. "Psst! The statues in this room are machines. Put a Quatloo coin in the slot of one and it makes you stronger, in whatever it is the master of: one coin buys ${amount} point${points === 1 ? "" : "s"}. The coins lie hidden in the chests of the dungeons, caves and castles of the first three levels. Read what each statue says."`;
 }
 
 export const BARREL_COINS: readonly string[] = [

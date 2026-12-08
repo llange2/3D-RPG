@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_RULESET, parseRuleset } from "../../src/core/ruleset";
 import { FANTASTIC_MONSTER_MODELS, FANTASTIC_REPLACEMENT_MODELS } from "../../src/data/monster-models";
+import { FANTASTIC_PERSONAS, personaModelId } from "../../src/data/personas";
 import { BREATH_EVERY, BREATH_MOUTHS } from "../../src/render/breath";
 import { FANTASTIC_GEN_VERSION } from "../../src/core/version";
 import { FANTASTIC_BOSS_PAIRS, bossPairsOf, BOSS_PAIRS } from "../../src/data/quest-table";
@@ -216,13 +217,16 @@ describe("where the monsters stand (Fantastic Islands)", () => {
   });
 });
 
+// 1.3.17: the models of the new people (1000 + item) are in the pack too; Classic has files of those names (its own people), the pack's are read first
+const PERSONA_MODEL_IDS = Object.keys(FANTASTIC_PERSONAS).map((i) => personaModelId(Number(i)));
+
 describe("the models of Fantastic Islands", () => {
   const pack = JSON.parse(readFileSync("public/assets-packs/fantastic/pack.json", "utf-8")) as { files: string[] };
   const registry = JSON.parse(readFileSync("public/assets-packs/fantastic/models.monsters.original.json", "utf-8")) as Record<string, { file: string; scale: number; animated: boolean; bounds: number[] }>;
 
   it("has a model for each of the 25 monsters, in the pack only, with the scale of the table", () => {
     // (and, since 1.3.2, the new models of Classic's monsters 1 to 26: `FANTASTIC_REPLACEMENT_MODELS`)
-    expect(Object.keys(registry).map(Number).sort((a, b) => a - b)).toEqual([...Object.keys(FANTASTIC_REPLACEMENT_MODELS).map(Number), ...FANTASTIC_MONSTER_IDS]);
+    expect(Object.keys(registry).map(Number).sort((a, b) => a - b)).toEqual([...Object.keys(FANTASTIC_REPLACEMENT_MODELS).map(Number), ...FANTASTIC_MONSTER_IDS, ...PERSONA_MODEL_IDS].sort((a, b) => a - b));
     for (const id of FANTASTIC_MONSTER_IDS) {
       const entry = registry[String(id)]!;
       expect(pack.files, MONSTERS[id]!.name).toContain(entry.file);
@@ -243,7 +247,7 @@ describe("the models of Fantastic Islands", () => {
     const classic = new Set(readdirSync("public/assets/models-original").map((f) => `models-original/${f}`));
     // the Capybara and the new models of Classic's monsters 1 to 26 (1.3.2) are the files the pack has that Classic has too (the pack's version of them: the pack is read first, Classic's file stays as it is); the 25 monsters of the extension are new
     // (1.3.4: and the lion and the obsidian dragon statue, items 27 and 34, `PACK_ITEMS` of `build-models.ts`; 3. 12. 2026: and sword 1, `PACK_STATIC_OVERRIDES`; 1.3.6: and the barrel, item 5; 1.3.8: and the marble town, `blk_city_wall`, `blk_city_cracked`, `blk_city_pillar`, `frame_city`; 1.3.14: and the town's floor, `blk_city_floor`; 1.3.15: and the chests (items 1, 72, 74, 96 and their interior models `obj_chest*`), the altar `obj_altar` and items 33, 35, 38, 40, 99, 109)
-    const same = ["models-original/obj_capybara.glb", "models-original/ci_27.glb", "models-original/ci_34.glb", "models-original/ci_5.glb", "models-original/wpn_sword1.glb", "models-original/blk_city_cracked.glb", "models-original/blk_city_floor.glb", "models-original/blk_city_pillar.glb", "models-original/frame_city.glb", ...["ci_1", "ci_33", "ci_35", "ci_38", "ci_40", "ci_72", "ci_74", "ci_96", "ci_29", "ci_109", "obj_altar", "obj_chest", "obj_chest_iron", "obj_chest_noble", "obj_chest_sapphire"].map((k) => `models-original/${k}.glb`), ...Object.keys(FANTASTIC_REPLACEMENT_MODELS).map((id) => `models-original/monster_${id}.glb`)].sort();
+    const same = ["models-original/obj_capybara.glb", "models-original/ci_27.glb", "models-original/ci_34.glb", "models-original/ci_5.glb", "models-original/wpn_sword1.glb", "models-original/blk_city_cracked.glb", "models-original/blk_city_floor.glb", "models-original/blk_city_pillar.glb", "models-original/frame_city.glb", ...["ci_1", "ci_33", "ci_35", "ci_38", "ci_40", "ci_72", "ci_74", "ci_96", "ci_29", "ci_109", "obj_altar", "obj_chest", "obj_chest_iron", "obj_chest_noble", "obj_chest_sapphire"].map((k) => `models-original/${k}.glb`), ...Object.keys(FANTASTIC_REPLACEMENT_MODELS).map((id) => `models-original/monster_${id}.glb`), ...PERSONA_MODEL_IDS.map((id) => `models-original/monster_${id}.glb`).filter((f) => classic.has(f))].sort();
     expect(pack.files.filter((f) => f.endsWith(".glb") && classic.has(f)).sort()).toEqual(same);
   });
 

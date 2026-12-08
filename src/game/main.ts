@@ -13,6 +13,7 @@ import { keepSpellArtWarm, loadFonts } from "../ui/warmUp";
 import { preloadItemIcons } from "../ui/itemIcons";
 import { initPack, packMonsterNames, parsePackId } from "../assets/pack";
 import { applyMonsterNames } from "../data/monsterNames";
+import { applyPersonaTexts } from "../data/personaTexts";
 import { applyPackStyles } from "../ui/packStyle";
 import { setTextureQuality } from "../render/assets";
 import { readSettings } from "./settings";
@@ -25,6 +26,7 @@ async function main(): Promise<void> {
   await initPack(params.has("pack") ? parsePackId(params.get("pack")) : readSettings().pack);
   applyPackStyles();
   applyMonsterNames(packMonsterNames());
+  applyPersonaTexts();
   // the start message of index.html stays up until the game can show a screen of its own (the title or the loading picture)
   bootProgress(0);
   installCursor();

@@ -7,9 +7,10 @@ import { cellCenterX, cellCenterZ } from "./interiorMesher";
 import { TORCH_FLAME_Y, TORCH_TIP_Y, shownItem, torchFlameSpot } from "./interiorProps";
 import { packBrings } from "../assets/pack";
 import { TRAP_OBJECT, elementOf } from "./interiorTraps";
+import { OVEN_FIRE_Z, OVEN_ITEM, turnedSpot } from "./ovenFx";
 
 /** The little things that rise round a lamp (`LampKind.fx`). */
-export type LampFx = "torch" | "lava" | "acid" | "magic" | "crystal" | "portal" | "gold" | "pool" | "lantern" | "rune" | "campfire" | "hellcloud";
+export type LampFx = "torch" | "lava" | "acid" | "magic" | "crystal" | "portal" | "gold" | "pool" | "lantern" | "rune" | "campfire" | "hellcloud" | "oven" | "handmagic";
 
 /** A kind of map object that gives light. `y` is the height of the light; `range` and `intensity` replace the usual ones for a lamp that shines further or stronger. */
 export interface LampKind {
@@ -45,6 +46,8 @@ export interface LampSource extends LampKind {
   reach?: number;
   /** The lamp gets a light of the pool before the lamps of the map, whatever their distance: a shot is only there for a moment and must shine from the muzzle on (point 2). */
   priority?: boolean;
+  /** The turn of the object the lamp belongs to (Babylon's `rotation.y`, radians), for an effect that sits at a spot of the model: the fire and the chimney of the oven (`ovenSpots`). */
+  turn?: number;
 }
 
 /** The crystals shine in their own colour, strongly, one to two cells around (30th playtest, point 5); the texture of both is a teal. */
@@ -139,6 +142,12 @@ export const ITEM_LAMPS: Readonly<Record<number, LampKind>> = {
   71: { y: 0.8, color: [1, 0.58, 0.26], fx: "campfire", fxY: 0.45 }, // the cooking pot over a fire (22. 11. 2026; bug_fix_83: flame tongues rise from the fire, since the flames of the model do not move; `Cauldron_over_campfire.glb`: the flames stand in the ring of stones, under the pot, a good half unit high)
 };
 
+/**
+ * The Oven (item 46, 1.3.17): a stone fireplace that stands in the dungeons. Its light sits in the firebox, flame tongues rise between the logs (kept inside the opening) and smoke leaves the chimney (`fx: "oven"`, `ovenFx.ts`).
+ * Not in `ITEM_LAMPS`: the fire and the chimney lie at spots of the model that follow its turn, which only a generated place knows (`crystalLamps`); the campaign's one oven stays dark.
+ */
+export const OVEN_LAMP: LampKind = { y: 0.95, color: [1, 0.55, 0.2], range: 6.5, intensity: 2.6, fx: "oven" };
+
 /** The light a map object of the item gives, if it gives one: the table `ITEM_LAMPS`, with the blue orb of Fantastic Islands in the place of the gold one. */
 export function itemLamp(item: number): LampKind | undefined {
   return item === ORB_ITEM && packBrings("models-original/ci_109.glb") ? ORB_LAMP_BLUE : ITEM_LAMPS[item];
@@ -209,7 +218,7 @@ export function objectTaken(a: Pick<ActionInstance, "uid" | "kind" | "params">, 
 }
 
 /** The glowing objects of a generated place (crystals of shrines, riddles and decoration, the objects of the elemental traps): each lights its cell. */
-export function crystalLamps(content: MapContent, opened: ReadonlySet<string> = new Set(), ceiling?: number): LampSource[] {
+export function crystalLamps(content: MapContent, opened: ReadonlySet<string> = new Set(), ceiling?: number, placed?: (uid: string) => { x: number; z: number; rotY: number } | undefined): LampSource[] {
   const out: LampSource[] = [];
   for (const a of content.actions) {
     // a key or key card that was taken, and a heap that was emptied, take their glow with them (36th playtest, points 6 and 23)
@@ -232,7 +241,14 @@ export function crystalLamps(content: MapContent, opened: ReadonlySet<string> = 
     const element = elementOf(a);
     const item = element !== null ? TRAP_OBJECT[element] : shownItem(a);
     const kind = item === null ? undefined : item === LANTERN_ITEM && ceiling !== undefined ? lanternLamp(ceiling) : itemLamp(item);
-    if (kind && item === TORCHLIGHT_ITEM) {
+    if (item === OVEN_ITEM) {
+      // the view knows where the oven stands and which way it looks (it faces the room, `faceOpenYaw`); no spot, no lamp
+      const at = placed?.(a.uid);
+      if (at) {
+        const fire = turnedSpot(at.x, at.z, at.rotY, 0, OVEN_FIRE_Z);
+        out.push({ ...lampSource(OVEN_LAMP, fire.x, fire.z, lampKeyOf(a)), turn: at.rotY });
+      }
+    } else if (kind && item === TORCHLIGHT_ITEM) {
       const spot = torchFlameSpot(a, cellCenterX(a.x), cellCenterZ(a.y));
       out.push(lampSource(kind, spot.x, spot.z, lampKeyOf(a)));
     } else if (kind) out.push(lampSource(kind, cellCenterX(a.x), cellCenterZ(a.y), lampKeyOf(a)));

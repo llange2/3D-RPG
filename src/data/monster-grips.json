@@ -181,7 +181,8 @@
         "size": 32,
         "reference": true
       },
-      "scale": 1.2
+      "scale": 1.2,
+      "turn": 76.3
     },
     "32": {
       "right": null,
@@ -192,7 +193,8 @@
     "33": {
       "right": null,
       "left": null,
-      "scale": 3.5
+      "scale": 3.5,
+      "turn": 16.25
     },
     "34": {
       "right": {
@@ -232,7 +234,8 @@
         "size": 40,
         "reference": true
       },
-      "left": null
+      "left": null,
+      "lift": 0.015
     },
     "45": {
       "right": {
@@ -339,7 +342,8 @@
     },
     "68": {
       "right": null,
-      "left": null
+      "left": null,
+      "turn": 66.86
     },
     "71": {
       "right": null,
@@ -378,8 +382,9 @@
     "83": {
       "right": null,
       "left": null,
-      "scale": 2.2,
-      "back": 0.615
+      "scale": 2.1,
+      "back": 0.615,
+      "turn": -19.45
     },
     "84": {
       "right": null,
@@ -410,7 +415,8 @@
     "90": {
       "right": null,
       "left": null,
-      "scale": 1.4
+      "scale": 1.4,
+      "turn": 44.56
     },
     "93": {
       "right": null,
@@ -443,7 +449,8 @@
     "99": {
       "right": null,
       "left": null,
-      "scale": 0.7
+      "scale": 0.7,
+      "turn": 44.9
     },
     "100": {
       "right": null,
@@ -509,7 +516,8 @@
     },
     "114": {
       "right": null,
-      "left": null
+      "left": null,
+      "turn": -23.45
     },
     "115": {
       "right": null,

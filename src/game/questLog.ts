@@ -1,3 +1,4 @@
+import { personaName } from "../data/personas";
 import { BRIDGE, CONSOLE_SEEN_FLAG, CONTROL_ROOM, ENGINES_FLAG, ENGINE_CRYSTAL_FLAG, ENGINE_ROOM, LIFE_FLAG, LIFE_SUPPORT, ORBS_FOR_KING, STORAGE_BAY, PEARL, PEARLS_IN_WORLD, POWER_CRYSTAL, SKULLS_FOR_RING, type QuestId } from "../data/quest-table";
 import { ALIGNMENTS } from "../data/castles";
 import { ARTIFACT_TYPE, KEEPERS } from "../data/keepers";
@@ -151,7 +152,8 @@ export function worldQuestLog(input: QuestLogInput): QuestLogView {
   const carrying = input.carried("quest_silver_skull");
   const town = world.poiById("p:0:0:0");
   if (opened.has(SKULL_MISER_MET) || handed > 0 || carrying > 0) {
-    const where = town ? `the Skull Miser in ${town.name}` : "the Skull Miser";
+    const miser = `the ${personaName(82)}`;
+    const where = town ? `${miser} in ${town.name}` : miser;
     if (handed >= SKULLS_FOR_RING) done.push(`Brought ${SKULLS_FOR_RING} silver skulls to ${where}.`);
     else open.push(`Bring ${SKULLS_FOR_RING} silver skulls to ${where}: ${handed}/${SKULLS_FOR_RING} handed in${carrying > 0 ? `, you carry ${carrying}` : ""}.`);
   }

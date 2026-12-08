@@ -95,9 +95,9 @@ export const OWN_MODELS: Record<number, { model: string; scale: number; scale3?:
  */
 export const WALL_HUNG: ReadonlySet<number> = new Set(WALL_HUNG_ITEMS);
 
-/** Old items whose model has its working side (the lectern's sloping top) where the others have their back: turned by this many degrees on top of the rule above. */
+/** Old items whose model has its working side (the lectern's sloping top) where the others have their back: turned by this many degrees on top of the rule above. The oven (46, 1.3.17, the user): the table's yaw of 45 stands it askew in a generated place, so it is turned 45 degrees back, against the clock. */
 // (13, the storage equipment, was in this list since the 36th playtest, point 10; the sacks then stood behind the crate, toward the wall, in the Vault of Itha 23/59: 53rd playtest, point 21, turned back by half a circle)
-const FRONT_TURN: Readonly<Record<number, number>> = { 119: 180 };
+const FRONT_TURN: Readonly<Record<number, number>> = { 119: 180, 46: -45 };
 
 /** The stone coffins (old items 127 and 128) and the turns they get on top of the wall rule: 90 or 135 degrees, clockwise or against it. */
 const SARCOPHAGI: ReadonlySet<number> = new Set([127, 128]);

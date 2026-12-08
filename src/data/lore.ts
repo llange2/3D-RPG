@@ -20,9 +20,62 @@ export const DUMMY_DOOR_LINES: readonly string[] = [
   "You try the door. It opens a hand's breadth, a broom falls out, and the door closes again.",
 ];
 
+/**
+ * More of what the people in the streets of Fantastic Islands' towns say (1.3.17, the user: more funny talk so that the villagers are less alike). Classic keeps its twenty lines (`villager`); a town of
+ * Fantastic Islands draws from these and the old ones together (`villager_fantastic`).
+ */
+export const FANTASTIC_VILLAGER_LINES: readonly string[] = [
+  "\"I sell maps of this town. They are all the same map. It is a very good map.\"",
+  "\"A dragon ate my hat last week. I am told it was a compliment.\"",
+  "\"I am the town's official lookout. So far I have looked out at nothing. Excellent work, if I say so myself.\"",
+  "\"Please do not feed the pigeons. They have formed a guild and the dues are getting out of hand.\"",
+  "\"My cousin is a wizard. Last Tuesday he turned himself into a turnip. He says he is happier.\"",
+  "\"Is this the line for the bakery? No? Then why is everybody standing in it?\"",
+  "\"I once beat a goblin at cards. He took it well. His friends took it less well.\"",
+  "\"Do you hear that? Neither do I. That is what worries me.\"",
+  "\"They say gold cannot buy happiness. They have clearly never bought a pie.\"",
+  "\"I am waiting for a friend. We agreed on the first day of spring. It was not clear which year.\"",
+  "\"The fountain grants wishes. I wished for a better fountain. It is still thinking about it.\"",
+  "\"If you meet a talking sword, say hello from me. If it answers, run.\"",
+  "\"I am not lost. I am exploring this street very slowly.\"",
+  "\"My boots have walked further than I have. I am not sure how.\"",
+  "\"A merchant told me this potion makes me invisible. Funny, nobody has said hello since.\"",
+  "\"I keep a diary of everything dull that happens here. It is the thickest book in town.\"",
+  "\"There is a rumour that the mayor is three gnomes in a coat. I would not know. He has never spoken to me, only down at me.\"",
+  "\"Ah, heroes! The rat problem is in the cellar. The cellar is in the inn. The inn is a long story.\"",
+  "\"Careful on the left side of the street. It is the lucky side. People fight over it.\"",
+  "\"I taught my parrot to say 'Fear not!' Now it says it at the worst moments.\"",
+  "\"If you find a sock in the dungeon, it is not mine. If it is warm, it is definitely not mine.\"",
+  "\"I am saving up for a sword. A small one. For emergencies. Mostly for toast.\"",
+  "\"The stars tell me this will be a good day. They have been wrong before, but they are very confident.\"",
+  "\"I once met a hero who had never lost a fight. He had never won one either. He just left early.\"",
+  "\"This street is haunted by the ghost of a very polite man. He keeps apologising to the walls.\"",
+  "\"Do not ask the innkeeper what is in the stew. He gets sad. So does the stew.\"",
+  "\"I am a professional bystander. Business is slow, but I have a wonderful view.\"",
+  "\"Why do heroes always arrive at dinner time? Is it a rule?\"",
+  "\"Yesterday a knight asked me for directions to adventure. I told him: left, then straight on until it hurts.\"",
+  "\"My neighbour claims to have seen a unicorn. She also claims the moon owes her money.\"",
+  "\"I would offer you a quest, but the last one is still in the post.\"",
+  "\"Be kind to the goats of this town. One of them is the mayor's brother. No one knows which.\"",
+  "\"I have the keys to every door in town. None of them fit. I keep them for the comfort of it.\"",
+  "\"What is that glow under your cloak? No, do not tell me. I have a weak heart and a strong imagination.\"",
+  "\"I was a hero once. Then I took an arrow to the knee. Now I give advice, mostly about knees.\"",
+  "\"The cobblers' guild and the bakers' guild are at war. We lost a whole street to a tart last month.\"",
+  "\"If anyone asks, I did not see you. If a dragon asks, I did, and you went that way.\"",
+  "\"Pssst. The trick to a long life is to stay out of dungeons. I have never been to one. I am very old.\"",
+  "\"I tried to become an adventurer. They asked for experience. I said I had plenty of it, all of it boring.\"",
+  "\"There is a door in this town that leads nowhere. I know because I live behind it.\"",
+  "\"A bard once wrote a song about me. It was called 'Who Was That Man?'\"",
+  "\"I am on a diet of fresh air and rumours. The rumours are more filling.\"",
+];
+
+/** The pool of the villagers of Fantastic Islands' towns, and the one of Classic's dead ends. */
+export const VILLAGER_POOL_FANTASTIC = "villager_fantastic";
+
 export const LORE: Record<string, string[]> = {
   // what the people standing in the dead ends of a town say
   villager: [...VILLAGER_LINES],
+  [VILLAGER_POOL_FANTASTIC]: [...VILLAGER_LINES, ...FANTASTIC_VILLAGER_LINES],
   dummy_door: [...DUMMY_DOOR_LINES],
   dungeon: [
     "Scratched into the stone: \"Turn back. They never sleep.\"",

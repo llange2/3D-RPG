@@ -11,6 +11,7 @@ import { type Blend, additiveMaterial, sheetTexture } from "./fxMaterials";
 import { lightAt } from "./fxLight";
 import { BLOOD_COLOURS, COG_COLOURS, HIT_COUNTS, type HitKind } from "./hitFx";
 import type { LampFx } from "./lamps";
+import { OVEN_CHIMNEY_TOP, OVEN_CHIMNEY_Z, OVEN_FIRE_HALF_WIDTH, OVEN_FIRE_RISE, OVEN_FIRE_Y, OVEN_FIRE_Z, turnedSpot } from "./ovenFx";
 import type { AuraBody, AuraKind } from "./monsterFx";
 import { type CellUv, EFFECT_LEVELS, type EffectsLevel, FLAME_FOOT, FLAME_FRAMES, FLAME_GRID, FOUNTAIN_SHAPES, FX_FILES, IMPACT_FRAMES, IMPACT_GRID, IMPACT_KINDS, type ImpactKind, PARTICLE_CELLS, PARTICLE_GRID, type FountainShape, cellUv } from "./fxSheets";
 import type { PropInstance } from "./terrainMesher";
@@ -230,10 +231,12 @@ export interface FxLamp {
   halo?: boolean;
   /** The height over the ground where what rises from the lamp starts, instead of the lamp's own (the light hangs above a pool of lava, the lava itself is at the floor). */
   fxY?: number;
+  /** The turn of the object the lamp sits on (`LampSource.turn`): the oven's fire and chimney are at spots of its model. */
+  turn?: number;
 }
 
 interface Particle {
-  kind: "drop" | "puff" | "ring" | "smoke" | "flame";
+  kind: "drop" | "puff" | "ring" | "smoke" | "flame" | "glint";
   cell: number;
   x: number;
   y: number;
@@ -267,6 +270,9 @@ interface Particle {
   phase?: number;
   mirror?: boolean;
 }
+
+/** Drops of blood are 40 % smaller than they were up to 1.3.16 (the user, both versions). */
+export const BLOOD_SIZE = 0.6;
 
 /** A bit that flies off a monster that is hit (`Effects.hit`): a drop of blood, a cogwheel or a chunk, thrown out of the point of impact and falling to the floor. */
 interface Debris {
@@ -844,7 +850,7 @@ export class Effects implements PropWatcher {
         sheet: kind === "cogs" ? "cogs" : "chips", cell: kind === "blood" ? PARTICLE_CELLS.drop_teardrop : kind === "chunks" ? PARTICLE_CELLS.dust : 0,
         x: x + (r() - 0.5) * 0.12, y: at.y + (r() - 0.5) * 0.12, z: z + (r() - 0.5) * 0.12, vx: Math.cos(a) * side * speed, vy: up * speed * 0.8 + 0.8, vz: Math.sin(a) * side * speed,
         age: 0, life: 2, floor: ground, landed: -1, rest: kind === "blood" ? 0.2 : kind === "cogs" ? 0.55 : 0.4,
-        size: kind === "blood" ? 0.14 + r() * 0.14 : kind === "cogs" ? 0.16 + r() * 0.14 : 0.4 + r() * 0.25,
+        size: kind === "blood" ? (0.14 + r() * 0.14) * BLOOD_SIZE : kind === "cogs" ? 0.16 + r() * 0.14 : 0.4 + r() * 0.25,
         angle: r() * Math.PI * 2, spin: kind === "blood" ? 0 : (r() < 0.5 ? -1 : 1) * (kind === "cogs" ? 4 + r() * 8 : 1.5 + r() * 3), pointed: kind === "blood",
         colour: kind === "blood" ? BLOOD_COLOURS[Math.floor(r() * BLOOD_COLOURS.length)]! : kind === "cogs" ? COG_COLOURS[Math.floor(r() * COG_COLOURS.length)]! : jitter(tint ?? [0.6, 0.6, 0.6], 0.85 + r() * 0.2),
         lit,
@@ -1194,6 +1200,45 @@ export class Effects implements PropWatcher {
         }
         break;
       }
+      case "handmagic": {
+        // the apprentice's spell (1.3.17): `l.x`, `l.y`, `l.z` is his hand; glints flare up over the palm and rise from it, in the violet and blue of magic. They blink and are drawn by their alpha (`kind: "glint"`),
+        // and keep their colour by day: the strength of the lamps (a faint halo by day) does not dim them
+        const glint = (cell: number, ox: number, oz: number, rise: number, life: number, size: number, tint: readonly [number, number, number]): void => {
+          this.particles.push({ kind: "glint", cell, x: l.x + ox, y: l.y + 0.04 + r() * 0.08, z: l.z + oz, vx: (r() - 0.5) * 0.1, vy: rise, vz: (r() - 0.5) * 0.1, age: 0, life, size0: size, size1: size * 0.7, peak: 1, floor: -1e9, lands: "none", scale: 1, site: null, tint });
+        };
+        if (roll(7)) {
+          const [ox, oz] = around(0.09);
+          glint(PARTICLE_CELLS.frost_glint, ox, oz, 0.3 + r() * 0.35, 0.7 + r() * 0.5, 0.27 + r() * 0.1, r() < 0.4 ? [0.4, 0.7, 1] : [0.72, 0.42, 1]);
+        }
+        if (roll(4)) {
+          const [ox, oz] = around(0.07);
+          glint(PARTICLE_CELLS.soft_star, ox, oz, 0.22 + r() * 0.25, 1 + r() * 0.5, 0.17, [0.7, 0.5, 1]);
+        }
+        break;
+      }
+      case "oven": {
+        // the oven (item 46): `l.x`, `l.z` is the middle of the fire in the firebox and `l.turn` the way the model looks (`ovenFx.ts`). The flame tongues start between the logs and rise so little that they stay
+        // under the arch of the opening (the stone round it hides what would reach beyond), the smoke leaves the top of the chimney and thins out well under the ceiling
+        const turn = l.turn ?? 0;
+        if (roll(14)) {
+          const at = turnedSpot(l.x, l.z, turn, (r() * 2 - 1) * OVEN_FIRE_HALF_WIDTH, (r() - 0.5) * 0.2);
+          const life = 0.45 + r() * 0.25;
+          add(PARTICLE_CELLS.flame_tongue, at.x, OVEN_FIRE_Y + r() * 0.08, at.z, 0, (OVEN_FIRE_RISE * (0.5 + r() * 0.5)) / life, 0, life, 0.36 + r() * 0.1, 0.1, 0.95, [1, 0.62, 0.22]);
+        }
+        // a soft body of fire under the tongues, so that the logs burn instead of carrying single flames
+        if (roll(6)) {
+          const at = turnedSpot(l.x, l.z, turn, (r() * 2 - 1) * OVEN_FIRE_HALF_WIDTH * 0.8, (r() - 0.5) * 0.14);
+          add(PARTICLE_CELLS.fire_puff_a, at.x, OVEN_FIRE_Y - 0.02 + r() * 0.06, at.z, 0, 0.12 + r() * 0.1, 0, 0.5 + r() * 0.2, 0.3, 0.38, 0.6, [1, 0.5, 0.16]);
+        }
+        if (roll(1.2) && !this.smoke!.full) {
+          const top = turnedSpot(l.x, l.z, turn, 0, OVEN_CHIMNEY_Z - OVEN_FIRE_Z);
+          this.particles.push({
+            kind: "smoke", cell: Math.floor(r() * SMOKE_PUFFS), x: top.x + (r() - 0.5) * 0.08, y: OVEN_CHIMNEY_TOP, z: top.z + (r() - 0.5) * 0.08, vx: (r() - 0.5) * 0.12, vy: 0.4 + r() * 0.2, vz: (r() - 0.5) * 0.12,
+            age: 0, life: 2 + r() * 0.8, size0: 0.16, size1: 0.8, peak: 0.34, floor: -1e9, lands: "none", scale: 1, site: null, lit: lightAt(this.scene, top.x, OVEN_CHIMNEY_TOP, top.z),
+          });
+        }
+        break;
+      }
       case "rune": {
         // glints that flare up over the signs, and an ember that rises from them now and then (orange, like their light; 59th playtest, point 2)
         if (roll(1.6)) {
@@ -1313,7 +1358,7 @@ export class Effects implements PropWatcher {
           this.land(p);
           continue;
         }
-      } else if (p.kind === "puff" || p.kind === "smoke" || p.kind === "flame") {
+      } else if (p.kind === "puff" || p.kind === "smoke" || p.kind === "flame" || p.kind === "glint") {
         if (p.fall !== undefined) p.vy -= GRAVITY * p.fall * dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
@@ -1334,6 +1379,17 @@ export class Effects implements PropWatcher {
         // (smoke of a magic pool has the colour of the pool, the smoke of the undead and of a flame is grey)
         const c = p.tint;
         this.smoke!.quad(p.x, p.y, p.z, view.rx * h, view.ry * h, view.rz * h, view.ux * h, view.uy * h, view.uz * h, smokeUv(p.cell), c ? c[0] * lit * 0.9 : grey, c ? c[1] * lit * 0.9 : grey, c ? c[2] * lit * 0.9 : grey * 1.04, a);
+        continue;
+      }
+      if (p.kind === "glint") {
+        // a glint of magic that blinks (1.3.17): drawn by its alpha like the smoke and the chips, not added to the picture, so that it shows against a bright wall by day as well; its colour is the tint
+        const chips = this.chips!;
+        if (chips.full) continue;
+        const blink = 0.55 + 0.45 * Math.sin(p.age * 22 + p.x * 37 + p.z * 17);
+        const a = p.peak * smooth(0, 0.12, t) * (1 - smooth(0.5, 1, t)) * blink;
+        const h = (p.size0 + (p.size1 - p.size0) * t) / 2;
+        const [gr, gg, gb] = p.tint ?? [1, 1, 1];
+        chips.quad(p.x, p.y, p.z, view.rx * h, view.ry * h, view.rz * h, view.ux * h, view.uy * h, view.uz * h, cellUv(p.cell, PARTICLE_GRID), gr, gg, gb, a);
         continue;
       }
       if (p.kind === "drop") {

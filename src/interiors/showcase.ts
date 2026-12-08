@@ -1,7 +1,7 @@
 import { showcaseEquipment } from "../data/equipment";
 import { INTERIOR_THEMES } from "../data/interior-themes";
 import { COTTAGE_HEIGHT_FACTOR, COTTAGE_SCALE, tunedItemModels } from "../data/item-tuning";
-import { PERSONAS } from "../data/personas";
+import { personaItems, personaName } from "../data/personas";
 import { TEMPORAL_SCALE } from "../data/quest-table";
 import { DECO_MODELS, DECO_SCALE } from "../data/wall-deco";
 import { CRYSTAL_SCALE, FLOOR_HOLDER_SCALE } from "../render/crystalLook";
@@ -112,7 +112,7 @@ export function showcaseLabelAt(layout: ShowcaseLayout, x: number, y: number): s
   const monster = layout.monsters.find(here);
   if (monster) return `Monster ${monster.defId}: ${MONSTERS[monster.defId]?.name ?? "?"} (${monster.attack ? "attacking" : "standing"})`;
   const persona = layout.personas.find(here);
-  if (persona) return `Person ${persona.persona}: ${PERSONAS[persona.persona]?.file ?? "?"}`;
+  if (persona) return `Person ${persona.persona}: ${personaName(persona.persona)}`;
   const item = layout.items.find(here);
   if (item) return `Object ${item.item}: ${MAP_ITEMS[item.item]?.name ?? "?"}`;
   const extra = layout.extras.find(here);
@@ -135,7 +135,7 @@ export function showcaseMonsterOrder(ruleset: Ruleset = "classic"): number[] {
  */
 export function generateShowcase(ruleset: Ruleset = "classic"): InteriorMap {
   const items = showcaseItems();
-  const personas = Object.keys(PERSONAS).map(Number).sort((a, b) => a - b);
+  const personas = personaItems(ruleset);
   // every monster of the version: Fantastic Islands shows the ones it adds too
   const order = showcaseMonsterOrder(ruleset);
   const groups: number[][] = [];
