@@ -4,6 +4,7 @@ import type { ActionKind, MapContent } from "../actions/types";
 import { CELL, type Facing, type InteriorMap } from "../interiors/types";
 import { ENGINE_CRYSTAL_FLAG, LIFE_FLAG } from "../data/quest-table";
 import { ITEM_RULES } from "../data/item-rules";
+import { personaName } from "../data/personas";
 import { MAP_ITEMS, talentInfo } from "../data/tables";
 import { BIOME, DECO, GROUND, poiBounds, wrapDelta, type Poi, type TileInfo } from "../world/types";
 import type { World } from "../world/world";
@@ -776,7 +777,7 @@ export function describeInteriorCell(map: InteriorMap, content: MapContent, expl
         case "machine": return "Machine of the Quatloo coins";
         case "crystal": return a.params.role === "target" ? "Wall crystal: the end of a light path" : "Wall crystal: the beginning of a light path";
         case "king": return "The king";
-        case "skullmiser": return "The Skull Miser";
+        case "skullmiser": return `The ${personaName(82)}`;
         case "quartermaster": return "The Quartermaster";
         case "keeper": return "The Keeper of the artifacts";
         case "qportal": return "Portal back to the entrance";

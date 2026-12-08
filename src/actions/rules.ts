@@ -14,7 +14,8 @@ import { lockTrapParams } from "./lockTrap";
 import { BONES_FIND_CHANCE, CHEST_TRAP_CHANCE, CHEST_TRAP_ELEMENTS, RAT_TRAP, SEARCHABLE_DECOR } from "../data/chest-traps";
 import { BOOKSHELVES, isBookshelf } from "../data/spell-loot";
 import { sellerParams } from "../data/talent-sellers";
-import { DUMMY_DOOR_LINES } from "../data/lore";
+import { DUMMY_DOOR_LINES, LORE, VILLAGER_POOL_FANTASTIC } from "../data/lore";
+import { FANTASTIC_VILLAGERS } from "../data/personas";
 import { QUARTERMASTER_GOODS, QUARTERMASTER_PERSONA, STORAGE_EQUIPMENT, sethHintText } from "../data/town-people";
 import { WALL_DECO_ITEMS, WALL_DECO_SPACING, pickWallDeco } from "../data/wall-deco";
 import { FORT_DOOR_ITEM, STAIRCASE_ITEM, TORCHLIGHT_ITEM, WALL_CRYSTAL_ITEM, type MonsterGroup } from "../data/quest-table";
@@ -612,6 +613,11 @@ export function generateContent(map: InteriorMap, rules: RuleSet, ctx: ContentCo
         params.tier = tier;
       }
       if (rule.kind === "lore") params.pool = String(params.pool ?? map.kind);
+      // 1.3.17 (Fantastic Islands): the villagers of the dead ends are one of five people (Classic's three and two new ones) and say one of more lines; the choice is drawn apart from the rule's own stream
+      if (rule.kind === "lore" && rule.id === "dead_talk" && ctx.ruleset === "fantastic") {
+        const villager = new Rng(derive(mapSeed, "villager", i));
+        Object.assign(params, villagerParams(villager));
+      }
       if (rule.kind === "talent") Object.assign(params, sellerParams(String(params.talent)));
       if (rule.kind === "door") {
         params.axis = a.facing === "E" || a.facing === "W" ? "x" : "y";
@@ -648,6 +654,39 @@ export function generateContent(map: InteriorMap, rules: RuleSet, ctx: ContentCo
   // the artifacts of the three kingdoms lie in locked chests (55th playtest, point 12)
   if (map.dungeon?.artifacts?.length) hideArtifacts(map, actions, map.dungeon.artifacts, mapSeed, baseTier);
 
+  // 1.3.17 (Fantastic Islands): every town has three to five people in its streets, the ones the rules put there (the sellers, the job master, the Collector, the quartermaster, the villagers of the dead ends)
+  // counting among them; where fewer stand, villagers are added in the streets (dead ends first) up to the number this town is to have, drawn from a stream of its own
+  if (map.kind === "town" && ctx.ruleset === "fantastic") {
+    const people = (): number => actions.filter((o) => typeof o.params.persona === "number").length;
+    const wanted = 3 + new Rng(derive(mapSeed, "town-people")).int(3);
+    if (people() < wanted) {
+      const doors = new Set(map.lots.map((l) => idx(l.door.x, l.door.y)));
+      const sited = new Set((map.sites ?? []).map((o) => idx(o.x, o.y)));
+      const streets = [...anchors.byKind.deadEnd, ...new Rng(derive(mapSeed, "town-people-spots")).shuffle(Object.entries(anchors.byKind).filter(([k]) => k !== "deadEnd").flatMap(([, v]) => v))];
+      let n = 0;
+      for (const spot of streets) {
+        if (people() >= wanted) break;
+        const cell = idx(spot.x, spot.y);
+        if (!isFree(spot, false) || doors.has(cell) || sited.has(cell) || wouldDisconnect(cell) || splitsPassage(spot.x, spot.y)) continue;
+        actions.push({ uid: `${map.key}#villager:${n}`, kind: "lore", x: spot.x, y: spot.y, params: villagerParams(new Rng(derive(mapSeed, "town-person", n))) });
+        occupied.add(cell);
+        blockedCells.add(cell);
+        n++;
+      }
+      // the streets of a town are narrow: nearly every free cell would split a passage, and the dead ends carry decoration. A piece of plain decoration (a dead end first) gives its cell up for a villager:
+      // he blocks the cell as the piece did, so no passage changes. Decoration that tells something (the quartermaster's goods) stays
+      const deadEnds = new Set(anchors.byKind.deadEnd.map((o) => idx(o.x, o.y)));
+      const swappable = actions.filter((o) => o.kind === "decor" && o.params.text === undefined && !WALL_HUNG_ITEMS.includes(Number(o.params.item)));
+      const order = [...swappable.filter((o) => deadEnds.has(idx(o.x, o.y))), ...new Rng(derive(mapSeed, "town-people-decor")).shuffle(swappable.filter((o) => !deadEnds.has(idx(o.x, o.y))))];
+      for (const o of order) {
+        if (people() >= wanted) break;
+        actions.splice(actions.indexOf(o), 1);
+        actions.push({ uid: `${map.key}#villager:${n}`, kind: "lore", x: o.x, y: o.y, params: villagerParams(new Rng(derive(mapSeed, "town-person", n))) });
+        n++;
+      }
+    }
+  }
+
   quest.finish?.();
   // the streets of a town are lit at regular distances, like the walls of a castle (bug_fix_83); they come last, so that nothing else moves
   if (map.kind === "town") actions.push(...townTorches(map, actions, spawns));
@@ -659,6 +698,11 @@ export function generateContent(map: InteriorMap, rules: RuleSet, ctx: ContentCo
     if (!parsed.success) throw new Error(`rule produced invalid params for ${act.uid}: ${parsed.error.message}`);
   }
   return { mapKey: map.key, tier: baseTier, actions, spawns };
+}
+
+/** What a villager of Fantastic Islands' towns is and says: one of the five people, one of the lines of the pool `villager_fantastic` (`data/lore.ts`). */
+function villagerParams(rng: Rng): Record<string, ParamValue> {
+  return { pool: VILLAGER_POOL_FANTASTIC, line: rng.int(LORE[VILLAGER_POOL_FANTASTIC]!.length), persona: FANTASTIC_VILLAGERS[rng.int(FANTASTIC_VILLAGERS.length)]! };
 }
 
 /**

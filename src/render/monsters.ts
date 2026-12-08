@@ -18,6 +18,7 @@ import type { BreathMouth } from "./breath";
 import { ACID_DRIPS, LAVA_DRIPS, SPARKLE_POINTS, type AuraBody } from "./monsterFx";
 import { activePackId } from "../assets/pack";
 import { savedBack, savedGrip, savedLift, savedScale, savedTurn, type GripSlot } from "../data/monster-grips";
+import { personaModelId } from "../data/personas";
 import { assetUrl, type MonsterModelInfo, type StaticModelInfo } from "./assets";
 import { GRIP_TWEAK, GRIP_Y, MIXAMO_GRIP, holdInHand, type Hand } from "./equipment";
 import { WATER_HEIGHT, usesTileModels } from "./heights";
@@ -182,13 +183,26 @@ interface View {
   back?: { x: number; z: number };
   /** The drawn body for the particles it throws off (`bodies`): the lowest point over the holder's origin, its height and how far from the middle its skin is; measured once, when its meshes are there. */
   box?: { feet: number; height: number; radius: number };
+  /** The hand joint that throws glints of magic (`HAND_GLINTS`), looked up once: undefined = not yet, null = this model has none. */
+  glintJoint?: TransformNode | null;
 }
+
+/** The people whose hand throws glints of magic, by model number, with the joint (1.3.17, Fantastic Islands: the apprentice, number 50, casts a spell; `MonsterRenderer.handGlints`). */
+const HAND_GLINTS: Readonly<Record<number, string>> = { [personaModelId(50)]: "RightHand" };
 
 /** How a person of a campaign map stands: `yaw` in degrees (Babylon), `idle` the clip it loops. */
 export interface NpcLook {
   yaw: number;
   idle: string;
+  /** The person always looks at the party (Fantastic Islands, 1.3.17): turned towards the camera every frame, at `NPC_TURN_SPEED`, instead of standing the way `yaw` says. */
+  face?: boolean;
 }
+
+/** A person whose clip stands turned in its own frame (the apprentice casts his spell sideways): turned back by this many degrees, so that the body, not just the root, faces the party. */
+const NPC_FACE_OFFSET: Readonly<Record<number, number>> = { [personaModelId(50)]: -40 };
+
+/** How fast a person turns to the party, radians per second (a quick turn of the head and shoulders, not a snap). */
+const NPC_TURN_SPEED = 5;
 
 /** Draws monsters: animated glb models with idle/walk/attack/dead clips, or static models that bob a little. */
 export class MonsterRenderer {
@@ -782,6 +796,12 @@ export class MonsterRenderer {
         v.attackUntil = 0;
         this.playIdle(v);
       }
+      if (v.dying === null && v.npc?.face) {
+        // a person of Fantastic Islands keeps his eyes on the party: the way round that is shorter, at a speed
+        const want = Math.atan2(camX - v.holder.position.x, camZ - v.holder.position.z) + (((NPC_FACE_OFFSET[v.defId] ?? 0) * Math.PI) / 180);
+        const diff = Math.atan2(Math.sin(want - v.holder.rotation.y), Math.cos(want - v.holder.rotation.y));
+        v.holder.rotation.y += Math.sign(diff) * Math.min(Math.abs(diff), NPC_TURN_SPEED * dt);
+      }
       if (v.dying === null && !v.npc) {
         // face the party. The loaded models look along +z: with the former atan2(-dx, -dz) every one of the 91 showed its
         // back (checked model by model in the browser)
@@ -797,5 +817,23 @@ export class MonsterRenderer {
 
   count(): number {
     return this.views.size;
+  }
+
+  /**
+   * Where the hands that throw glints of magic are in the world now (`HAND_GLINTS`; Fantastic Islands only): the effects raise a few blinking glints from each, every frame at the place the clip has
+   * brought the joint to. The key is the view's own, so a glint belongs to its person.
+   */
+  handGlints(): { key: string; x: number; y: number; z: number }[] {
+    const out: { key: string; x: number; y: number; z: number }[] = [];
+    if (activePackId() !== "fantastic") return out;
+    for (const v of this.views.values()) {
+      const joint = HAND_GLINTS[v.defId];
+      if (joint === undefined || v.dying !== null || v.fade) continue;
+      if (v.glintJoint === undefined) v.glintJoint = (v.holder.getDescendants(false, (n) => n.name === `${v.uid}:mixamorig:${joint}` || n.name === `${v.uid}:${joint}`)[0] as TransformNode | undefined) ?? null;
+      if (!v.glintJoint) continue;
+      const at = v.glintJoint.getAbsolutePosition();
+      out.push({ key: `glint:${v.uid}`, x: at.x, y: at.y, z: at.z });
+    }
+    return out;
   }
 }

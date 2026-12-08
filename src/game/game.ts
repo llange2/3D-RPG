@@ -95,7 +95,7 @@ import { achOf, countFor, gainGold, notePassword, percentDone, progressOf } from
 import { ACHIEVEMENTS, ACHIEVEMENT_BY_ID, CUTE_FROM_TIER, CUTE_MASCOT, DRAGON_IDS, QUEST_ACHIEVEMENT, STING_DAMAGE, TERMINATOR_ID } from "../data/achievements";
 import { DEBUG_MENU, DEBUG_GOLD, DEBUG_LEVELS, debugAllKeys, debugAllSpells, debugAllTalents, debugGold, debugLevels, maintainGod, setGodMode, teleportTargets } from "./debug";
 import { identifyLines } from "./identify";
-import { PERSONAS, personaModelId, personaYaw } from "../data/personas";
+import { personaModelId, personaName, personaOf, personaYaw } from "../data/personas";
 import { sellerParams } from "../data/talent-sellers";
 import { CARAVAN_ITEM, caravansIn, caravansOf, cottageBearing, islandMapFlag, islandMapTiles, mapCottages, wagonTale, type CaravanSpot } from "../world/caravans";
 import { BURNT_HUT_ITEM, HUT_ITEM, HUT_ITEMS, HUT_MODELS, HUT_RADIUS, hutGold, hutIndex, hutXpPercent, slotDistance, slotKey, type HutSpot } from "../world/huts";
@@ -1133,7 +1133,7 @@ export class Game {
         this.interiorView.slideSeconds = this.audio.durationOf(doorSound("slide"), 1.536);
       }
       this.interiorView.show(map, content, this.state.opened, this.state.broken, Object.keys(this.state.chestLeft));
-      this.setLamps(crystalLamps(content, this.state.opened, ceilingHeightOf(map)), true);
+      this.setLamps(crystalLamps(content, this.state.opened, ceilingHeightOf(map), (uid) => this.interiorView.ovenSpot(uid)), true);
       this.loadCrystals();
       this.syncShip(true);
       this.sky.setVisible(map.theme.open);
@@ -1260,7 +1260,7 @@ export class Game {
     if (!rt) return;
     for (const a of rt.content.actions) {
       const persona = a.kind === "talent" || a.kind === "lore" || a.kind === "work" || a.kind === "king" || a.kind === "skullmiser" || a.kind === "quartermaster" || a.kind === "keeper" ? a.params.persona : undefined;
-      if (typeof persona !== "number" || !PERSONAS[persona] || !this.monsters.knows(personaModelId(persona))) continue;
+      if (typeof persona !== "number" || !personaOf(persona) || !this.monsters.knows(personaModelId(persona))) continue;
       // they face the longest stretch of open ground next to them, the way a person in a street looks along it
       let bearing = 0;
       let longest = -1;
@@ -1283,7 +1283,7 @@ export class Game {
       if (persona === SETH && wallBearing !== null) bearing = wallBearing;
       const p = this.worldPos(a.x, a.y);
       // (61st playtest, point 1: the floor of a town lies on its 3D plates, a hand over the flat quad; the person stands on them)
-      void this.monsters.add(`npc:${a.uid}`, personaModelId(persona), p.x, p.y + this.interiorView.floorLift, p.z, { yaw: personaYaw(persona, bearing), idle: PERSONAS[persona]!.idle });
+      void this.monsters.add(`npc:${a.uid}`, personaModelId(persona), p.x, p.y + this.interiorView.floorLift, p.z, { yaw: personaYaw(persona, bearing), idle: personaOf(persona)!.idle, face: activePackId() === "fantastic" });
     }
   }
 
@@ -1308,9 +1308,9 @@ export class Game {
     }
     for (const s of showcase.personas) {
       const model = personaModelId(s.persona);
-      if (!PERSONAS[s.persona] || !this.monsters.knows(model)) continue;
+      if (!personaOf(s.persona) || !this.monsters.knows(model)) continue;
       const p = this.worldPos(s.x, s.y);
-      void this.monsters.add(`showcase:p${s.persona}`, model, p.x, p.y, p.z, { yaw: personaYaw(s.persona, 180), idle: PERSONAS[s.persona]!.idle });
+      void this.monsters.add(`showcase:p${s.persona}`, model, p.x, p.y, p.z, { yaw: personaYaw(s.persona, 180), idle: personaOf(s.persona)!.idle, face: activePackId() === "fantastic" });
     }
   }
 
@@ -3394,11 +3394,11 @@ export class Game {
     opened.add(SKULL_MISER_MET);
     this.player.locked = true;
     if (skulls === 0) {
-      await this.ui.message(handed >= SKULLS_FOR_RING ? "The Skull Miser rubs his hands. \"More silver skulls? Bring them, bring them. I pay well, though I have no more rings to give.\"" : `The Skull Miser rubs his hands. \"Silver skulls! I buy silver skulls, a thousand gold and a thousand experience for each. Bring me ${SKULLS_FOR_RING} of them and there is a ring in it for you.\"${handed > 0 ? ` You have brought ${handed} so far.` : ""}`, this.interior?.poi.name ?? "");
+      await this.ui.message(handed >= SKULLS_FOR_RING ? `The ${personaName(82)} rubs his hands. \"More silver skulls? Bring them, bring them. I pay well, though I have no more rings to give.\"` : `The ${personaName(82)} rubs his hands. \"Silver skulls! I buy silver skulls, a thousand gold and a thousand experience for each. Bring me ${SKULLS_FOR_RING} of them and there is a ring in it for you.\"${handed > 0 ? ` You have brought ${handed} so far.` : ""}`, this.interior?.poi.name ?? "");
       this.player.locked = false;
       return;
     }
-    const yes = await this.ui.confirm("The Skull Miser", `Sell ${skulls} silver skull${skulls === 1 ? "" : "s"}? The party gets ${thousands(skulls * 1000)} gold and every hero ${thousands(skulls * 1000)} experience.`, "Sell", "Keep");
+    const yes = await this.ui.confirm(`The ${personaName(82)}`, `Sell ${skulls} silver skull${skulls === 1 ? "" : "s"}? The party gets ${thousands(skulls * 1000)} gold and every hero ${thousands(skulls * 1000)} experience.`, "Sell", "Keep");
     this.player.locked = false;
     if (!yes) return;
     takeItems(party, SKULL);
@@ -6673,7 +6673,7 @@ export class Game {
     // (a light of the pool that still holds a lamp goes on until it has faded out: a shot's light was left shining where the last shot ended in a scene without any other lamp, 50th bug fix)
     this.syncLavaGlow(dt);
     if (this.lamps.length === 0 && !this.glowMonsters && this.lootLamps.length === 0 && this.crystalLampList.length === 0 && this.mascotLamps.length === 0 && this.towerLamps.length === 0 && beams.length === 0 && !this.lampSlots.some((s) => s.lamp)) {
-      this.effects.setLamps([...this.lavaGlow, ...this.towerFlames], 0);
+      this.effects.setLamps([...this.lavaGlow, ...this.towerFlames, ...this.handGlintLamps()], 0);
       return;
     }
     const open = this.interior ? this.interior.map.theme.open : true;
@@ -6693,7 +6693,7 @@ export class Game {
       .filter((e) => e.d < (e.lamp.reach ?? LAMP_REACH));
     // the effects add what rises from every lamp in reach, not only from the few that get a light of the pool (a shot in flight has its burst, and the light of a torch hangs beside its flame: what
     // rises there is the flame's, `towerFlames`). Only the crystals of the crystal paths have a halo (the user, 18. 11. 2026: elsewhere the light of the pool is enough)
-    this.effects.setLamps([...inReach.filter((e) => !e.lamp.priority && !e.lamp.key.startsWith("tt:")).map((e) => ({ ...e.lamp, halo: e.lamp.key.startsWith("q8:") || e.lamp.halo === true })), ...this.lavaGlow, ...this.towerFlames], 1 - need);
+    this.effects.setLamps([...inReach.filter((e) => !e.lamp.priority && !e.lamp.key.startsWith("tt:")).map((e) => ({ ...e.lamp, halo: e.lamp.key.startsWith("q8:") || e.lamp.halo === true })), ...this.lavaGlow, ...this.towerFlames, ...this.handGlintLamps()], 1 - need);
     const near = inReach
       .sort((a, b) => Number(b.lamp.priority ?? false) - Number(a.lamp.priority ?? false) || a.d - b.d)
       .slice(0, this.lampSlots.length);
@@ -6735,6 +6735,11 @@ export class Game {
       const share = lamp.key.startsWith(MASCOT_ORB_KEY) ? Math.max(need, 0.4) : Math.max(need, lamp.daylight ?? 0);
       light.intensity = (lamp.intensity ?? LAMP_INTENSITY) * share * slot.level;
     });
+  }
+
+  /** The glints of magic that rise from the hand of the apprentice of Fantastic Islands (`MonsterRenderer.handGlints`), as lamps for the effects: every frame, for the hand moves. */
+  private handGlintLamps(): FxLamp[] {
+    return this.monsters.handGlints().map((g) => ({ ...g, color: [0.75, 0.6, 1], fx: "handmagic" }));
   }
 
   /**

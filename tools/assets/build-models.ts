@@ -16,7 +16,7 @@ import { MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
 import { FANTASTIC_MONSTER_MODELS, FANTASTIC_REPLACEMENT_MODELS, USER_MONSTER_MODELS, type UserMonsterModel } from "../../src/data/monster-models";
 import { PACK_EQUIPMENT } from "../../src/data/equipment";
-import { PERSONAS, personaModelId } from "../../src/data/personas";
+import { FANTASTIC_PERSONAS, PERSONAS, personaModelId } from "../../src/data/personas";
 import { OLD, OUT, PACK, PACK_SOURCES, ROOT, ensureDir, mb, pool, upToDate } from "./lib";
 
 const OBJ_DIR = join(OLD, "objects");
@@ -1349,13 +1349,19 @@ export async function buildMonsters(profile: ModelProfile = "original", only?: R
   return result;
 }
 
+/** Everything the pack builds with `--monster`: the monsters of its table and, from `PERSONA_BASE` up, the people of `FANTASTIC_PERSONAS` (1.3.17: the same rig, the same registry). */
+export function fantasticModelJobs(): Record<number, UserMonsterModel> {
+  const people = Object.fromEntries(Object.entries(FANTASTIC_PERSONAS).map(([item, p]) => [personaModelId(Number(item)), { file: p.file, scale: p.scale }]));
+  return { ...FANTASTIC_REPLACEMENT_MODELS, ...FANTASTIC_MONSTER_MODELS, ...people };
+}
+
 /**
  * The models of the monsters that only Fantastic Islands has, built into the pack's own sources (`--pack=fantastic`, `FANTASTIC_MONSTER_MODELS`). A model without a skeleton is a static one: it stands
  * on the floor and bobs, with the `scale` of the table and `y` 0 (the lift comes from its bounds when it is drawn, `render/monsters.ts`).
  */
 export async function buildFantasticMonsters(profile: ModelProfile = "original", only?: ReadonlySet<number>): Promise<Record<number, MonsterModel>> {
   const result: Record<number, MonsterModel> = {};
-  const jobs = Object.entries({ ...FANTASTIC_REPLACEMENT_MODELS, ...FANTASTIC_MONSTER_MODELS })
+  const jobs = Object.entries(fantasticModelJobs())
     .map(([id, m]) => ({ id: Number(id), ...m }))
     .filter((job) => !only || only.has(job.id));
   await pool(jobs, 3, async (job) => {
@@ -1395,7 +1401,7 @@ if (process.argv[1]?.endsWith("build-models.ts")) {
     // a pack builds only what it names, into its own sources: `--monster=92,93` (the ids of its extension) and/or `--only=obj_capybara` (static models of the table below); never everything
     if (monsterArg === undefined && only === undefined) throw new Error(`--pack=${PACK} needs --monster=<ids> and/or --only=<key prefix>: a pack builds only what it brings`);
     if (monsterArg !== undefined) {
-      const built = await buildFantasticMonsters(profile, new Set(monsterArg === "all" ? Object.keys({ ...FANTASTIC_REPLACEMENT_MODELS, ...FANTASTIC_MONSTER_MODELS }).map(Number) : monsterArg.split(",").map(Number)));
+      const built = await buildFantasticMonsters(profile, new Set(monsterArg === "all" ? Object.keys(fantasticModelJobs()).map(Number) : monsterArg.split(",").map(Number)));
       const file = join(OUT, PROFILES[profile].monsterRegistry);
       const previous = existsSync(file) ? (JSON.parse(readFileSync(file, "utf-8")) as Record<string, MonsterModel>) : {};
       // (`all` is the whole table: a monster that left it (1.3.7: the Mummy King went back to Classic's model) loses its entry and its file, or the pack would keep drawing it)

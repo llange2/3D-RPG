@@ -4,7 +4,8 @@ import type { CampaignMapModel } from "../campaign/model";
 import type { GateDirection, TrapKind } from "../campaign/types";
 import type { InteriorMap } from "../interiors/types";
 import { mascotSpotItem } from "../data/mascots";
-import { PERSONAS, personaModelId, personaYaw } from "../data/personas";
+import { activePackId } from "../assets/pack";
+import { personaModelId, personaOf, personaYaw } from "../data/personas";
 import type { StaticModelInfo } from "./assets";
 import { cellCenterX, cellCenterZ } from "./interiorMesher";
 import type { InteriorView } from "./interiorView";
@@ -183,7 +184,7 @@ export class CampaignView {
     for (const n of this.npcs) {
       const near = !at || Math.max(Math.abs(n.cx - at.x), Math.abs(n.cy - at.y)) <= NPC_NEAR;
       const alive = this.monsters.has(n.uid);
-      if (near && !alive) void this.monsters.add(n.uid, personaModelId(n.item), n.x, 0, n.z, { yaw: n.yaw, idle: PERSONAS[n.item]!.idle });
+      if (near && !alive) void this.monsters.add(n.uid, personaModelId(n.item), n.x, 0, n.z, { yaw: n.yaw, idle: personaOf(n.item)!.idle, face: activePackId() === "fantastic" });
       else if (!near && alive) this.monsters.remove(n.uid);
     }
   }
@@ -324,7 +325,7 @@ export class CampaignView {
       const shown = mascotSpotItem(c.i, this.mascot);
       if (shown === 0) continue;
       // a person is an animated actor where the model set has one (the static model of the old game's fallback otherwise)
-      if (PERSONAS[c.i] && this.monsters.knows(personaModelId(c.i))) {
+      if (personaOf(c.i) && this.monsters.knows(personaModelId(c.i))) {
         this.npcs.push({ uid: `npc:${model.slug}:${x},${y}`, item: c.i, cx: local.x, cy: local.y, x: px, z: pz, yaw: personaYaw(c.i, c.ir ?? 0) });
         continue;
       }
