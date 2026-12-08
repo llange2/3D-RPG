@@ -159,7 +159,7 @@ describe("release 1.3.17", () => {
     describe("in the towns", () => {
       const towns = (ruleset: "classic" | "fantastic") => {
         const out: { content: MapContent; key: string }[] = [];
-        for (const seed of ["birch-reach-493", "pearl-wood-803"]) {
+        for (const seed of ["birch-reach-493", "pearl-wood-803", "ue-a", "ue-b", "onyx-peak-786"]) {
           const world = new World(seed, "small", "default", ruleset);
           for (const poi of world.allPois().filter((p) => p.kind === "town")) {
             const map = generateInterior(world, poi);
@@ -184,6 +184,15 @@ describe("release 1.3.17", () => {
         // the new villagers do stand there
         const kinds = new Set(all.flatMap(({ content }) => people(content).map((a) => Number(a.params.persona))));
         expect([...kinds]).toEqual(expect.arrayContaining([GENERIC_4_PERSONA, GENERIC_5_PERSONA]));
+      });
+
+      it("never stands two people of the same model in one town of Fantastic Islands (the user, 1.3.17)", () => {
+        const all = towns("fantastic");
+        for (const { content, key } of all) {
+          const models = people(content).map((a) => personaModelId(Number(a.params.persona)));
+          expect(new Set(models).size, `${key}: ${models.join(",")}`).toBe(models.length);
+          expect(people(content).every((a) => Number(a.params.persona) > 0), key).toBe(true);
+        }
       });
 
       it("lets the villagers of Fantastic Islands talk from the larger pool, and leaves Classic's towns without the new people", () => {

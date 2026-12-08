@@ -212,5 +212,6 @@ export const GEN_VERSION = 85;
  * streets and shops are not touched, but a niche is dug into a house wall where the streets have too few dead ends.
  * 4 = 1.3.17: every town has three to five people in its streets (the sellers, the job master, the Collector and the quartermaster count; villagers are added, or take the place of a plain piece of
  * decoration, where fewer stand), the villagers of the dead ends are one of five people (two new ones) and say one of sixty-odd lines (`villager_fantastic`). Nothing of the town's shape changes.
+ * 5 = 1.3.17 (second round): never two people of the same model in one town; the villagers take the five villager models one at a time (a dead end with no model left stays empty).
  */
-export const FANTASTIC_GEN_VERSION = 4;
+export const FANTASTIC_GEN_VERSION = 5;

@@ -616,7 +616,7 @@ export function generateContent(map: InteriorMap, rules: RuleSet, ctx: ContentCo
       // 1.3.17 (Fantastic Islands): the villagers of the dead ends are one of five people (Classic's three and two new ones) and say one of more lines; the choice is drawn apart from the rule's own stream
       if (rule.kind === "lore" && rule.id === "dead_talk" && ctx.ruleset === "fantastic") {
         const villager = new Rng(derive(mapSeed, "villager", i));
-        Object.assign(params, villagerParams(villager));
+        Object.assign(params, villagerParams(villager), { persona: 0 });
       }
       if (rule.kind === "talent") Object.assign(params, sellerParams(String(params.talent)));
       if (rule.kind === "door") {
@@ -658,6 +658,21 @@ export function generateContent(map: InteriorMap, rules: RuleSet, ctx: ContentCo
   // counting among them; where fewer stand, villagers are added in the streets (dead ends first) up to the number this town is to have, drawn from a stream of its own
   if (map.kind === "town" && ctx.ruleset === "fantastic") {
     const people = (): number => actions.filter((o) => typeof o.params.persona === "number").length;
+    // never two of the same model in one town (the user, 1.3.17): the sellers and officials are one person each, so the villagers take the five villager models one at a time, in the order of their uid;
+    // a dead end with no model left stands empty
+    const taken = new Set<number>(actions.filter((o) => typeof o.params.persona === "number" && o.params.persona !== 0).map((o) => Number(o.params.persona)));
+    const pick = (rng: Rng): number | null => {
+      const free = FANTASTIC_VILLAGERS.filter((v) => !taken.has(v));
+      if (free.length === 0) return null;
+      const v = free[rng.int(free.length)]!;
+      taken.add(v);
+      return v;
+    };
+    for (const o of actions.filter((q) => q.kind === "lore" && q.params.persona === 0)) {
+      const v = pick(new Rng(derive(mapSeed, "villager-model", o.uid)));
+      if (v === null) actions.splice(actions.indexOf(o), 1);
+      else o.params.persona = v;
+    }
     const wanted = 3 + new Rng(derive(mapSeed, "town-people")).int(3);
     if (people() < wanted) {
       const doors = new Set(map.lots.map((l) => idx(l.door.x, l.door.y)));
@@ -668,7 +683,9 @@ export function generateContent(map: InteriorMap, rules: RuleSet, ctx: ContentCo
         if (people() >= wanted) break;
         const cell = idx(spot.x, spot.y);
         if (!isFree(spot, false) || doors.has(cell) || sited.has(cell) || wouldDisconnect(cell) || splitsPassage(spot.x, spot.y)) continue;
-        actions.push({ uid: `${map.key}#villager:${n}`, kind: "lore", x: spot.x, y: spot.y, params: villagerParams(new Rng(derive(mapSeed, "town-person", n))) });
+        const person = pick(new Rng(derive(mapSeed, "town-person-model", n)));
+        if (person === null) break;
+        actions.push({ uid: `${map.key}#villager:${n}`, kind: "lore", x: spot.x, y: spot.y, params: { ...villagerParams(new Rng(derive(mapSeed, "town-person", n))), persona: person } });
         occupied.add(cell);
         blockedCells.add(cell);
         n++;
@@ -680,8 +697,10 @@ export function generateContent(map: InteriorMap, rules: RuleSet, ctx: ContentCo
       const order = [...swappable.filter((o) => deadEnds.has(idx(o.x, o.y))), ...new Rng(derive(mapSeed, "town-people-decor")).shuffle(swappable.filter((o) => !deadEnds.has(idx(o.x, o.y))))];
       for (const o of order) {
         if (people() >= wanted) break;
+        const person = pick(new Rng(derive(mapSeed, "town-person-model", n)));
+        if (person === null) break;
         actions.splice(actions.indexOf(o), 1);
-        actions.push({ uid: `${map.key}#villager:${n}`, kind: "lore", x: o.x, y: o.y, params: villagerParams(new Rng(derive(mapSeed, "town-person", n))) });
+        actions.push({ uid: `${map.key}#villager:${n}`, kind: "lore", x: o.x, y: o.y, params: { ...villagerParams(new Rng(derive(mapSeed, "town-person", n))), persona: person } });
         n++;
       }
     }
@@ -700,9 +719,9 @@ export function generateContent(map: InteriorMap, rules: RuleSet, ctx: ContentCo
   return { mapKey: map.key, tier: baseTier, actions, spawns };
 }
 
-/** What a villager of Fantastic Islands' towns is and says: one of the five people, one of the lines of the pool `villager_fantastic` (`data/lore.ts`). */
+/** What a villager of Fantastic Islands' towns says (one of the lines of the pool `villager_fantastic`, `data/lore.ts`); who he is (one of the five models) is chosen once the whole town is known. */
 function villagerParams(rng: Rng): Record<string, ParamValue> {
-  return { pool: VILLAGER_POOL_FANTASTIC, line: rng.int(LORE[VILLAGER_POOL_FANTASTIC]!.length), persona: FANTASTIC_VILLAGERS[rng.int(FANTASTIC_VILLAGERS.length)]! };
+  return { pool: VILLAGER_POOL_FANTASTIC, line: rng.int(LORE[VILLAGER_POOL_FANTASTIC]!.length) };
 }
 
 /**
