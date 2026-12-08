@@ -20,6 +20,8 @@ const browser = await puppeteer.launch({
   headless: true,
   args: ["--use-angle=d3d11", "--ignore-gpu-blocklist"],
   defaultViewport: { width: 800, height: 600 },
+  // 2491 interiors in one call can take longer than puppeteer's default of 180 s when the machine is busy
+  protocolTimeout: 900_000,
 });
 let failures = 0;
 try {
