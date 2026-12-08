@@ -71,7 +71,7 @@ let activeHand: Hand = "right";
 let mode: "move" | "rotate" | "off" = "move";
 /**
  * What the gizmo works on: the item, in the world's axes or the hand joint's, or (1.3.7) "monster": the monster itself, so that it can be lined up by hand (to look at a grip from the side it is
- * meant to be seen from). The monster's pose is a view setting, not part of the grips: it is never saved, and it stays when the next monster opens, like the camera.
+ * meant to be seen from). The monster's place along the floor and its tilt are view settings (not saved); its turn about the vertical axis is saved with it (`turn`, 1.3.17).
  */
 type Frame = "world" | "hand" | "monster";
 const FRAMES: readonly Frame[] = ["world", "hand", "monster"];
@@ -122,12 +122,18 @@ const SCALE_MIN = 0.1;
 const SCALE_MAX = 8;
 const LIFT_MAX = 10;
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
-/** How far the monster stands behind its cell: the depth of its place on the editor's floor (the party looks from +z). The side and the turn are only the view's and are not saved. */
+/** How far the monster stands behind its cell: the depth of its place on the editor's floor (the party looks from +z). The side is only the view's and is not saved (the turn is, `turnNow`). */
 const backNow = (): number => -monsterPose.position.z;
 /** Puts the monster where a saved entry (or the table) has it: pushed back, in the middle sideways. */
 function setBack(back: number): void {
   monsterPose.position.z = -back;
 }
+/** The monster's turn about the vertical axis in degrees (how far it looks away from the party, which stands at +z in the editor): the part of its pose that is saved. */
+function turnNow(): number {
+  const f = Vector3.Forward().applyRotationQuaternion(monsterPose.rotation);
+  return Math.abs(f.x) + Math.abs(f.z) < 1e-6 ? 0 : (Math.atan2(f.x, f.z) * 180) / Math.PI;
+}
+
 /** What would be saved for the monster on the screen: the hands and, if resized or lifted, the size and the height over the floor. */
 function entryNow(): MonsterGrips {
   return {
@@ -136,6 +142,7 @@ function entryNow(): MonsterGrips {
     ...(Math.abs(liftNow) > 0.0005 ? { lift: r3(liftNow) } : {}),
     // (how far it stands back from its cell: the depth of the view's place, `-z` is away from the party; saved when it differs from the table's, 0 included)
     ...(Math.abs(backNow() - tableBackOff(monsterId)) > 0.0005 ? { back: r3(backNow()) } : {}),
+    ...(Math.abs(turnNow()) > 0.005 ? { turn: r2(turnNow()) } : {}),
   };
 }
 
@@ -625,6 +632,8 @@ async function open(id: number, how: "saved" | "standard" = "saved"): Promise<vo
     const entry = how === "saved" ? saved.monsters[String(id)] : undefined;
     // (a monster stands as far back as the game draws it: the saved number, else the table's; the editor does not run the renderer's own push)
     setBack(entry?.back ?? tableBackOff(id));
+    // (1.3.17: the turn away from the party is saved with the monster, so it comes back with it, in the editor and in the game; a tilt is only the view's)
+    monsterPose.rotation.copyFrom(Quaternion.RotationAxis(Vector3.Up(), ((entry?.turn ?? 0) * Math.PI) / 180));
     status = entry ? "saved" : "default";
     // what the renderer shows without the editor's entry (the old fit) or with it
     const shown = entry ? saved : { version: 1 as const, monsters: Object.fromEntries(Object.entries(saved.monsters).filter(([k]) => k !== String(id))) };
@@ -1134,6 +1143,7 @@ async function reset(): Promise<void> {
     scaleNow = entry.scale ?? scaleTable;
     liftNow = entry.lift ?? 0;
     setBack(entry.back ?? tableBackOff(monsterId));
+    monsterPose.rotation.copyFrom(Quaternion.RotationAxis(Vector3.Up(), ((entry.turn ?? 0) * Math.PI) / 180));
     await rebuild();
     fillPanel();
   } finally {

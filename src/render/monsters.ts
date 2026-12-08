@@ -17,7 +17,7 @@ import { MONSTERS } from "../data/tables";
 import type { BreathMouth } from "./breath";
 import { ACID_DRIPS, LAVA_DRIPS, SPARKLE_POINTS, type AuraBody } from "./monsterFx";
 import { activePackId } from "../assets/pack";
-import { savedBack, savedGrip, savedLift, savedScale, type GripSlot } from "../data/monster-grips";
+import { savedBack, savedGrip, savedLift, savedScale, savedTurn, type GripSlot } from "../data/monster-grips";
 import { assetUrl, type MonsterModelInfo, type StaticModelInfo } from "./assets";
 import { GRIP_TWEAK, GRIP_Y, MIXAMO_GRIP, holdInHand, type Hand } from "./equipment";
 import { WATER_HEIGHT, usesTileModels } from "./heights";
@@ -76,6 +76,11 @@ export function monsterScale(defId: number, infoScale: number): number {
 /** How far the grip editor lifted a monster over its floor, in world units at the size it is drawn at (Fantastic Islands only): the saved number is relative to the monster's size and to its floor. */
 export function monsterLift(defId: number, scale: number): number {
   return (activePackId() === "fantastic" ? (savedLift(defId) ?? 0) : 0) * scale;
+}
+
+/** How far the grip editor turned a monster away from the party, in radians (Fantastic Islands only, like its other numbers); 0 faces the party. */
+export function monsterTurn(defId: number): number {
+  return activePackId() === "fantastic" ? ((savedTurn(defId) ?? 0) * Math.PI) / 180 : 0;
 }
 
 /**
@@ -785,7 +790,7 @@ export class MonsterRenderer {
         // (an attack clip that is made sideways to its target is turned in by its own quarter circle, `ATTACK_TURN`)
         const rest = v.attackTurn - v.turned;
         v.turned += Math.sign(rest) * Math.min(Math.abs(rest), ATTACK_TURN_SPEED * dt);
-        v.holder.rotation.y = Math.atan2(dx, dz) + v.turned;
+        v.holder.rotation.y = Math.atan2(dx, dz) + v.turned + monsterTurn(v.defId);
       }
     }
   }

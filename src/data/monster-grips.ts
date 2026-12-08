@@ -38,6 +38,11 @@ export type MonsterGrips = HandGrips & {
    * (`BACK_OFF` of `render/monsters.ts`, which has the Crypt Rat and the Cinder Beetle); 0 is "on the cell", even for one the table pushes back.
    */
   back?: number;
+  /**
+   * 1.3.17: how far the body is turned about its vertical axis away from facing the party, in degrees (as `holder.rotation.y` of Babylon: the same sign in the editor and in the game). For a model whose
+   * front is not +z, or that looks better a little aside. Absent means it faces the party.
+   */
+  turn?: number;
 };
 
 export interface MonsterGripFile {
@@ -77,6 +82,11 @@ export function savedLift(defId: number): number | undefined {
 /** How far behind its cell the editor drew a monster (see `MonsterGrips.back`): undefined when the table's number holds. */
 export function savedBack(defId: number): number | undefined {
   return current.monsters[String(defId)]?.back;
+}
+
+/** How far the editor turned a monster away from the party (see `MonsterGrips.turn`), in degrees: undefined when it faces the party. */
+export function savedTurn(defId: number): number | undefined {
+  return current.monsters[String(defId)]?.turn;
 }
 
 /** The file's text: two-space indent, the number lists of a slot on one line, ids ascending (the editor and the seed script write it, so a diff shows only what changed). */

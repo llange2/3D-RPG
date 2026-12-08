@@ -59,8 +59,10 @@ function gripSave(): Plugin {
             if (typeof id !== "number" || !Number.isInteger(id) || id < 1 || id > 999) throw new Error("bad id");
             // (`scale`, 1.3.7: the size the monster is drawn at; the hands are checked one by one)
             const validScale = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v) && v > 0 && v <= 20;
+            // (`turn`, 1.3.17: degrees about the vertical axis)
+            const validTurn = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 360;
             const validLift = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 20;
-            if (entry !== null && !(typeof entry === "object" && Object.keys(entry).every((k) => k === "right" || k === "left" || k === "scale" || k === "lift" || k === "back") && Object.entries(entry).every(([k, v]) => (k === "scale" ? validScale(v) : k === "lift" || k === "back" ? validLift(v) : validHand(v))))) throw new Error("bad entry");
+            if (entry !== null && !(typeof entry === "object" && Object.keys(entry).every((k) => k === "right" || k === "left" || k === "scale" || k === "lift" || k === "back" || k === "turn") && Object.entries(entry).every(([k, v]) => (k === "scale" ? validScale(v) : k === "lift" || k === "back" ? validLift(v) : k === "turn" ? validTurn(v) : validHand(v))))) throw new Error("bad entry");
             const file = JSON.parse(readFileSync(GRIPS_FILE, "utf8")) as GripFile;
             if (entry === null) delete file.monsters[String(id)];
             else file.monsters[String(id)] = entry;

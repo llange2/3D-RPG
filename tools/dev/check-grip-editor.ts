@@ -178,8 +178,10 @@ try {
     const turn = () => page.evaluate(`(() => { const h = window.__grip.scene.getTransformNodeByName("monster:m"); const q = h.rotationQuaternion; return JSON.stringify({ who: document.getElementById("who").textContent, yawDeg: +(2 * Math.atan2(q.y, q.w) * 180 / Math.PI).toFixed(1), x: +h.position.x.toFixed(2), z: +h.position.z.toFixed(2) }); })()`);
     await page.evaluate(`(() => { const g = window.__grip; const V = g.proxy.position.constructor; const Q = g.proxy.rotationQuaternion.constructor; g.applyDrag("rotate", () => { g.proxy.rotationQuaternion.copyFrom(Q.RotationAxis(new V(0, 1, 0), Math.PI / 2).multiply(g.proxy.rotationQuaternion)); }); })()`);
     console.log("turned:", await turn());
-    // (a turn is a view setting: it does not make the page dirty, so no dialog asks)
+    // (1.3.17: the turn about the vertical axis is saved with the monster, so leaving it unsaved asks; the next one stands at 0)
     void page.evaluate(`window.__grip.open(${ids[2]})`);
+    await sleep(400);
+    await page.click("#d-discard");
     await sleep(2800);
     console.log("next monster after a turn (must face 0):", await turn());
     // the party view: a switch; on, nothing moves the view
