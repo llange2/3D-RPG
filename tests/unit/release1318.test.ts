@@ -61,8 +61,8 @@ describe("release 1.3.18", () => {
   });
 
   it("names the monsters as the workbook MONSTER_1.5 and the prompt file do (the file name of the model says the same)", () => {
-    // (the file of the Bilge Worm is called `Bilge_Worm`; the user's rule: the name of the file wins over the prompt file's "Bilge Wyrm")
-    expect(names["21"]).toBe("Bilge Worm");
+    // (the user's file is called `Bilge_Worm` by a slip: the monster stays the "Bilge Wyrm" of the prompt file)
+    expect(names["21"]).toBe("Bilge Wyrm");
     expect(existsSync(join(root, "tools", "assets", "sources-packs", "fantastic", "models", "Bilge_Wyrm.glb"))).toBe(false);
     expect(names["35"]).toBe("X-52");
     expect(names["56"]).toBe("Mask of Insanity");
