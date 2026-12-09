@@ -44,6 +44,11 @@
     "tip": [0, 1, 0],
     "width": [-1, 0, 0]
   },
+  "wpn_shield_jouster": {
+    "grip": [0, 0, 0],
+    "tip": [0, 1, 0],
+    "width": [1, 0, 0]
+  },
   "wpn_shield1": {
     "grip": [0, 0, 0],
     "tip": [0, 1, 0],
@@ -88,6 +93,11 @@
     "grip": [0, 0, 0],
     "tip": [0, 1, 0],
     "width": [1, 0, 0]
+  },
+  "wpn_weapon_lance": {
+    "grip": [0, 0, 0],
+    "tip": [1, 0, 0],
+    "width": [0, 0, 1]
   },
   "wpn_wooden_wand": {
     "grip": [-0.01, 0.02, 0],

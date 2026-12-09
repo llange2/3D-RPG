@@ -4,9 +4,10 @@ import type { Ruleset } from "../core/ruleset";
  * What a living monster lets off its body (user, 29. 11. 2026, bug_fix_88; Fantastic Islands' cold breath, `breath.ts`, was the model): flames and sparks, drops of lava, clouds of cold, drops and bubbles of acid, wisps.
  * Pure data: the table says which kind each monster of the monster table has, `Effects.aura` (`render/fx.ts`) makes the particles, `Game.auraFx` hands it the body of every monster in reach. The ids of the
  * extension (92 and up) only ever meet a view in Fantastic Islands, so one table serves both versions; what only Fantastic Islands' versions of Classic's monsters throw off is in `FANTASTIC_AURAS` (1.3.5).
- * `slimedrip`: rare green drops from the ends of the slime threads (`ACID_DRIPS`); `sparkle`: motes of light round the body like those of a portal; `tentacle`: turquoise motes at the points of `SPARKLE_POINTS`.
+ * `slimedrip`: rare green drops from the ends of the slime threads (`ACID_DRIPS`); `sparkle`: motes of light round the body like those of a portal; `tentacle`: turquoise motes at the points of `SPARKLE_POINTS`;
+ * `mist` (1.3.18): violet clouds that swirl round the points of `SPARKLE_POINTS` and golden glints that blink there (the Mana Mist's two eyes).
  */
-export type AuraKind = "lava" | "lavadrip" | "cold" | "acid" | "drip" | "bubbles" | "wisps" | "slimedrip" | "sparkle" | "tentacle" | "flame";
+export type AuraKind = "lava" | "lavadrip" | "cold" | "acid" | "drip" | "bubbles" | "wisps" | "slimedrip" | "sparkle" | "tentacle" | "flame" | "mist";
 
 /** The box of a monster's body in the world: where its feet stand, how tall it is, and how far from its middle its skin is. */
 export interface AuraBody {
@@ -51,6 +52,8 @@ export const SPARKLE_POINTS: Readonly<Record<number, readonly { x: number; y: nu
     { x: 0.17, y: 0.34, z: 0.05 }, { x: 0.25, y: 0.45, z: 0.15 }, { x: 0.29, y: 0.48, z: 0.19 }, { x: 0.385, y: 0.434, z: 0.054 }, { x: 0.447, y: 0.303, z: -0.063 },
     { x: -0.17, y: 0.34, z: 0.05 }, { x: -0.25, y: 0.45, z: 0.15 }, { x: -0.29, y: 0.48, z: 0.19 }, { x: -0.385, y: 0.434, z: 0.054 }, { x: -0.447, y: 0.303, z: -0.063 },
   ],
+  // 1.3.18, the Mana Mist's two eyes (Fantastic Islands' model is nothing but a pair of eyes, the cloud round them is made here; the origin of a static model is the middle of its mesh, so y 0 is the eyes' height)
+  48: [{ x: 0.3, y: 0, z: 0.08 }, { x: -0.3, y: 0, z: 0.08 }],
 };
 
 /** Monsters this close to the party (units) throw off particles; the others are out of sight. */
@@ -100,6 +103,8 @@ export const FANTASTIC_AURAS: Readonly<Record<number, readonly AuraKind[]>> = {
   21: [],
   23: ["sparkle"],
   26: ["flame"],
+  // (1.3.18: the Mana Mist is a pair of eyes in Fantastic Islands, the mist round them is made of violet clouds and golden glints, `mist`)
+  48: ["mist"],
   84: ["tentacle"],
 };
 

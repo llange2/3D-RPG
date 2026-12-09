@@ -135,7 +135,8 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
     },
   },
   21: { file: "new:Bilge_Wyrm", scale: 1.95 },
-  22: { file: "new:Pulse_Sentinel", scale: 1.8 },
+  // (1.3.18: a new file of 9. 12. 2026, half the size of the old one (±0.47 instead of ±0.95), so the scale doubles: 3.0 is the world size the user had set for the old file in the grip editor (1.5 × 2); that saved size is gone)
+  22: { file: "new:Pulse_Sentinel", scale: 3 },
   // (1.3.4: the Nightmarish Jellyfish replaces the Lunatic Eye; the file `Lunatic_Eye.glb` is no longer used)
   23: { file: "new:Nightmarish_Jellyfish", scale: 1.5 },
   // (the staff stands in the fist and leans out, its upper end away from the body)
@@ -206,6 +207,21 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
   59: { file: "new:Cultist", scale: 1.3 },
   86: { file: "new:Cult_Leader", scale: 1.5 },
   // (1.3.9: the Terminator (69) is Classic's static robot again; his rigged figure of 1.3.8 is gone)
+  // 1.3.18 (9. 12. 2026, `.ignore/20261209`): twelve more of Classic's monsters get new figures in Fantastic Islands (the X-52, the Venom Mantis, the Mana Mist, the Mask of Insanity, the Piranha, the Reaper, the Scorpion Folk,
+  // the Howling Idol, the Demon Shield, the Toxic Worm, the Zombie, the Siege Automaton); the Pulse Sentinel (22) got a new file. The static ones are ±0.5 wide, the rigged ones 1.9 high at scale 1; the scales start at the
+  // world size of the old models.
+  35: { file: "new:X-52", scale: 2.5 },
+  40: { file: "new:Venom_Mantis", scale: 1.4 },
+  48: { file: "new:Mana_Mist", scale: 1.8 },
+  56: { file: "new:Mask_of_Insanity", scale: 1 },
+  57: { file: "new:Piranha", scale: 2.4 },
+  60: { file: "new:Reaper", scale: 1.5 },
+  61: { file: "new:Scorpion_Folk", scale: 1.3 },
+  62: { file: "new:Howling_Idol", scale: 1.4 },
+  67: { file: "new:Demon_Shield", scale: 2.1 },
+  70: { file: "new:Toxic_Worm", scale: 2.6 },
+  80: { file: "new:Zombie", scale: 1.4 },
+  88: { file: "new:Siege_Automaton", scale: 1.8 },
 };
 
 export const USER_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>> = {
