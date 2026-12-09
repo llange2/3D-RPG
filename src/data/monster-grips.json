@@ -126,11 +126,6 @@
       "left": null,
       "lift": 0.35
     },
-    "22": {
-      "right": null,
-      "left": null,
-      "scale": 1.5
-    },
     "23": {
       "right": null,
       "left": null,
@@ -296,7 +291,7 @@
     "57": {
       "right": null,
       "left": null,
-      "lift": 0.283
+      "lift": 0.118
     },
     "58": {
       "right": null,

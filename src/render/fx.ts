@@ -767,6 +767,34 @@ export class Effects implements PropWatcher {
         }
         break;
       }
+      case "mist": {
+        // the Mana Mist (1.3.18): its model is two eyes, so the mist is made here. Round each eye (`SPARKLE_POINTS`) violet clouds are born in a ring, turn slowly about the eye and rise a little as they thin out, and golden glints
+        // flare up in the cloud and blink (drawn by their alpha like the apprentice's, so they show against a bright wall too). The reach of the cloud is the body's radius, so it grows with the monster.
+        const eyes = body.drips ?? [];
+        const reach = Math.max(0.42, body.radius * 0.9);
+        const lit = Math.min(1, Math.max(0.85, lightAt(this.scene, body.x, body.floor + body.height / 2, body.z)));
+        for (const eye of eyes) {
+          if (roll(5) && !this.smoke!.full) {
+            const a = r() * Math.PI * 2;
+            const d = reach * (0.4 + 0.6 * r());
+            const turn = (r() < 0.5 ? 1 : -1) * 0.22;
+            this.particles.push({
+              kind: "smoke", cell: Math.floor(r() * SMOKE_PUFFS), x: eye.x + Math.cos(a) * d, y: eye.y + (r() - 0.5) * reach * 1.3, z: eye.z + Math.sin(a) * d,
+              vx: -Math.sin(a) * turn + drift() * 0.4, vy: 0.04 + r() * 0.08, vz: Math.cos(a) * turn + drift() * 0.4, age: 0, life: 2.2 + r() * 1.2, size0: reach * 1, size1: reach * 2.1, peak: 0.55,
+              floor: -1e9, lands: "none", scale: 1, site: null, tint: r() < 0.3 ? [0.82, 0.45, 1] : [0.58, 0.26, 0.95], lit,
+            });
+          }
+          if (roll(9)) {
+            const a = r() * Math.PI * 2;
+            const d = reach * (0.15 + 0.85 * r());
+            this.particles.push({
+              kind: "glint", cell: r() < 0.55 ? PARTICLE_CELLS.cross_glint : PARTICLE_CELLS.soft_star, x: eye.x + Math.cos(a) * d, y: eye.y + (r() - 0.5) * reach * 1.4, z: eye.z + Math.sin(a) * d,
+              vx: drift() * 0.4, vy: 0.05 + r() * 0.12, vz: drift() * 0.4, age: 0, life: 0.8 + r() * 0.6, size0: 0.28 + r() * 0.16, size1: 0.16, peak: 1, floor: -1e9, lands: "none", scale: 1, site: null, tint: r() < 0.7 ? [1, 0.82, 0.3] : [1, 0.94, 0.62],
+            });
+          }
+        }
+        break;
+      }
       case "wisps": {
         if (roll(1.6)) add(PARTICLE_CELLS.magic_wisp, spot(0.1, 0.9, 0.8), drift(), 0.25 + r() * 0.3, drift(), 1.5 + r() * 0.8, 0.3 * size, 0.18 * size, 0.7, [0.7, 0.85, 1]);
         if (roll(0.8)) add(PARTICLE_CELLS.soft_star, spot(0.1, 1, 0.9), drift(), 0.1 + r() * 0.2, drift(), 1.2, 0.18, 0.06, 0.8, [0.75, 0.88, 1]);

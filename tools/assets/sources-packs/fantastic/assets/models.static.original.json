@@ -918,5 +918,41 @@
   "surface": -0.585,
   "fromObj": false,
   "mean": 0.431
+ },
+ "wpn_weapon_lance": {
+  "file": "models-original/wpn_weapon_lance.glb",
+  "tris": 2204,
+  "bytes": 560672,
+  "bounds": [
+   -0.9529239120483398,
+   -0.08309521610736846,
+   -0.08795378289222718,
+   0.9470920095443726,
+   0.08309521610736846,
+   0.08601115252971649
+  ],
+  "animations": [],
+  "groundTop": -0.05,
+  "surface": 0.015,
+  "fromObj": false,
+  "mean": 0.441
+ },
+ "wpn_shield_jouster": {
+  "file": "models-original/wpn_shield_jouster.glb",
+  "tris": 1936,
+  "bytes": 797888,
+  "bounds": [
+   -0.6416190905421972,
+   -0.9495187424868345,
+   -0.1700265847221017,
+   0.6416190905421972,
+   0.9504925724864006,
+   0.16125835321471096
+  ],
+  "animations": [],
+  "groundTop": -0.4,
+  "surface": 0.6575,
+  "fromObj": false,
+  "mean": 0.373
  }
 }
