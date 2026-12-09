@@ -124,7 +124,7 @@
     "21": {
       "right": null,
       "left": null,
-      "lift": 0.35
+      "lift": 0.175
     },
     "23": {
       "right": null,
@@ -200,6 +200,11 @@
         "reference": true
       },
       "left": null
+    },
+    "35": {
+      "right": null,
+      "left": null,
+      "turn": -14.66
     },
     "37": {
       "right": null,
@@ -288,16 +293,32 @@
         "size": 40
       }
     },
+    "56": {
+      "right": null,
+      "left": null,
+      "scale": 2
+    },
     "57": {
       "right": null,
       "left": null,
-      "lift": 0.118
+      "scale": 3,
+      "lift": 0.153,
+      "back": 0.63
     },
     "58": {
       "right": null,
       "left": null,
       "scale": 3,
       "back": 0.174
+    },
+    "60": {
+      "right": {
+        "item": "wpn_scythe",
+        "rotation": [-0.3113, 0.0271, -0.7183, 0.6216],
+        "position": [6.12, 25.41, -3.83],
+        "size": 57.5
+      },
+      "left": null
     },
     "63": {
       "right": {

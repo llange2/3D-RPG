@@ -18,7 +18,7 @@ describe("bug_fix_91", () => {
   const all = { ...FANTASTIC_REPLACEMENT_MODELS, ...FANTASTIC_MONSTER_MODELS };
 
   it("sizes the figures as asked (Fantastic Islands only)", () => {
-    expect(all[21]!.scale).toBeCloseTo(1.3 * 1.5, 3); // Bilge Wyrm, 50 % bigger
+    expect(all[21]!.scale).toBeCloseTo(1.3 * 1.5 * 2, 3); // Bilge Wyrm, 50 % bigger (1.3.18: the new file is half the size, so twice the scale)
     expect(all[3]!.scale).toBeCloseTo(2.2 * 0.6 * 1.1, 3); // Black Knight, 40 % smaller (1.3.5: 10 % bigger again)
     expect(all[113]!.scale).toBeCloseTo(2.34 * 0.9, 3); // Elder Treant, 10 % smaller
     expect(all[92]!.scale).toBeCloseTo(0.88 * 1.15, 3); // Frost Imp, 15 % bigger

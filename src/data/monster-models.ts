@@ -134,7 +134,8 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
       left: { rotation: [0.6645, 0.3666, -0.5996, -0.2541], position: [-8.05, 5.78, -0.44], scale: 0.24 },
     },
   },
-  21: { file: "new:Bilge_Wyrm", scale: 1.95 },
+  // (1.3.18: a new, static file of 9. 12. 2026 named `Bilge_Worm`, half the size of the old one (±0.5 instead of ±1), so the scale doubles: 3.9 keeps the world size of the old file at 1.95; `Bilge_Wyrm.glb` is no longer used)
+  21: { file: "new:Bilge_Worm", scale: 3.9 },
   // (1.3.18: a new file of 9. 12. 2026, half the size of the old one (±0.47 instead of ±0.95), so the scale doubles: 3.0 is the world size the user had set for the old file in the grip editor (1.5 × 2); that saved size is gone)
   22: { file: "new:Pulse_Sentinel", scale: 3 },
   // (1.3.4: the Nightmarish Jellyfish replaces the Lunatic Eye; the file `Lunatic_Eye.glb` is no longer used)
@@ -222,6 +223,10 @@ export const FANTASTIC_REPLACEMENT_MODELS: Readonly<Record<number, UserMonsterMo
   70: { file: "new:Toxic_Worm", scale: 2.6 },
   80: { file: "new:Zombie", scale: 1.4 },
   88: { file: "new:Siege_Automaton", scale: 1.8 },
+  // (1.3.18, the second batch of 9. 12. 2026: the Wizard (79) is a rigged figure with the clips Running, Walking, Alert, Dead and `mage_soell_cast_7`, which the renderer knows; the Champion Jouster (89, Classic: the Top Jouster)
+  // is a rigged figure too. His table scale is 1 although `SIZE_FACTOR` of the renderer makes it 1.7 for him (a factor made for Classic's static model whose registry says 1): the grip editor's saved size of 1.6 is what is drawn)
+  79: { file: "new:Wizard", scale: 1.3 },
+  89: { file: "new:Champion_Jouster", scale: 1 },
 };
 
 export const USER_MONSTER_MODELS: Readonly<Record<number, UserMonsterModel>> = {
