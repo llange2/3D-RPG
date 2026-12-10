@@ -72,6 +72,12 @@ async function main(): Promise<void> {
     }, 250);
   }
 
+  // what the picture scripts of `tools/dev/check-fx140.ts` need to pick a point of a model and set markers (the game itself does neither)
+  if (import.meta.env.DEV) {
+    await import("@babylonjs/core/Culling/ray");
+    const [{ MeshBuilder }, { StandardMaterial }, { Color3 }] = await Promise.all([import("@babylonjs/core/Meshes/meshBuilder"), import("@babylonjs/core/Materials/standardMaterial"), import("@babylonjs/core/Maths/math.color")]);
+    (window as unknown as { __bjs: unknown }).__bjs = { MeshBuilder, StandardMaterial, Color3 };
+  }
   // hooks for automated checks (tests, benchmark, screenshots)
   (window as unknown as { __game: unknown }).__game = {
     game,

@@ -89,6 +89,8 @@ const DIRT_TILE = "gndx_dirt";
  */
 const TILE_BOTTOM_BY_MODEL: Readonly<Record<string, number>> = { blk_fortress_floor: -0.006, blk_city_floor: -0.014 };
 const TILE_BASE_LIFT = 0.004;
+/** The share of the relief of a 3D floor tile (from its face to its highest point) that the feet of a monster stand on (`standLift`). */
+const STAND_SHARE = 0.6;
 /** The prop owner of the loot on the floor (`Game.lootOwner`): it stands on the same floor. */
 const LOOT_OWNER = "loot";
 /** The props of the interior view that are not carried by the floor: the floor, ceiling and walls themselves. */
@@ -671,6 +673,24 @@ export class InteriorView {
   /** How high the floor of the shown map stands over the flat quad: the persons of a town stand on it (the monsters of a castle keep their 3 cm). */
   get floorLift(): number {
     return this.rise;
+  }
+
+  /**
+   * How high a monster of Fantastic Islands stands over the flat floor quad (1.4.0, the user: the Fire Lizard stood in the 3D floor of a dungeon): the 3D floor's face lies a hair over the quad and the
+   * relief of its stones (the cave's lumps of dirt most of all) reaches higher, so the feet go to the face plus a share of the relief. 0 on the flat floor, where the quad is the floor.
+   * The grip editor's lift is relative to this, as it is to the 3D ground of the overworld (`groundPropLift`).
+   */
+  get standLift(): number {
+    const map = this.map;
+    if (!map || !hasGroundModels(this.environment)) return 0;
+    const model = floorModelOfTexture(map.theme.floor)?.model;
+    if (!model || !this.props.has(model)) return 0;
+    const fit = this.tileFit(model);
+    if (!fit) return 0;
+    const origin = this.tileOrigin(model, fit, 0);
+    const face = origin + fit.face * fit.scale[1];
+    const top = origin + fit.top * fit.scale[1];
+    return face + Math.max(0, top - face) * STAND_SHARE;
   }
 
   /**

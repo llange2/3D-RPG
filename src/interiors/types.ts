@@ -240,8 +240,8 @@ export interface LightLine {
 
 /** Where everything stands in the debug showcase (`interiors/showcase.ts`). Cells are grid cells. */
 export interface ShowcaseLayout {
-  /** Every monster of the table (`defId`), twice: standing (`attack` false, the Alert clip) and attacking (`attack` true, the attack clip in a loop). */
-  monsters: { defId: number; x: number; y: number; attack: boolean }[];
+  /** Every monster of the table (`defId`), once, in its Alert clip; it attacks (the attack clip and the effects of the game) while the party stands on the cell south of it (1.4.0). */
+  monsters: { defId: number; x: number; y: number }[];
   /** Every person (`persona`, the item number of the old game). */
   personas: { persona: number; x: number; y: number }[];
   /** The old items that have a model (shown as decoration, `item`), and the models of the interior view that no item stands for. */
