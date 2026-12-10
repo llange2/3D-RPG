@@ -15,6 +15,7 @@ import "@babylonjs/loaders/glTF";
 import { ATTACK_NAMES, BOW_MODEL, BOW_MONSTERS, SCYTHE_MODEL, SCYTHE_MONSTERS, STICK_MODEL, STICK_MONSTERS, equipmentModel } from "../data/equipment";
 import { MONSTERS } from "../data/tables";
 import type { BreathMouth } from "./breath";
+import type { JointName, Spot } from "./monsterEmitters";
 import { ACID_DRIPS, LAVA_DRIPS, SPARKLE_POINTS, type AuraBody } from "./monsterFx";
 import { activePackId } from "../assets/pack";
 import { savedBack, savedGrip, savedLift, savedScale, savedTurn, type GripSlot } from "../data/monster-grips";
@@ -185,6 +186,25 @@ interface View {
   box?: { feet: number; height: number; radius: number };
   /** The hand joint that throws glints of magic (`HAND_GLINTS`), looked up once: undefined = not yet, null = this model has none. */
   glintJoint?: TransformNode | null;
+  /** The height of the floor the game put the monster on (the `y` it was added with), before its own lift and bob: the fire and the clouds at its feet stand on it, whatever the body does. */
+  ground: number;
+  /** The joints of the skeleton the monster's effects hang on (`spotWorld`), looked up once by their short name (null: the model has no such joint). */
+  joints?: Map<string, TransformNode | null>;
+  /** A lunge in progress (`lunge`): seconds so far, the sideways shape and how much of the way to the party it covers. */
+  lunge?: { t: number; seconds: number; reach: number; spins: number; gap: number; hold: number; applied: { x: number; y: number; z: number; yaw: number } };
+}
+
+const smoothStep = (x: number): number => {
+  const t = Math.min(1, Math.max(0, x));
+  return t * t * (3 - 2 * t);
+};
+
+/** The way out and back of a lunge: 0 at the start and at the end, 1 over the middle `hold` of the time, smooth in between. */
+export function lungeShape(u: number, hold: number): number {
+  const out = (1 - hold) / 2;
+  if (u < out) return smoothStep(u / out);
+  if (u > 1 - out) return smoothStep((1 - u) / out);
+  return 1;
 }
 
 /** The people whose hand throws glints of magic, by model number, with the joint (1.3.17, Fantastic Islands: the apprentice, number 50, casts a spell; `MonsterRenderer.handGlints`). */
@@ -404,7 +424,10 @@ export class MonsterRenderer {
           ? hover - ((info.bounds[1] + info.bounds[4]) / 2) * scale
           : -info.bounds[1] * scale - sunk;
     // (the editor's lift is relative to the floor the game chose for `y`: the plateau of the 3D ground, the water's surface, the flat ground)
-    holder.position.set(x, y + lift + monsterLift(defId, scale), z);
+    // (the debug showcase has no water, and the grip editor's picture of a water monster puts its body down by `WATER_HEIGHT` with the water's surface at the floor: so does the showcase, 1.4.0, the Bilge Wyrm and the Piranha floated 0.7 higher;
+    // the Abyss Kraken has its own line)
+    const showcaseWater = this.showcase && showcaseLine === undefined && MONSTERS[defId]?.terrain === "water" && activePackId() === "fantastic" ? WATER_HEIGHT : 0;
+    holder.position.set(x, y + lift + monsterLift(defId, scale) + showcaseWater, z);
     const view: View = {
       uid,
       defId,
@@ -430,6 +453,7 @@ export class MonsterRenderer {
       phased: false,
       slide: null,
       aim: null,
+      ground: y,
     };
     if (view.fade) this.setVisibility(view, 0);
     this.views.set(uid, view);
@@ -538,27 +562,57 @@ export class MonsterRenderer {
    * the model's own (forward and up from its origin, in model units) turned with the holder and scaled with it, so it follows the bobbing and the turning. A monster that is dying or in another
    * dimension has no breath.
    */
-  breathers(table: Readonly<Record<number, BreathMouth>>, only?: string): { uid: string; defId: number; at: { x: number; y: number; z: number }; dir: { x: number; z: number }; size: number }[] {
-    const out: { uid: string; defId: number; at: { x: number; y: number; z: number }; dir: { x: number; z: number }; size: number }[] = [];
+  breathers(table: Readonly<Record<number, BreathMouth>>, only?: string): { uid: string; defId: number; at: { x: number; y: number; z: number }; dir: { x: number; z: number }; size: number; peak?: number }[] {
+    const out: { uid: string; defId: number; at: { x: number; y: number; z: number }; dir: { x: number; z: number }; size: number; peak?: number }[] = [];
     for (const [uid, v] of this.views) {
       if (only !== undefined && uid !== only) continue;
       const mouth = table[v.defId];
       if (!mouth || v.dying !== null || v.phased) continue;
-      const turn = v.holder.rotation.y;
-      const sin = Math.sin(turn);
-      const cos = Math.cos(turn);
-      const scale = v.holder.scaling.x;
-      // (model +z is the way the monster faces, model +x lies to its side: the two axes turned with the holder)
-      const side = mouth.x ?? 0;
-      out.push({
-        uid,
-        defId: v.defId,
-        at: { x: v.holder.position.x + (mouth.z * sin + side * cos) * scale, y: v.holder.position.y + mouth.y * scale, z: v.holder.position.z + (mouth.z * cos - side * sin) * scale },
-        dir: { x: sin, z: cos },
-        size: mouth.size * scale,
-      });
+      // (model +z is the way the monster faces, model +x lies to its side: the two axes turned with the holder; a mouth of a monster with a skeleton hangs on a joint, `spotWorld`)
+      const at = this.spotWorld(uid, { ...(mouth.joint ? { joint: mouth.joint } : {}), x: mouth.x ?? 0, y: mouth.y, z: mouth.z });
+      if (!at) continue;
+      out.push({ uid, defId: v.defId, at, dir: { x: Math.sin(v.holder.rotation.y), z: Math.cos(v.holder.rotation.y) }, size: mouth.size * v.holder.scaling.x, ...(mouth.peak !== undefined ? { peak: mouth.peak } : {}) });
     }
     return out;
+  }
+
+  /** The names a joint of the effects goes by in the skeletons of the models (the user's Mixamo rigs, the old ones). */
+  private static readonly JOINTS: Readonly<Record<JointName, readonly string[]>> = {
+    head: ["mixamorig:Head", "Head"],
+    rhand: ["mixamorig:RightHand", "RightHand"],
+    lhand: ["mixamorig:LeftHand", "LeftHand"],
+    chest: ["mixamorig:Spine2", "Spine2", "mixamorig:Spine1", "Spine1"],
+    hips: ["mixamorig:Hips", "Hips"],
+  };
+
+  /**
+   * A point of a monster in the world now (`Spot`, `render/monsterEmitters.ts`): the offset in model units (`x` to its side, `y` up, `z` forward) turned with the holder and scaled with it, counted from the model's origin or
+   * from a joint of its skeleton (which the clip moves). Null when the monster has no view, or no such joint.
+   */
+  spotWorld(uid: string, spot: Spot): { x: number; y: number; z: number } | null {
+    const v = this.views.get(uid);
+    if (!v) return null;
+    let base = v.holder.position;
+    if (spot.joint) {
+      const joints = (v.joints ??= new Map());
+      let joint = joints.get(spot.joint);
+      if (joint === undefined) {
+        joint = null;
+        for (const name of MonsterRenderer.JOINTS[spot.joint]) {
+          joint = (v.holder.getDescendants(false, (n) => n.name === `${v.uid}:${name}`)[0] as TransformNode | undefined) ?? null;
+          if (joint) break;
+        }
+        joints.set(spot.joint, joint);
+      }
+      if (!joint) return null;
+      base = joint.getAbsolutePosition();
+    }
+    const sin = Math.sin(v.holder.rotation.y);
+    const cos = Math.cos(v.holder.rotation.y);
+    const s = v.holder.scaling.x;
+    const side = spot.x ?? 0;
+    const fwd = spot.z ?? 0;
+    return { x: base.x + (fwd * sin + side * cos) * s, y: base.y + (spot.y ?? 0) * s, z: base.z + (fwd * cos - side * sin) * s };
   }
 
   /**
@@ -579,7 +633,7 @@ export class MonsterRenderer {
       const cos = Math.cos(turn);
       const scale = v.holder.scaling.x;
       const drips = (ACID_DRIPS[v.defId] ?? LAVA_DRIPS[v.defId] ?? SPARKLE_POINTS[v.defId])?.map((p) => ({ x: v.holder.position.x + (p.z * sin + p.x * cos) * scale, y: v.holder.position.y + p.y * scale, z: v.holder.position.z + (p.z * cos - p.x * sin) * scale }));
-      out.push({ uid, defId: v.defId, x: v.holder.position.x, z: v.holder.position.z, floor: v.holder.position.y + box.feet, height: box.height, radius: box.radius, ...(drips ? { drips } : {}) });
+      out.push({ uid, defId: v.defId, x: v.holder.position.x, z: v.holder.position.z, floor: v.holder.position.y + box.feet, ground: v.ground, height: box.height, radius: box.radius, ...(drips ? { drips } : {}) });
     }
     return out;
   }
@@ -677,6 +731,28 @@ export class MonsterRenderer {
   }
 
   /**
+   * A quick lunge at the party and back (1.4.0; the static models have no attack clip, so this is their attack): the monster runs out to `reach` of the way that is left between it and the party once
+   * `gap` is kept, stays there for the share `hold` of the time (turning `spins` whole turns about its own axis, if it is told to), and runs back to its cell. `seconds` is the whole of it: it must not last
+   * longer than the clips of the other monsters (`attack`, 1.1 s), or the turn of the monsters would wait for it.
+   */
+  lunge(uid: string, seconds: number, reach: number, gap: number, spins = 0, hold = 0.2): void {
+    const v = this.views.get(uid);
+    if (!v || v.dying !== null || v.phased) return;
+    // (a lunge that is still going on is ended where it is: the next one starts from the cell)
+    if (v.lunge) {
+      v.holder.position.x -= v.lunge.applied.x;
+      v.holder.position.z -= v.lunge.applied.z;
+    }
+    v.lunge = { t: 0, seconds, reach, spins, gap, hold, applied: { x: 0, y: 0, z: 0, yaw: 0 } };
+  }
+
+  /** How long the lunge of this monster has been going on, as a share of its time (0 to 1; 0 when there is none): the effects that belong to its highest point (the cloud of the Mask of Insanity) ask. */
+  lungeAt(uid: string): number {
+    const lg = this.views.get(uid)?.lunge;
+    return lg ? lg.t / lg.seconds : 0;
+  }
+
+  /**
    * The attack clip over and over (the debug showcase shows every monster once standing and once attacking): nothing ends it, so the monster never goes back to its idle clip.
    * A model without an attack clip (the static ones) keeps bobbing on its spot.
    */
@@ -758,6 +834,14 @@ export class MonsterRenderer {
   update(dt: number, camX: number, camZ: number): void {
     this.time += dt;
     for (const v of this.views.values()) {
+      // (a lunge in progress is taken off first: the position below is the cell's own, the lunge is put on again at the end)
+      const lg = v.lunge;
+      if (lg) {
+        v.holder.position.x -= lg.applied.x;
+        v.holder.position.y -= lg.applied.y;
+        v.holder.position.z -= lg.applied.z;
+        lg.applied = { x: 0, y: 0, z: 0, yaw: 0 };
+      }
       if (v.fade) {
         v.fade.t += dt;
         const done = v.fade.t >= v.fade.seconds;
@@ -811,6 +895,21 @@ export class MonsterRenderer {
         const rest = v.attackTurn - v.turned;
         v.turned += Math.sign(rest) * Math.min(Math.abs(rest), ATTACK_TURN_SPEED * dt);
         v.holder.rotation.y = Math.atan2(dx, dz) + v.turned + monsterTurn(v.defId);
+      }
+      if (lg && v.lunge === lg) {
+        lg.t += dt;
+        const u = Math.min(1, lg.t / lg.seconds);
+        const dx = camX - v.holder.position.x;
+        const dz = camZ - v.holder.position.z;
+        const d = Math.hypot(dx, dz) || 1;
+        // (the way to the party that is left once the gap is kept, run out and back: `lungeShape`)
+        const way = Math.max(0, d - lg.gap) * lg.reach * lungeShape(u, lg.hold);
+        lg.applied = { x: (dx / d) * way, y: 0, z: (dz / d) * way, yaw: 0 };
+        v.holder.position.x += lg.applied.x;
+        v.holder.position.z += lg.applied.z;
+        // (whole turns about its own axis in the middle of the lunge, so that it ends the way it began)
+        if (lg.spins > 0) v.holder.rotation.y += Math.PI * 2 * lg.spins * smoothStep((u - (1 - lg.hold) / 2 + 0.02) / (lg.hold - 0.04));
+        if (u >= 1) v.lunge = undefined;
       }
     }
   }

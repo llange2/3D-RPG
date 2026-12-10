@@ -132,8 +132,8 @@ describe("the same seed, the same world", () => {
     for (const ruleset of ["classic", "fantastic"] as const) {
       const world = new World("monster12-show", "small", "default", ruleset);
       const map = generateInterior(world, world.poiById(SHOWCASE_ID)!);
-      // (every monster twice since 1.3.2: standing and attacking)
-      for (const attack of [false, true]) expect(map.showcase!.monsters.filter((m) => m.attack === attack).map((m) => m.defId).sort((a, b) => a - b)).toEqual([...monsterIdsOf(ruleset)]);
+      // (every monster once since 1.4.0: it stands in its Alert clip and attacks while the party stands in front of it)
+      expect(map.showcase!.monsters.map((m) => m.defId).sort((a, b) => a - b)).toEqual([...monsterIdsOf(ruleset)]);
     }
   });
 });

@@ -271,6 +271,33 @@ interface Particle {
   mirror?: boolean;
 }
 
+/** What `Effects.spawn` takes: one particle of a monster's effect, with its place, its motion and its look (see there). */
+export interface SpawnSpec {
+  kind: "puff" | "smoke" | "glint" | "flame";
+  /** The cell of the particle sheet (`PARTICLE_CELLS`); for smoke the cell of the smoke sheet (random when not given). */
+  cell?: number;
+  x: number;
+  y: number;
+  z: number;
+  vx?: number;
+  vy?: number;
+  vz?: number;
+  life: number;
+  /** World units across at the start and at the end (the end is the start when not given); for a flame its height. */
+  size0: number;
+  size1?: number;
+  /** Peak brightness (alpha for smoke and glints), 1 when not given. */
+  peak?: number;
+  tint?: readonly [number, number, number];
+  /** Seconds to wait before it starts. */
+  delay?: number;
+  /** Smoke only: the least share of the light of the place it takes (0.6 when not given: a cloud shows in a dark hall too). */
+  minLight?: number;
+  fall?: number;
+  floor?: number;
+  phase?: number;
+}
+
 /** Drops of blood are 40 % smaller than they were up to 1.3.16 (the user, both versions). */
 export const BLOOD_SIZE = 0.6;
 
@@ -633,7 +660,7 @@ export class Effects implements PropWatcher {
    * A cloud of white cold breath in front of a monster's mouth (`render/breath.ts`): a few puffs leave `at` in the direction `dir` (a horizontal unit vector), slow down, rise a little and swell while
    * they thin out. `size` is the width of the cloud (a wolf's is 1). The puffs are as bright as the place lets them be, at least `TOXIC_MIN_LIGHT`, so that they show in a dark cave too.
    */
-  breath(at: { x: number; y: number; z: number }, dir: { x: number; z: number }, size: number, tint: readonly [number, number, number] = BREATH_WHITE): void {
+  breath(at: { x: number; y: number; z: number }, dir: { x: number; z: number }, size: number, tint: readonly [number, number, number] = BREATH_WHITE, peak = 0.65): void {
     if (this.level === "off") return;
     this.ensure();
     const r = this.random;
@@ -645,9 +672,38 @@ export class Effects implements PropWatcher {
         kind: "smoke", cell: Math.floor(r() * SMOKE_PUFFS), x: at.x + (r() - 0.5) * 0.1 * size, y: at.y + (r() - 0.5) * 0.1 * size, z: at.z + (r() - 0.5) * 0.1 * size,
         vx: dir.x * speed + (r() - 0.5) * 0.2, vy: 0.12 + r() * 0.2, vz: dir.z * speed + (r() - 0.5) * 0.2,
         // (a negative age is a wait: the puffs leave one after the other, so the cloud has a length)
-        age: -i * 0.1, life: 1.5 + r() * 0.5, size0: 0.12 * size, size1: (0.4 + r() * 0.25) * size, peak: 0.65, floor: -1e9, lands: "none", scale: 1, site: null, tint, lit,
+        age: -i * 0.1, life: 1.5 + r() * 0.5, size0: 0.12 * size, size1: (0.4 + r() * 0.25) * size, peak, floor: -1e9, lands: "none", scale: 1, site: null, tint, lit,
       });
     }
+  }
+
+  /**
+   * One particle of a monster's effect (`render/monsterEffects.ts`, 1.4.0): the caller says where it starts, how it moves and what it looks like. `puff` is added to the picture (light, fire, magic: it cannot be dark),
+   * `smoke` and `glint` are drawn by their alpha, so they can be black (a black cloud, dark sparks that blink); `flame` is a tongue of the flame flipbook (Fantastic Islands' pack only). `delay` (seconds) lets it
+   * wait where it is and start later (the puffs of one cloud leave one after the other). `fall` is the share of gravity a drop falls with and ends at `floor`.
+   */
+  spawn(p: SpawnSpec): void {
+    if (this.level === "off" || this.particles.length >= MAX_PARTICLES) return;
+    if (p.kind === "flame" && !this.flames && this.ready) return;
+    this.ensure();
+    if (p.kind === "flame" && !this.flames) return;
+    const r = this.random;
+    const lit = p.kind === "smoke" ? Math.min(1, Math.max(p.minLight ?? 0.6, lightAt(this.scene, p.x, p.y, p.z))) : undefined;
+    this.particles.push({
+      kind: p.kind, cell: p.kind === "smoke" ? (p.cell ?? Math.floor(r() * SMOKE_PUFFS)) : (p.cell ?? PARTICLE_CELLS.soft_star), x: p.x, y: p.y, z: p.z, vx: p.vx ?? 0, vy: p.vy ?? 0, vz: p.vz ?? 0,
+      age: -(p.delay ?? 0), life: p.life, size0: p.size0, size1: p.size1 ?? p.size0, peak: p.peak ?? 1, floor: p.floor ?? -1e9, lands: "none", scale: 1, site: null, ...(p.tint ? { tint: p.tint } : {}), ...(lit !== undefined ? { lit } : {}),
+      ...(p.fall !== undefined ? { fall: p.fall } : {}), ...(p.kind === "flame" ? { phase: p.phase ?? r(), mirror: r() < 0.5 } : {}),
+    });
+  }
+
+  /** Whether the effects are shown at all (a level of "off" draws nothing: the monsters' own effects need not even be worked out). */
+  get shown(): boolean {
+    return this.level !== "off";
+  }
+
+  /** The random numbers of the effects (seeded in the tests), for the effects of monsters that roll their own dice. */
+  get rand(): () => number {
+    return this.random;
   }
 
   /**

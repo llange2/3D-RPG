@@ -103,6 +103,6 @@ describe("release 1.3.18", () => {
   });
 
   it("has an installer version of 1.3.18 or later", () => {
-    expect(json<{ version: string }>("installer", "package.json").version).toMatch(/^1\.3\.(1[8-9]|[2-9][0-9])$/);
+    expect(json<{ version: string }>("installer", "package.json").version).toMatch(/^(1\.3\.(1[8-9]|[2-9][0-9])|1\.([4-9]|[1-9][0-9])\.[0-9]+)$/);
   });
 });

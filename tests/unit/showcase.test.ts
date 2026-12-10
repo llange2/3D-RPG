@@ -22,7 +22,7 @@ const ascending = (a: number, b: number): number => a - b;
 const floorAt = (x: number, y: number): boolean => map.cells[y * map.width + x] === CELL.FLOOR;
 
 /**
- * The debug showcase (Esc > Debug > Teleport to Level, first entry): an entrance hall with portals to the objects, the monsters (ten at a time, each twice) and the people, none of
+ * The debug showcase (Esc > Debug > Teleport to Level, first entry): an entrance hall with portals to the objects, the monsters (ten at a time, each once) and the people, none of
  * it with a function. THE RULE (CLAUDE.md): whatever is new in the game is there. These tests fail when something is not.
  */
 describe("the debug showcase", () => {
@@ -32,10 +32,11 @@ describe("the debug showcase", () => {
     expect(map.theme.open).toBe(false);
   });
 
-  it("shows every monster of the table twice (standing and attacking) and every person, each on a floor cell of its own", () => {
+  it("shows every monster of the table once (it attacks while the party stands in front of it, 1.4.0) and every person, each on a floor cell of its own", () => {
     const ids = Object.keys(MONSTERS).map(Number).sort(ascending);
-    expect(showcase.monsters.filter((m) => !m.attack).map((m) => m.defId).sort(ascending)).toEqual(ids);
-    expect(showcase.monsters.filter((m) => m.attack).map((m) => m.defId).sort(ascending)).toEqual(ids);
+    expect(showcase.monsters.map((m) => m.defId).sort(ascending)).toEqual(ids);
+    // the cell in front of a monster (south of it) is free, so that the party can stand there
+    for (const m of showcase.monsters) expect(floorAt(m.x, m.y + 1), `in front of ${m.defId}`).toBe(true);
     expect(showcase.personas.map((p) => p.persona).sort(ascending)).toEqual(Object.keys(PERSONAS).map(Number).sort(ascending));
     const things = [...showcase.monsters, ...showcase.personas, ...showcase.items, ...showcase.extras, ...showcase.portals, ...showcase.notes];
     const cells = things.map((c) => `${c.x},${c.y}`);
@@ -119,21 +120,20 @@ describe("the debug showcase", () => {
       const order = showcaseMonsterOrder();
       const names = order.map((id) => MONSTERS[id]!.name);
       expect([...names].sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1))).toEqual(names);
-      // portal 3 holds the first ten: they are in its note, and stand in the room that portal leads to, once in each row
+      // portal 3 holds the first ten: they are in its note, and stand in the room that portal leads to
       const first = order.slice(0, MONSTERS_PER_ROOM);
       const note = showcaseLabelAt(showcase, inHall[2]!.x, 3)!;
       for (const id of first) expect(note, MONSTERS[id]!.name).toContain(MONSTERS[id]!.name);
       const [target] = [inHall[2]!];
       const here = showcase.monsters.filter((m) => m.y > target.ty - 9 && m.y <= target.ty);
-      expect(here.filter((m) => !m.attack).map((m) => m.defId)).toEqual(first);
-      expect(here.filter((m) => m.attack).map((m) => m.defId)).toEqual(first);
+      expect(here.map((m) => m.defId)).toEqual(first);
       expect(showcaseLabelAt(showcase, inHall.at(-1)!.x, 3)).toMatch(/People/);
     });
 
     it("hold ten monsters per room in a version of Fantastic Islands too, with the names of that version sorted", () => {
       const all = generateShowcase("fantastic").showcase!;
       const ids = monsterIdsOf("fantastic");
-      expect(all.monsters.filter((m) => !m.attack).map((m) => m.defId).sort(ascending)).toEqual([...ids].sort(ascending));
+      expect(all.monsters.map((m) => m.defId).sort(ascending)).toEqual([...ids].sort(ascending));
       expect(all.portals.filter((p) => p.y === 2)).toHaveLength(Math.ceil(ids.length / MONSTERS_PER_ROOM) + 3);
     });
   });

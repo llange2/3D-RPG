@@ -13,7 +13,7 @@ import type { InteriorMap, ShowcaseLayout } from "./types";
 /**
  * The debug showcase (Esc > Debug > Teleport to Level, the first entry): an entrance hall with portals (1.3.2; before, one hall held everything and lines of light and a torch lit it).
  * Portal 1, the leftmost, leads to the equipment the monsters hold (1.3.5: weapons and shields), portal 2 to the objects, the next ones to the monsters ten at a time in the order of their names
- * (each of them twice: standing, and attacking in a loop), the last to the people. The cell in front of every portal names what lies behind it (the line at the bottom left). Everything stands on a cell of its own, none of it with a function.
+ * (each of them once: standing, and attacking while the party stands in front of it, 1.4.0), the last to the people. The cell in front of every portal names what lies behind it (the line at the bottom left). Everything stands on a cell of its own, none of it with a function.
  *
  * THE RULE: everything that is new in the game is shown here. A new monster is a row of the monster table and a new person a row of `PERSONAS`; a new old
  * item is a row of `item-models.json` with a model; they come in by themselves (`tests/unit/showcase.test.ts` checks it). A model that no item stands for
@@ -110,7 +110,9 @@ export function showcaseLabelAt(layout: ShowcaseLayout, x: number, y: number): s
   const note = layout.notes.find(here);
   if (note) return note.text;
   const monster = layout.monsters.find(here);
-  if (monster) return `Monster ${monster.defId}: ${MONSTERS[monster.defId]?.name ?? "?"} (${monster.attack ? "attacking" : "standing"})`;
+  if (monster) return `Monster ${monster.defId}: ${MONSTERS[monster.defId]?.name ?? "?"}`;
+  const facing = layout.monsters.find((m) => m.x === x && m.y + 1 === y);
+  if (facing) return `Monster ${facing.defId}: ${MONSTERS[facing.defId]?.name ?? "?"} (attacks while the party stands here)`;
   const persona = layout.personas.find(here);
   if (persona) return `Person ${persona.persona}: ${personaName(persona.persona)}`;
   const item = layout.items.find(here);
@@ -120,7 +122,7 @@ export function showcaseLabelAt(layout: ShowcaseLayout, x: number, y: number): s
   return null;
 }
 
-/** How many monsters a room holds (each of them twice: standing in the first row, attacking in the second). */
+/** How many monsters a room holds (one row; a monster stands in its Alert clip and attacks while the party stands on the cell in front of it). */
 export const MONSTERS_PER_ROOM = 10;
 
 /** The monsters of a version in the order of the rooms: by the name the version shows (`MONSTERS[id].name`), ties by number. */
@@ -187,12 +189,10 @@ export function generateShowcase(ruleset: Ruleset = "classic"): InteriorMap {
   groups.forEach((ids, g) => {
     const names = ids.map((id) => MONSTERS[id]!.name).join(", ");
     room(g + 2, PITCH * MONSTERS_PER_ROOM + 1, `Portal ${g + 3}: Monsters ${g + 1} of ${groups.length}: ${names}`, (y0) => {
-      // the monsters of the room stand in the first row (the Alert clip), the same ones in the second row four cells behind it (the attack clip); the party walks between them
-      ids.forEach((defId, i) => {
-        layout.monsters.push({ defId, x: 2 + PITCH * i, y: y0 + 1, attack: false });
-        layout.monsters.push({ defId, x: 2 + PITCH * i, y: y0 + 5, attack: true });
-      });
-      return y0 + 8;
+      // the monsters of the room stand in one row (the Alert clip, 1.4.0: one view each, for the sake of the frame rate); the party walks along the row of cells in front of them, and the monster in front of which
+      // it stands attacks as it does in the game, with all its effects
+      ids.forEach((defId, i) => layout.monsters.push({ defId, x: 2 + PITCH * i, y: y0 + 1 }));
+      return y0 + 4;
     });
   });
   room(groups.length + 2, roomWidth - 2, `Portal ${groups.length + 3}: People`, (y0) => {

@@ -15,6 +15,7 @@ import { AudioManager } from "../audio/audio";
 import { LAYER, Rng, rngFor, seedFromString } from "../core/rng";
 import { parseRuleset } from "../core/ruleset";
 import { ATTACK_CLOUDS, BREATH_EVERY, breathMouths } from "../render/breath";
+import { MonsterEffects } from "../render/monsterEffects";
 import { AURA_REACH, auraKinds } from "../render/monsterFx";
 import { FANTASTIC_GEN_VERSION, GEN_VERSION } from "../core/version";
 import { OVERWORLD_THEMES } from "../data/overworld-themes";
@@ -164,6 +165,8 @@ const ATTACK_SOUND: Record<string, number> = { acid: 9025, fire: 9027, ice: 9026
 const POISON_WISP_EVERY = 0.15;
 /** Cold breath is made for monsters this close to the party (units); the others are out of sight. */
 const BREATH_REACH = 40;
+/** Seconds between two blows of a showcase monster while the party stands in front of it (1.4.0): the clip of 1.1 s and a moment of rest. */
+const SHOWCASE_SWING = 2.2;
 /**
  * How a spell that hits several monsters is drawn: Cold Ray lines of light, Summon Snakes a coil of snakes at each monster, Fireball one bolt that bursts on the neighbours (bug_fix_79); Moon Ray and Sun Ray
  * a thick ray instead of a projectile, Deadly Swarm a swarm of insects round the first monsters of the line (bug_fix_81).
@@ -396,6 +399,8 @@ export class Game {
   /** `performance.now()` until which a volley is in the air; the party does not shoot or cast in the meantime. */
   private volleyUntil = 0;
   private monsters!: MonsterRenderer;
+  /** What the monsters of Fantastic Islands let off their bodies and do when they strike (1.4.0, `render/monsterEffects.ts`). */
+  private monsterFx!: MonsterEffects;
   private chunks: ChunkManager | null = null;
   private interiorView!: InteriorView;
   private campaignView!: CampaignView;
@@ -509,6 +514,7 @@ export class Game {
     setUltraGround(true);
     this.staticInfo = staticInfo;
     this.monsters = new MonsterRenderer(this.r.scene, monsterInfo, staticInfo);
+    this.monsterFx = new MonsterEffects(this.monsters, this.effects, () => this.r.camera.globalPosition, () => activePackId() === "fantastic");
     this.interiorView = new InteriorView(this.r, this.textures, this.props, staticInfo);
     this.interiorView.setEnvironment(this.settings.environment);
     // 1.3.14: in Fantastic Islands the 3D pieces of a generated place reach as far as one sees (no change to the flat picture in the distance); the version is fixed until the game reloads
@@ -1180,6 +1186,7 @@ export class Game {
   /** The old scene is gone: shots in the air vanish and effects that were still waiting for them are dropped. */
   private sceneChanged(): void {
     this.fxEpoch++;
+    this.monsterFx.clear();
     this.fallen.clear();
     this.stormGroups.clear();
     this.viewed.clear();
@@ -1195,6 +1202,8 @@ export class Game {
     if (this.mode === "overworld" && def.terrain === "water") p.y = -0.7;
     // on the 3D ground the plateau of the tile lies above the plane: a land monster stands on it, not in it (Wild Fungus sank while it bobbed)
     else if (this.mode === "overworld") p.y += groundPropLift();
+    // (1.4.0, Fantastic Islands: on the 3D floor of a place the feet stand on the tiles and not in them)
+    else if (this.mode === "interior" && !this.interior?.campaign && activePackId() === "fantastic") p.y += this.interiorView.standLift;
     return p;
   }
 
@@ -1295,16 +1304,16 @@ export class Game {
     const showcase = this.interior?.map.showcase;
     if (!showcase) return;
     this.monsters.showcase = true;
+    this.showcaseFronts.clear();
     for (const m of showcase.monsters) {
       if (!this.monsters.knows(m.defId)) continue;
       const p = this.worldPos(m.x, m.y);
-      // (every monster stands twice: in the Alert clip, and attacking in a loop once its view is built)
-      const uid = `showcase:m${m.defId}${m.attack ? ":attack" : ""}`;
-      void this.monsters.add(uid, m.defId, p.x, p.y, p.z).then(() => {
-        if (m.attack) this.monsters.loopAttack(uid);
-        // (a monster that snorts a cloud when it strikes does it with every swing of the loop, `breathFx`)
-        if (m.attack && ATTACK_CLOUDS[m.defId]) this.cloudLoops.set(uid, 0.6);
-      });
+      // (1.4.0: every monster stands once, in the Alert clip; it strikes as it does in the fight while the party stands on the cell south of it, `showcaseStrikes`. The floor of the showcase is the dungeon's
+      // 3D floor; the water monsters stand as they do in the grip editor, `MonsterRenderer.showcase`)
+      const uid = `showcase:m${m.defId}`;
+      const lift = this.mode === "interior" && activePackId() === "fantastic" ? this.interiorView.standLift : 0;
+      void this.monsters.add(uid, m.defId, p.x, p.y + lift, p.z);
+      this.showcaseFronts.set(uid, { defId: m.defId, x: m.x, y: m.y + 1, wait: 0 });
     }
     for (const s of showcase.personas) {
       const model = personaModelId(s.persona);
@@ -4314,8 +4323,33 @@ export class Game {
     }
   }
 
-  /** The showcase monsters that strike in a loop and snort a cloud with every swing (`ATTACK_CLOUDS`), by view uid: seconds until the next one. */
-  private readonly cloudLoops = new Map<string, number>();
+  /**
+   * The monsters of the showcase and the cell in front of each (1.4.0): a monster stands in its Alert clip and strikes, with all its effects, every `SHOWCASE_SWING` seconds while the party stands on that cell.
+   * `wait` is the time to its next blow.
+   */
+  private readonly showcaseFronts = new Map<string, { defId: number; x: number; y: number; wait: number }>();
+
+  /** Lets the showcase monster in front of which the party stands strike (`showcaseFronts`). */
+  private showcaseStrikes(dt: number): void {
+    if (this.showcaseFronts.size === 0 || this.mode !== "interior" || !this.interior?.map.showcase) return;
+    for (const [uid, f] of this.showcaseFronts) {
+      if (this.player.tx !== f.x || this.player.ty !== f.y || !this.monsters.has(uid)) {
+        f.wait = 0;
+        continue;
+      }
+      f.wait -= dt;
+      if (f.wait > 0) continue;
+      this.monsterBlow(uid, f.defId);
+      f.wait = SHOWCASE_SWING;
+    }
+  }
+
+  /** The blow of a monster as the game shows it: its attack clip, the cloud of those that snort one (`ATTACK_CLOUDS`) and the effects of Fantastic Islands' monsters (`MonsterEffects`). */
+  private monsterBlow(uid: string, defId: number): void {
+    this.monsters.attack(uid);
+    this.attackCloud(uid);
+    this.monsterFx.strike(uid, defId);
+  }
 
   /** The cloud a monster of `ATTACK_CLOUDS` lets out in front of its mouth as it strikes (the Cinder Beetle's orange one). */
   private attackCloud(uid: string): void {
@@ -4332,17 +4366,6 @@ export class Game {
    * point of the period that follows from its uid, so a pack does not breathe together; only monsters within `BREATH_REACH` of the party count and show (nobody sees the others).
    */
   private breathFx(dt: number): void {
-    for (const [uid, left] of this.cloudLoops) {
-      if (!this.monsters.has(uid)) {
-        this.cloudLoops.delete(uid);
-        continue;
-      }
-      if (left - dt > 0) this.cloudLoops.set(uid, left - dt);
-      else {
-        this.attackCloud(uid);
-        this.cloudLoops.set(uid, 1.6);
-      }
-    }
     const seen = new Set<string>();
     const mouths = breathMouths(this.world.ruleset);
     for (const b of this.monsters.breathers(mouths)) {
@@ -4356,7 +4379,7 @@ export class Game {
       }
       left -= dt;
       if (left <= 0) {
-        this.effects.breath(b.at, b.dir, b.size, mouths[b.defId]?.tint);
+        this.effects.breath(b.at, b.dir, b.size, mouths[b.defId]?.tint, b.peak);
         left += BREATH_EVERY;
       }
       this.breathClock.set(b.uid, left);
@@ -4466,8 +4489,7 @@ export class Game {
           const draw = e.ranged ? this.monsters.bowSeconds(e.uid) : 0;
           const flight = e.ranged ? draw + this.launchMonsterShot(e.uid, e.damageType, start + draw) : 0;
           at(start, () => {
-            this.monsters.attack(e.uid);
-            this.attackCloud(e.uid);
+            this.monsterBlow(e.uid, attackerId);
           });
           // a robot fires its laser or launches its missile as the shot leaves
           const shot = robotAttackSound(attackerId);
@@ -6460,6 +6482,8 @@ export class Game {
     this.poisonFx(dt);
     this.breathFx(dt);
     this.auraFx(dt);
+    this.showcaseStrikes(dt);
+    this.monsterFx.tick(dt);
     this.effects.update(dt);
     this.campaignView.tick(dt);
     this.syncMascots();
@@ -6938,7 +6962,7 @@ export class Game {
   }
 
   get internals() {
-    return { r: this.r, interiorView: this.interiorView, player: this.player, props: this.props, enc: this.enc, interior: this.interior, ui: this.ui, chunks: this.chunks, monsters: this.monsters, projectiles: this.projectiles, effects: this.effects };
+    return { r: this.r, interiorView: this.interiorView, player: this.player, props: this.props, enc: this.enc, interior: this.interior, ui: this.ui, chunks: this.chunks, monsters: this.monsters, projectiles: this.projectiles, effects: this.effects, monsterFx: this.monsterFx };
   }
 }
 

@@ -16,7 +16,7 @@ const merged = { ...classic, ...pack };
 /** 7. 12. 2026 (release 1.3.16): the user's item number was wrong (029, not 099), the Orb stands over the floor and glows blue, the lids of the chests sit on their bodies. */
 describe("release 1.3.16", () => {
   it("has an installer version of 1.3.16 or later", () => {
-    expect(json<{ version: string }>("installer", "package.json").version).toMatch(/^1\.3\.(1[6-9]|[2-9][0-9])$/);
+    expect(json<{ version: string }>("installer", "package.json").version).toMatch(/^(1\.3\.(1[6-9]|[2-9][0-9])|1\.([4-9]|[1-9][0-9])\.[0-9]+)$/);
   });
 
   it("leaves the support beam (item 99) as it was in both versions, and makes the head statue (item 29) the user's head", () => {

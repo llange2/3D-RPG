@@ -19,7 +19,7 @@ const sources = join(root, "tools", "assets", "sources-packs", "fantastic", "mod
 /** 7. 12. 2026 (release 1.3.15): the tavern sign (both versions), the shop signs of Fantastic Islands' towns, the statue heads, the chests with a lid that opens, and the objects 33, 35, 38, 40, 109 (Fantastic Islands). */
 describe("release 1.3.15", () => {
   it("has an installer version of 1.3.15 or later", () => {
-    expect(json<{ version: string }>("installer", "package.json").version).toMatch(/^1\.3\.(1[5-9]|[2-9][0-9])$/);
+    expect(json<{ version: string }>("installer", "package.json").version).toMatch(/^(1\.3\.(1[5-9]|[2-9][0-9])|1\.([4-9]|[1-9][0-9])\.[0-9]+)$/);
   });
 
   it("gives both versions the user's tavern sign, in the place of the old one", () => {

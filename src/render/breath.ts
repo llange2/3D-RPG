@@ -1,4 +1,5 @@
 import type { Ruleset } from "../core/ruleset";
+import type { JointName } from "./monsterEmitters";
 
 /**
  * The white cloud of cold breath that the frost wolf and the frost wyrm of Fantastic Islands let out in front of their mouths (user, 24. 11. 2026): one cloud every `BREATH_EVERY` seconds, as long
@@ -6,6 +7,10 @@ import type { Ruleset } from "../core/ruleset";
  * scaled with the monster: `z` forward (the models face +z), `y` up. Measured on the models with `tools/dev/check-new-monsters.ts`.
  */
 export interface BreathMouth {
+  /** 1.4.0: the joint of the skeleton the mouth hangs on (a monster with a skeleton: the offsets below are counted from it and follow the clip); none for a static model, whose offsets are from its origin. */
+  joint?: JointName;
+  /** 1.4.0: how bright the cloud is at its densest (0.65 when not given; the Minotaurs' breath is fainter than the cold's). */
+  peak?: number;
   /** Sideways from the model's origin (model +x), model units; 0 when the head sits on the model's axis of facing. */
   x?: number;
   /** Forward from the model's origin, model units. */
@@ -46,7 +51,11 @@ export const BREATH_MOUTHS: Readonly<Record<number, BreathMouth>> = {
  */
 const FANTASTIC_BREATHS: Readonly<Record<number, BreathMouth>> = {
   14: { z: 0.88, y: 0.3, size: 0.6, tint: [1, 0.55, 0.14] },
-  21: { z: 0.8, y: 0.26, size: 0.7, tint: [0.55, 1, 0.3] },
+  // (1.4.0: the new file of 9. 12. 2026 is half the size, measured with `tools/dev/check-fx140.ts`: its open mouth lies at z 0.42, y 0.21)
+  21: { z: 0.45, y: 0.21, size: 0.3, tint: [0.55, 1, 0.3] },
+  // the Minotaur and its King: a faint white breath from the snout (half as strong as the ice monsters', and half transparent)
+  45: { joint: "head", x: 0.18, y: -0.05, z: 0.08, size: 0.3, tint: [1, 1, 1], peak: 0.33 },
+  85: { joint: "head", x: 0.18, y: -0.05, z: 0.08, size: 0.3, tint: [1, 1, 1], peak: 0.33 },
 };
 
 const FANTASTIC_BREATH_MOUTHS: Readonly<Record<number, BreathMouth>> = { ...BREATH_MOUTHS, ...FANTASTIC_BREATHS };

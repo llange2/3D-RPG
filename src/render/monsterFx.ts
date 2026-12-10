@@ -14,6 +14,8 @@ export interface AuraBody {
   x: number;
   z: number;
   floor: number;
+  /** 1.4.0: the height of the floor the game put the monster on, before its own lift and bob (the fire and the clouds at its feet stand on it). */
+  ground: number;
   height: number;
   radius: number;
   /** In the world: the points where acid drips off the monster (`ACID_DRIPS`) or where it sparkles (`SPARKLE_POINTS`), turned and scaled with it. */
@@ -102,7 +104,20 @@ export const FANTASTIC_AURAS: Readonly<Record<number, readonly AuraKind[]>> = {
   16: ["slimedrip"],
   21: [],
   23: ["sparkle"],
-  26: ["flame"],
+  // (1.4.0, the user: the fire of the Blaze Elemental, the Cinder Beetle, the Hellhound and the Magma Titan burns on the floor round their feet and no drops of lava fall: `MONSTER_EMITTERS`)
+  26: [],
+  94: [],
+  105: [],
+  111: [],
+  // (1.4.0, the user: the Ghost is wrapped in clouds of its own blues, no wisps and bubbles, and its eyes blink; the Hex Sprite has no bubbles; the Frost Sorcerer is as cold as the Frost Shade; the Silver Dragon is iced; the Scorpion Folk, the Bog Toad
+  // and the Swamp Basilisk have no drops, the toad twice the bubbles: `MONSTER_EMITTERS` for what is new)
+  28: [],
+  33: ["cold"],
+  61: ["bubbles"],
+  66: ["cold"],
+  68: [],
+  99: ["bubbles", "bubbles"],
+  108: ["bubbles"],
   // (1.3.18: the Mana Mist is a pair of eyes in Fantastic Islands, the mist round them is made of violet clouds and golden glints, `mist`)
   48: ["mist"],
   84: ["tentacle"],
