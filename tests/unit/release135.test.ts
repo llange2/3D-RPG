@@ -135,8 +135,8 @@ describe("release 1.3.5", () => {
       expect(points.filter((p) => p.x > 0)).toHaveLength(points.filter((p) => p.x < 0).length);
       expect(auraKinds(23, "classic")).toEqual([]);
       expect(auraKinds(84, "classic")).toEqual([]);
-      // every change of the table of Fantastic Islands names a monster of Classic's table
-      for (const id of Object.keys(FANTASTIC_AURAS).map(Number)) expect(id).toBeLessThan(92);
+      // every change of the table of Fantastic Islands names a monster of the table (since 1.4.0 also the figures only Fantastic Islands has)
+      for (const id of Object.keys(FANTASTIC_AURAS).map(Number)) expect(id).toBeLessThan(120);
     });
   });
 

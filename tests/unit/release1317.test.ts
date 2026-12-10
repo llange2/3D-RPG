@@ -26,7 +26,7 @@ afterEach(() => resetPack());
 /** 8. 12. 2026 (release 1.3.17): smaller drops of blood, the oven of the dungeons, the new people of Fantastic Islands. */
 describe("release 1.3.17", () => {
   it("has an installer version of 1.3.17 or later", () => {
-    expect(json<{ version: string }>("installer", "package.json").version).toMatch(/^1\.3\.(1[7-9]|[2-9][0-9])$/);
+    expect(json<{ version: string }>("installer", "package.json").version).toMatch(/^(1\.3\.(1[7-9]|[2-9][0-9])|1\.([4-9]|[1-9][0-9])\.[0-9]+)$/);
   });
 
   it("draws the drops of blood 40 % smaller", () => {
