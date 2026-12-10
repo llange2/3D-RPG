@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { MONSTER_EMITTERS } from "../../src/render/monsterEmitters";
 import { join } from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
@@ -70,7 +71,9 @@ describe("effects: the flame flipbook of Fantastic Islands", () => {
 
 describe("effects: which monsters burn", () => {
   it("lets the Blaze Elemental (id 26) burn with the flipbook in Fantastic Islands, and the Fire Stalker not at all in Classic", () => {
-    expect(auraKinds(26, "fantastic")).toContain("flame");
+    // (1.4.0: the fire stands on the floor round its feet, made by `MONSTER_EMITTERS` and no longer a flame aura that rises over the body)
+    expect(auraKinds(26, "fantastic")).not.toContain("flame");
+    expect(MONSTER_EMITTERS[26]!.some((e) => e.style === "fire")).toBe(true);
     expect(auraKinds(26, "classic")).not.toContain("flame");
     expect(MONSTER_AURAS[26]).toBeUndefined();
   });
