@@ -1,6 +1,6 @@
 import { hash2 } from "../core/noise";
 import type { ActionInstance, MapContent } from "../actions/types";
-import { FACING_DELTA, type Facing, type InteriorMap } from "../interiors/types";
+import { CELL, FACING_DELTA, type Facing, type InteriorMap } from "../interiors/types";
 import type { GateDirection } from "../campaign/types";
 import type { StaticModelInfo } from "./assets";
 import { CELL_SIZE, cellCenterX, cellCenterZ, wallHeightOf } from "./interiorMesher";
@@ -66,6 +66,46 @@ const GATES = {
   // and the gate (the item's size 0.9 x 1.2 x 1.0 was made for the marble frame's opening of 1.2 x 1.6) is as wide as this opening and a little higher, so that its bars reach into the plaster on every side
   townWall: { frame: "tw_doorframe", scale: [1, 1, 1] as [number, number, number], glb: false, item: 80, direction: "down" as GateDirection, pieces: ["tw_frame", "tw_doorframe"], gateScale3: [0.62, 1.05, 1.0] as [number, number, number] },
 };
+
+/** The floor cells (`y * width + x`) the party reaches from the way in without stepping on cell (`cx`, `cy`), or null when the map has no spawn. */
+export function cellsReachedWithout(map: InteriorMap, cx: number, cy: number): Set<number> | null {
+  if (!map.spawn) return null;
+  const seen = new Set<number>();
+  const skip = cy * map.width + cx;
+  const queue = [map.spawn.y * map.width + map.spawn.x];
+  seen.add(queue[0]!);
+  for (let head = 0; head < queue.length; head++) {
+    const i = queue[head]!;
+    const x = i % map.width;
+    const y = (i - x) / map.width;
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as const) {
+      if (nx < 0 || ny < 0 || nx >= map.width || ny >= map.height) continue;
+      const j = ny * map.width + nx;
+      if (j === skip || seen.has(j) || map.cells[j] !== CELL.FLOOR) continue;
+      seen.add(j);
+      queue.push(j);
+    }
+  }
+  return seen;
+}
+
+/**
+ * The way from the middle of a gate's cell to its street side, as a step of the world (z runs against y): the side the party reaches from the way in without going through the gate, else the side
+ * with more open neighbours (the pocket behind a gate has none but the gate); a tie takes the lower coordinate. The same choice as for a broken wall (`InteriorView.brokenWallShift`).
+ */
+export function streetSide(map: InteriorMap, cx: number, cy: number, alongX: boolean): { sx: number; sz: number } {
+  const sides = alongX
+    ? [{ x: cx - 1, y: cy, sx: -1, sz: 0 }, { x: cx + 1, y: cy, sx: 1, sz: 0 }]
+    : [{ x: cx, y: cy - 1, sx: 0, sz: 1 }, { x: cx, y: cy + 1, sx: 0, sz: -1 }];
+  const open = (s: { x: number; y: number }) => [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([ox, oy]) => {
+    const nx = s.x + ox!;
+    const ny = s.y + oy!;
+    return !(nx === cx && ny === cy) && nx >= 0 && ny >= 0 && nx < map.width && ny < map.height && map.cells[ny * map.width + nx] === CELL.FLOOR;
+  }).length;
+  const reached = cellsReachedWithout(map, cx, cy);
+  const reachedSides = reached ? sides.filter((s) => reached.has(s.y * map.width + s.x)) : [];
+  return reachedSides.length === 1 ? reachedSides[0]! : open(sides[1]!) > open(sides[0]!) ? sides[1]! : sides[0]!;
+}
 
 /** Which set of frame and gate a kind of map uses. */
 const gateSetOf = (map: InteriorMap): keyof typeof GATES => (map.kind === "fortress" ? "fortress" : map.kind === "town" ? (townWallActive(map) ? "townWall" : "town") : "dungeon");
@@ -152,6 +192,8 @@ interface Door {
   t: number;
   /** Seconds a gate needs to leave the cell. */
   seconds: number;
+  /** A gate in a town with the half-timbered wall: the way from its cell's middle to the edge it stands on, on the street side (1.4.2). */
+  street?: { sx: number; sz: number };
   /** Sliding door only: the size of frame and leaves. */
   scale: [number, number, number];
 }
@@ -206,6 +248,7 @@ export class InteriorDoors {
         t: open ? 1 : 0,
         seconds: travel?.seconds ?? 1,
         scale: slideScale,
+        ...("pieces" in gate ? { street: streetSide(map, a.x, a.y, a.params.axis === "x") } : {}),
       });
     }
     this.pushStill();
@@ -268,15 +311,18 @@ export class InteriorDoors {
     if (!travel) return null;
     const originY = travel.from + (travel.to - travel.from) * t;
     if (!("gateScale3" in d.gate)) return itemProp(d.gate.item, d.yaw, d.x, d.z, this.staticInfo, originY);
+    // the gate stands in the plaster of the frame on the cell's edge (the plaster's middle lies `INFILL_BACK` behind the frame's middle plane)
+    const reach = CELL_SIZE / 2 - INFILL_BACK;
+    const [gx, gz] = d.street ? [d.x + d.street.sx * reach, d.z + d.street.sz * reach] : [d.x, d.z];
     // a gate of its own size: the model's origin is its middle, so the way it travels grows with the height
     const size = d.gate.gateScale3;
-    const prop = itemProp(d.gate.item, d.yaw, d.x, d.z, this.staticInfo, (originY * size[1]) / ITEM_MODELS[String(d.gate.item)]!.scale3[1]);
+    const prop = itemProp(d.gate.item, d.yaw, gx, gz, this.staticInfo, (originY * size[1]) / ITEM_MODELS[String(d.gate.item)]!.scale3[1]);
     return prop ? { ...prop, scale: size[0], scaleXYZ: size } : null;
   }
 
   /**
    * The frame of a gate in a town with the half-timbered wall (1.4.2): the log frame and the plaster with the user's door frame, standing across the passage like the door of a shop (`InteriorView.townBlockInstances`:
-   * a cell wide, the wall's height, the plaster `INFILL_BACK` behind the frame's middle plane and `INFILL_DEPTH` deeper than its file), the middle of its opening on the cell's middle.
+   * a cell wide, the wall's height, the plaster `INFILL_BACK` behind the frame's middle plane and `INFILL_DEPTH` deeper than its file), the middle of its opening on the middle of the edge. It stands on the cell's edge towards the street, flush with the logs of the walls beside it, not in the middle of the cell.
    */
   private townFrame(d: Door, pieces: readonly string[]): PropInstance[] {
     const frame = this.staticInfo["tw_frame"]?.bounds;
@@ -285,11 +331,13 @@ export class InteriorDoors {
     const sx = CELL_SIZE / FRAME_PERIOD;
     const sy = (this.wallHeight + sunk) / (frame[4] - frame[1]);
     const y = -frame[1] * sy - sunk;
-    const rotY = d.yaw * RAD;
-    const [nx, nz] = [Math.sin(rotY), Math.cos(rotY)];
+    // the frame stands on the cell's edge towards the street like a block of the wall (flush with the logs of the walls beside it), its front to the street; without a street side across the cell's middle
+    const [nx, nz] = d.street ? [d.street.sx, d.street.sz] : [Math.sin(d.yaw * RAD), Math.cos(d.yaw * RAD)];
+    const rotY = Math.atan2(nx, nz);
+    const reach = d.street ? CELL_SIZE / 2 : 0;
     // (the frame's origin lies `edge` to the side of the opening's middle, see `townBlockInstances`)
     const edge = -OPENING_CENTER_X * sx;
-    const [bx, bz] = [d.x - edge * Math.cos(rotY), d.z + edge * Math.sin(rotY)];
+    const [bx, bz] = [d.x + nx * reach - edge * Math.cos(rotY), d.z + nz * reach + edge * Math.sin(rotY)];
     return pieces.map((model) => {
       const back = model === "tw_frame" ? 0 : INFILL_BACK;
       return { model, x: bx - nx * back, y, z: bz - nz * back, rotY, scale: sx, scaleXYZ: [sx, sy, model === "tw_frame" ? sx : sx * INFILL_DEPTH] as [number, number, number], atOrigin: true };

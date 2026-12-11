@@ -16,7 +16,7 @@ import type { StaticModelInfo, TextureCache } from "./assets";
 import { LID_OF, LID_SECONDS, chestLidProp, lidEase } from "./chestLid";
 import { faceOpenYaw } from "./facing";
 import { groundTexture, type FlatTileSet } from "./flatGround";
-import { InteriorDoors } from "./interiorDoors";
+import { InteriorDoors, cellsReachedWithout } from "./interiorDoors";
 import { BROKEN_PIECES, CEILING_RELIEF, floorModelOfTexture, hasGroundModels, hasWallModels, wallModelOfTexture, type Environment } from "./environment";
 import { CEILING_EDGE_VISIBLE, CELL_SIZE, ceilingDropOf, ceilingWindow, ceilingHeightOf, cellCenterX, cellCenterZ, cellX, cellZ, ceilingModelAt, environmentModels, floorModelAt, meshInterior, modelCeilingCells, modelFloorCells, wallHeightOf, type DoorFrame, type TownFace, type WallPanel } from "./interiorMesher";
 import { DOOR_DEPTH, DOOR_FOOT, DOOR_LEAF, FRAME_PERIOD, INFILL_BACK, INFILL_DEPTH, OPENING_CENTER_X, TOWN_BROKEN, TOWN_PIECES, TOWN_SINK, WINDOW_DEPTH, WINDOW_FIT, WINDOW_FORWARD, townWallActive } from "./townWall";
@@ -979,24 +979,7 @@ export class InteriorView {
 
   /** The floor cells (`y * width + x`) the party reaches from the way in without stepping on cell (`cx`, `cy`), or null when the map has no spawn. */
   private reachableWithout(map: InteriorMap, cx: number, cy: number): Set<number> | null {
-    if (!map.spawn) return null;
-    const seen = new Set<number>();
-    const skip = cy * map.width + cx;
-    const queue = [map.spawn.y * map.width + map.spawn.x];
-    seen.add(queue[0]!);
-    for (let head = 0; head < queue.length; head++) {
-      const i = queue[head]!;
-      const x = i % map.width;
-      const y = (i - x) / map.width;
-      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as const) {
-        if (nx < 0 || ny < 0 || nx >= map.width || ny >= map.height) continue;
-        const j = ny * map.width + nx;
-        if (j === skip || seen.has(j) || map.cells[j] !== CELL.FLOOR) continue;
-        seen.add(j);
-        queue.push(j);
-      }
-    }
-    return seen;
+    return cellsReachedWithout(map, cx, cy);
   }
 
   /**

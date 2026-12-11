@@ -4,7 +4,7 @@ import { buildMapContent } from "../../src/actions";
 import { generateInterior } from "../../src/interiors";
 import type { InteriorMap } from "../../src/interiors/types";
 import { resetPack, setPackManifest } from "../../src/assets/pack";
-import { doorModelKeys } from "../../src/render/interiorDoors";
+import { cellsReachedWithout, doorModelKeys, streetSide } from "../../src/render/interiorDoors";
 import { World } from "../../src/world/world";
 
 /** The first town of `world` that has a gate (the cages of the town rules), with its content. */
@@ -34,6 +34,22 @@ describe("release 1.4.2", () => {
     const { keys } = townWithGate(new World("birch-reach-493", "small", "default"));
     expect(keys).toContain("frame_city");
     expect(keys).not.toContain("tw_doorframe");
+  });
+
+  it("puts the gate's frame on the edge of its cell towards the street, never towards the pocket behind it", () => {
+    const world = new World("birch-reach-493", "small", "default", "fantastic");
+    let gates = 0;
+    for (const poi of world.allPois().filter((p) => p.kind === "town")) {
+      const map = generateInterior(world, poi);
+      const reached = (x: number, y: number, cx: number, cy: number) => cellsReachedWithout(map, cx, cy)?.has(y * map.width + x) ?? false;
+      for (const a of buildMapContent(world, poi, map).actions.filter((o) => o.kind === "door")) {
+        const side = streetSide(map, a.x, a.y, a.params.axis === "x");
+        // (the world's z runs against the grid's y)
+        expect(reached(a.x + side.sx, a.y - side.sz, a.x, a.y), `${poi.name} ${a.x},${a.y}`).toBe(true);
+        gates++;
+      }
+    }
+    expect(gates).toBeGreaterThan(0);
   });
 
   it("is the 1.4.2 of the installer", () => {
