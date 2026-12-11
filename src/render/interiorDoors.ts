@@ -4,9 +4,10 @@ import { FACING_DELTA, type Facing, type InteriorMap } from "../interiors/types"
 import type { GateDirection } from "../campaign/types";
 import type { StaticModelInfo } from "./assets";
 import { CELL_SIZE, cellCenterX, cellCenterZ, wallHeightOf } from "./interiorMesher";
-import { gateTravel, itemModelKey, itemProp } from "./itemProps";
+import { gateTravel, ITEM_MODELS, itemModelKey, itemProp } from "./itemProps";
 import type { PropRenderer } from "./props";
 import type { PropInstance } from "./terrainMesher";
+import { FRAME_PERIOD, INFILL_BACK, INFILL_DEPTH, OPENING_CENTER_X, TOWN_SINK, townWallActive } from "./townWall";
 
 /**
  * The doors of generated dungeons and castles are the ones of the hand-built maps: a wooden door in its frame (blocks 16 and 15 of
@@ -61,10 +62,13 @@ const GATES = {
   fortress: { frame: "frame_fortress", scale: [1.5, 1.5, 1.5] as [number, number, number], glb: false, item: 80, direction: "down" as GateDirection },
   // the gates of the old towns (block 19 with item 80): they shut the pockets with the chests
   town: { frame: "frame_city", scale: [1, 1, 1] as [number, number, number], glb: true, item: 80, direction: "down" as GateDirection },
+  // 1.4.2 (Fantastic Islands' half-timbered towns): the frame is the user's `Fantastic_Islands_Door_Frame` (`tw_doorframe`) in the log frame, placed like the door of a shop (`InteriorView.townBlockInstances`),
+  // and the gate (the item's size 0.9 x 1.2 x 1.0 was made for the marble frame's opening of 1.2 x 1.6) is as wide as this opening and a little higher, so that its bars reach into the plaster on every side
+  townWall: { frame: "tw_doorframe", scale: [1, 1, 1] as [number, number, number], glb: false, item: 80, direction: "down" as GateDirection, pieces: ["tw_frame", "tw_doorframe"], gateScale3: [0.62, 1.05, 1.0] as [number, number, number] },
 };
 
 /** Which set of frame and gate a kind of map uses. */
-const gateSetOf = (map: InteriorMap): keyof typeof GATES => (map.kind === "fortress" ? "fortress" : map.kind === "town" ? "town" : "dungeon");
+const gateSetOf = (map: InteriorMap): keyof typeof GATES => (map.kind === "fortress" ? "fortress" : map.kind === "town" ? (townWallActive(map) ? "townWall" : "town") : "dungeon");
 
 /** The doors of the old dungeon are 2 x 3 x 2 models scaled to fill a 3 wide, 4.5 high cell, like the frames (add_block 15 and 16). */
 const DOOR_SCALE: [number, number, number] = [1.5, 1.473, 1.5];
@@ -126,7 +130,7 @@ export function doorModelKeys(map: InteriorMap, content: MapContent): string[] {
       keys.add(DOOR_LEAF);
     } else {
       const gate = GATES[gateSetOf(map)];
-      keys.add(gate.frame);
+      for (const piece of "pieces" in gate ? gate.pieces : [gate.frame]) keys.add(piece);
       const k = itemModelKey(gate.item);
       if (k) keys.add(k);
     }
@@ -162,6 +166,8 @@ export class InteriorDoors {
   private owner = "";
   /** The doorways of this map are boxes of the mesher (a tower), not the frame model. */
   private boxFrames = false;
+  /** The wall's height of this map, for the frames of a town's half-timbered wall. */
+  private wallHeight = 0;
   /** What each door looked like in the last drawn frame (0 closed, 1 moving, 2 open), to know when the still parts must be rebuilt. */
   private phase = new Map<string, number>();
   /** Seconds a sliding door needs to open or close: as long as its sound plays (`Game` sets it from the decoded file). */
@@ -178,6 +184,7 @@ export class InteriorDoors {
     this.dispose();
     this.owner = owner;
     this.boxFrames = !!map.dungeon?.tower;
+    this.wallHeight = wallHeightOf(map);
     const gate = GATES[gateSetOf(map)];
     const travel = gateTravel(gate.item, gate.direction);
     const wide = CELL_SIZE / SLIDE_WIDTH_UNITS;
@@ -259,7 +266,34 @@ export class InteriorDoors {
   private gateAt(d: Door, t: number): PropInstance | null {
     const travel = gateTravel(d.gate.item, d.gate.direction);
     if (!travel) return null;
-    return itemProp(d.gate.item, d.yaw, d.x, d.z, this.staticInfo, travel.from + (travel.to - travel.from) * t);
+    const originY = travel.from + (travel.to - travel.from) * t;
+    if (!("gateScale3" in d.gate)) return itemProp(d.gate.item, d.yaw, d.x, d.z, this.staticInfo, originY);
+    // a gate of its own size: the model's origin is its middle, so the way it travels grows with the height
+    const size = d.gate.gateScale3;
+    const prop = itemProp(d.gate.item, d.yaw, d.x, d.z, this.staticInfo, (originY * size[1]) / ITEM_MODELS[String(d.gate.item)]!.scale3[1]);
+    return prop ? { ...prop, scale: size[0], scaleXYZ: size } : null;
+  }
+
+  /**
+   * The frame of a gate in a town with the half-timbered wall (1.4.2): the log frame and the plaster with the user's door frame, standing across the passage like the door of a shop (`InteriorView.townBlockInstances`:
+   * a cell wide, the wall's height, the plaster `INFILL_BACK` behind the frame's middle plane and `INFILL_DEPTH` deeper than its file), the middle of its opening on the cell's middle.
+   */
+  private townFrame(d: Door, pieces: readonly string[]): PropInstance[] {
+    const frame = this.staticInfo["tw_frame"]?.bounds;
+    if (!frame) return [];
+    const sunk = this.wallHeight * TOWN_SINK;
+    const sx = CELL_SIZE / FRAME_PERIOD;
+    const sy = (this.wallHeight + sunk) / (frame[4] - frame[1]);
+    const y = -frame[1] * sy - sunk;
+    const rotY = d.yaw * RAD;
+    const [nx, nz] = [Math.sin(rotY), Math.cos(rotY)];
+    // (the frame's origin lies `edge` to the side of the opening's middle, see `townBlockInstances`)
+    const edge = -OPENING_CENTER_X * sx;
+    const [bx, bz] = [d.x - edge * Math.cos(rotY), d.z + edge * Math.sin(rotY)];
+    return pieces.map((model) => {
+      const back = model === "tw_frame" ? 0 : INFILL_BACK;
+      return { model, x: bx - nx * back, y, z: bz - nz * back, rotY, scale: sx, scaleXYZ: [sx, sy, model === "tw_frame" ? sx : sx * INFILL_DEPTH] as [number, number, number], atOrigin: true };
+    });
   }
 
   /**
@@ -325,7 +359,8 @@ export class InteriorDoors {
         continue;
       }
       // the frame is a wall piece with the doorway in it; the glTF one stands turned by half a circle like the other glTF blocks
-      list.push({ model: d.gate.frame, x: d.x, y: 0, z: d.z, rotY: d.yaw * RAD + (d.gate.glb ? GLTF_YAW : 0), scale: d.gate.scale[0], scaleXYZ: d.gate.scale });
+      if ("pieces" in d.gate) list.push(...this.townFrame(d, d.gate.pieces));
+      else list.push({ model: d.gate.frame, x: d.x, y: 0, z: d.z, rotY: d.yaw * RAD + (d.gate.glb ? GLTF_YAW : 0), scale: d.gate.scale[0], scaleXYZ: d.gate.scale });
       if (d.t === 0) {
         const gate = this.gateAt(d, 0);
         if (gate) list.push(gate);

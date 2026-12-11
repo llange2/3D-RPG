@@ -41,6 +41,8 @@ export const LOG_INNER_X = 0.324;
  */
 export const FRAME_PERIOD = 0.867676;
 export const LOG_CENTER_X = 0.37794;
+/** How deep (share of the wall's height) the blocks of a town's half-timbered wall stand in the floor, so that the uneven floor leaves no gap under the bottom beam (1.3.10). */
+export const TOWN_SINK = 0.03;
 /** How far the infills of a block sit behind the middle plane of its frame (world units): seen from the side, they have to vanish behind the log. */
 export const INFILL_BACK = 0.07;
 /**
