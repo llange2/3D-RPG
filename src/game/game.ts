@@ -167,6 +167,8 @@ const POISON_WISP_EVERY = 0.15;
 const BREATH_REACH = 40;
 /** Seconds between two blows of a showcase monster while the party stands in front of it (1.4.0): the clip of 1.1 s and a moment of rest. */
 const SHOWCASE_SWING = 2.2;
+/** The rest between the end of a long clip and the next blow of a showcase monster (1.4.1). */
+const SHOWCASE_PAUSE = 0.6;
 /**
  * How a spell that hits several monsters is drawn: Cold Ray lines of light, Summon Snakes a coil of snakes at each monster, Fireball one bolt that bursts on the neighbours (bug_fix_79); Moon Ray and Sun Ray
  * a thick ray instead of a projectile, Deadly Swarm a swarm of insects round the first monsters of the line (bug_fix_81).
@@ -4340,7 +4342,8 @@ export class Game {
       f.wait -= dt;
       if (f.wait > 0) continue;
       this.monsterBlow(uid, f.defId);
-      f.wait = SHOWCASE_SWING;
+      // (1.4.1: a clip is played to its end, so the next blow waits for a longer one: the axe spin took more than the 2.2 s)
+      f.wait = Math.max(SHOWCASE_SWING, this.monsters.attackSeconds(uid) + SHOWCASE_PAUSE);
     }
   }
 

@@ -975,7 +975,8 @@ const PACK_ITEMS: Record<string, Record<number, Pick<ModelSpec, "source" | "rota
     // (1.3.6: the barrel (item 5, the one every level uses) of the user's `barrel.glb` of 2. 12. 2026: 1.64 x 1.91 x 1.61 like the old one, 1.72 x 2.0 x 1.72, so the item table's scale and height stay)
     5: { source: "new:Barrel.glb" },
     27: { source: "new:Lion_Statue.glb", scale: 0.85 },
-    34: { source: "new:Obsidian_Dragon_Statue.glb", scale: 1.3 },
+    // (1.4.1: the file looks along +z where the old statue looked along -z, so with the rule "back to the wall, front to the room" it stood with its face to the wall: turned by half a circle)
+    34: { source: "new:Obsidian_Dragon_Statue.glb", scale: 1.3, rotateY: 180 },
   },
 };
 

@@ -716,6 +716,22 @@ export class MonsterRenderer {
     return Math.min(BOW_CLIP_CAP, Math.max(0, (g.to - g.from) / fps / (g.speedRatio || 1)));
   }
 
+  /** How long the attack clip of the monster runs, in seconds (0 for a static model, one without an attack clip, or one that is not built yet). */
+  attackSeconds(uid: string): number {
+    const v = this.views.get(uid);
+    if (!v || !v.animated) return 0;
+    const g = this.group(v, ATTACK_NAMES);
+    if (!g) return 0;
+    const fps = g.targetedAnimations[0]?.animation.framePerSecond || 30;
+    return Math.max(0, (g.to - g.from) / fps / (g.speedRatio || 1));
+  }
+
+  /** True for a monster drawn from a static model (no clips at all): it has no attack clip, so the game gives it a lunge (`STATIC_LUNGE`). False for a view that is not built yet. */
+  isStatic(uid: string): boolean {
+    const v = this.views.get(uid);
+    return !!v && !v.animated && !v.npc;
+  }
+
   attack(uid: string): void {
     const v = this.views.get(uid);
     if (!v || !v.animated) return;
@@ -726,7 +742,8 @@ export class MonsterRenderer {
     const clip = ATTACK_NAMES.find((n) => g.name.includes(n));
     v.attackTurn = v.info.attackTurn !== undefined ? (v.info.attackTurn * Math.PI) / 180 : (clip && ATTACK_TURN[clip]) || 0;
     for (const m of v.bow) m.setEnabled(clip === "Archery_Shot_1");
-    v.attackUntil = this.time + 1.1;
+    // (1.4.1, the user: a clip is played to its end. Fantastic Islands only: Classic's monsters go back to standing after 1.1 s, as before; the axe spin and some spells are longer than that)
+    v.attackUntil = this.time + (activePackId() === "fantastic" ? Math.max(1.1, this.attackSeconds(uid)) : 1.1);
     v.walking = false;
   }
 

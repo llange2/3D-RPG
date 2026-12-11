@@ -2,7 +2,7 @@
   "name": "mm3-seed-rpg-desktop",
   "productName": "Fantastic Islands",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.4.1",
   "author": "Fantastic Islands",
   "description": "Desktop shell and Windows installer of Fantastic Islands",
   "type": "module",
@@ -14,5 +14,11 @@
   "devDependencies": {
     "electron": "45.3.2",
     "electron-builder": "26.18.0"
+  },
+  "overrides": {
+    "tar": "8.1.7",
+    "minimatch": "11.0.12",
+    "@electron/asar": "4.3.4",
+    "rimraf": "6.1.4"
   }
 }

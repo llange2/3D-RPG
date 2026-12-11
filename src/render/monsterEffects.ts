@@ -1,5 +1,5 @@
 import type { Effects, SpawnSpec } from "./fx";
-import { EMIT_GLINTS, MONSTER_EMITTERS, MONSTER_STRIKES, type Emit, type Rgb, type Spot, type Strike } from "./monsterEmitters";
+import { EMIT_GLINTS, MONSTER_EMITTERS, MONSTER_STRIKES, STATIC_LUNGE, type Emit, type Rgb, type Spot, type Strike } from "./monsterEmitters";
 import type { AuraBody } from "./monsterFx";
 import type { MonsterRenderer } from "./monsters";
 
@@ -50,7 +50,10 @@ export class MonsterEffects {
   strike(uid: string, defId: number): void {
     if (!this.enabled()) return;
     this.struck.set(uid, this.clock);
-    for (const s of MONSTER_STRIKES[defId] ?? []) this.begin(uid, s);
+    const own = MONSTER_STRIKES[defId] ?? [];
+    for (const s of own) this.begin(uid, s);
+    // (1.4.1: a static monster has no attack clip, so it comes at the party and back unless its own table has a lunge)
+    if (this.monsters.isStatic(uid) && !own.some((s) => s.k === "lunge")) this.begin(uid, STATIC_LUNGE);
   }
 
   private begin(uid: string, s: Strike): void {
@@ -317,16 +320,24 @@ export class MonsterEffects {
         if (!a || !z) break;
         // (a light that runs to and fro along the line: where it is now is a bright core, where it was a moment ago a dimmer trail)
         const u = 0.5 + 0.5 * Math.sin((this.clock * Math.PI * 2) / (e.period ?? 1.6));
+        // (with a spot in the middle the way is the arc through the three spots, the visor's bend: Lagrange's weights of the ends and the middle, which add up to 1)
+        const m = e.via ? this.monsters.spotWorld(b.uid, e.via) : null;
+        const wa = m ? 2 * (u - 0.5) * (u - 1) : 1 - u;
+        const wm = m ? -4 * u * (u - 1) : 0;
+        const wz = m ? 2 * u * (u - 0.5) : u;
         for (let n = this.count(e.rate, dt); n > 0; n--) {
-          this.fx.spawn({ kind: "puff", cell: 26, x: a.x + (z.x - a.x) * u, y: a.y + (z.y - a.y) * u, z: a.z + (z.z - a.z) * u, life: e.life, size0: e.size, size1: e.size * 0.35, peak, tint: tint() });
+          const at = (k: "x" | "y" | "z"): number => a[k] * wa + (m ? m[k] * wm : 0) + z[k] * wz;
+          this.fx.spawn({ kind: "puff", cell: 26, x: at("x"), y: at("y"), z: at("z"), life: e.life, size0: e.size, size1: e.size * 0.35, peak, tint: tint() });
         }
         break;
       }
       case "candle": {
         for (const at of points) {
-          for (let n = this.count(e.rate, dt); n > 0; n--) {
-            const h = (e.flame ?? 0.4) * (0.85 + 0.3 * r());
-            this.fx.spawn({ kind: "flame", x: at.x + jitter(0.01), y: at.y, z: at.z + jitter(0.01), life: e.life, size0: h, size1: h * 0.8, peak, tint: [1, 1, 1] });
+          if (!e.smokeOnly) {
+            for (let n = this.count(e.rate, dt); n > 0; n--) {
+              const h = (e.flame ?? 0.4) * (0.85 + 0.3 * r());
+              this.fx.spawn({ kind: "flame", x: at.x + jitter(0.01), y: at.y, z: at.z + jitter(0.01), life: e.life, size0: h, size1: h * 0.8, peak, tint: [1, 1, 1] });
+            }
           }
           // (the smoke rises over the flame, grey and thin)
           for (let n = this.count(e.rate * 0.3, dt); n > 0; n--) {

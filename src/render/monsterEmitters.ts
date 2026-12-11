@@ -68,15 +68,20 @@ export interface Emit {
   radius?: number;
   turns?: number;
   to?: Spot;
+  /** `sweep`: a spot the light passes in the middle of its way (1.4.1: the visor of the Eradicator Unit bulges, a straight line ran into its face); the way is the arc through the three spots. */
+  via?: Spot;
   period?: number;
-  /** `candle`: the height of the flame in world units. */
+  /** `candle`: the height of the flame in world units (the smoke stands over it). */
   flame?: number;
+  /** `candle`: no flame, only the smoke over the spot where it would stand (1.4.1, the Tallow Husk). */
+  smokeOnly?: boolean;
 }
 
 /** What a monster does when it strikes. */
 export type Strike =
   /** Out to the party and back, `spins` whole turns about itself in the middle of it; `seconds` is the whole of it (never longer than an attack clip). */
   | { k: "lunge"; seconds: number; reach: number; gap: number; spins?: number; hold?: number }
+  // (1.4.1: every static monster of Fantastic Islands, which has no attack clip, comes at the party and back like this when its own table says nothing else: `STATIC_LUNGE`)
   /** A cloud that wraps the party: `count` puffs round the party's eyes, `after` seconds after the blow starts (or at the highest point of the lunge when `atLunge`). */
   | { k: "envelop"; tints: readonly Rgb[]; count: number; size: number; life: number; peak: number; after?: number; atLunge?: boolean }
   /** A stream of particles from a spot to the party: `count` of them leave one after the other over `over` seconds and take `flight` seconds to arrive, growing from `size0` to `size1`. */
@@ -103,7 +108,6 @@ const MASK_EYES: readonly Spot[] = [{ x: 0.105, y: -0.052, z: 0.16 }, { x: -0.10
 const SERPENT_EYES: readonly Spot[] = [{ joint: "head", x: 0.045, y: 0.12, z: 0.15 }, { joint: "head", x: -0.045, y: 0.12, z: 0.15 }];
 /** The holes of the left weapon of the X-52 (a ring of six round a seventh, measured with `PICK`). */
 const X52_MUZZLE: readonly Spot[] = [[0, 0], [0.028, 0], [-0.028, 0], [0.014, 0.024], [-0.014, 0.024], [0.014, -0.024], [-0.014, -0.024]].map(([dx, dy]) => ({ x: 0.265 + dx!, y: 0.17 + dy!, z: 0.4 }));
-const GHOST_EYES: readonly Spot[] = [{ x: 0.056, y: 0.868, z: 0.31 }, { x: -0.056, y: 0.868, z: 0.31 }];
 
 /** The always-on emitters (and, with `window`, the ones of a blow) by monster id. */
 export const MONSTER_EMITTERS: Readonly<Record<number, readonly Emit[]>> = {
@@ -113,26 +117,26 @@ export const MONSTER_EMITTERS: Readonly<Record<number, readonly Emit[]>> = {
   25: [fireFeet()],
   26: [fireFeet()],
   7: [{ at: { x: 0, y: -0.05, z: 0.12 }, style: "orbit", rate: 40, tints: [[0.5, 0.85, 1], [0.7, 0.95, 1], [0.4, 0.7, 1]], cells: [CELLS.soft_star, CELLS.dot], size: 0.24, life: 0.5, radius: 1.05, turns: 0.7 }],
-  28: [
-    { at: "skin", style: "cloud", rate: 6, tints: [[0.62, 0.8, 1], [0.38, 0.55, 0.88], [0.22, 0.34, 0.66]], size: 0.55, grow: 1.8, life: 2.2, rise: 0.15, peak: 0.5, between: [0.05, 0.95] },
-    { at: GHOST_EYES, style: "glint", rate: 9, tints: [[0.6, 0.9, 1], [0.85, 1, 1]], cells: [CELLS.soft_star, CELLS.cross_glint], size: 0.22, life: 0.45, spread: 0.02 },
-  ],
-  // the Eradicator Unit: a red light runs to and fro in the red window of its eyes, with a trail (the visor, measured on the model)
-  69: [{ at: { x: 0.31, y: 0.248, z: 0.9 }, to: { x: -0.325, y: 0.248, z: 0.9 }, style: "sweep", rate: 70, tints: [[1, 0.12, 0.1], [1, 0.45, 0.3]], size: 0.14, life: 0.35, period: 1.5 }],
+  // the Ghost: wrapped in clouds of its blues (1.4.1, the user: no blinking at its eyes)
+  28: [{ at: "skin", style: "cloud", rate: 6, tints: [[0.62, 0.8, 1], [0.38, 0.55, 0.88], [0.22, 0.34, 0.66]], size: 0.55, grow: 1.8, life: 2.2, rise: 0.15, peak: 0.5, between: [0.05, 0.95] }],
+  // the Eradicator Unit: a red light runs to and fro in the red window of its eyes, with a trail (the visor, measured on the model). 1.4.1: the visor bulges (its front lies at z 0.996 in the middle and 0.905 at x 0.3,
+  // z = 0.996 - 1.01 x squared, measured on the vertices at its height), so the light runs on that arc, 0.03 in front of the skin: on the straight line between the ends it vanished inside the face
+  69: [{ at: { x: 0.31, y: 0.248, z: 0.93 }, via: { x: -0.007, y: 0.248, z: 1.026 }, to: { x: -0.325, y: 0.248, z: 0.93 }, style: "sweep", rate: 70, tints: [[1, 0.12, 0.1], [1, 0.45, 0.3]], size: 0.14, life: 0.35, period: 1.5 }],
   56: [
     { at: MASK_EYES, style: "glint", rate: 10, tints: [[1, 0.1, 0.1], [1, 0.3, 0.2]], cells: [CELLS.soft_star, CELLS.cross_glint], size: 0.24, life: 0.5, spread: 0.04, rise: 0.1 },
     { at: { x: 0, y: -0.19, z: 0.26 }, style: "cloud", rate: 10, tints: [[0.16, 0.15, 0.2], [0.24, 0.23, 0.28]], size: 0.4, grow: 3, life: 1.8, rise: 0.4, spread: 0.03, peak: 0.9 },
   ],
-  // the Tallow Husk: its flame is a flipbook tongue on the candle (it moves with the head), smoke curls up from it
-  6: [{ at: { joint: "head", x: 0, y: 0.55, z: 0.08 }, style: "candle", rate: 14, tints: [[1, 1, 1]], size: 0.3, life: 0.5, flame: 0.45 }],
+  // the Tallow Husk: smoke curls up from its candle (it moves with the head); 1.4.1, the user: no flame effect any more (the flipbook tongue is gone, the smoke stands where it stood)
+  6: [{ at: { joint: "head", x: 0, y: 0.55, z: 0.08 }, style: "candle", rate: 14, tints: [[1, 1, 1]], size: 0.3, life: 0.5, flame: 0.45, smokeOnly: true }],
   38: [feetCloud([[0.3, 0.35, 0.95], [0.5, 0.25, 0.9], [0.25, 0.2, 0.7]])],
   41: [feetCloud([[1, 0.5, 0.1], [0.95, 0.35, 0.05], [1, 0.62, 0.2]])],
   43: [handGlints([[1, 0.85, 0.2], [1, 0.95, 0.55]])],
   60: [feetCloud(BLACK)],
-  // the Frost Sorcerer: the cold of the Frost Shade (`FANTASTIC_AURAS`) and glints at the diamonds of his clothes (the belt buckle and the jewel of the hat, measured with `PICK`)
+  // the Frost Sorcerer: the cold of the Frost Shade (`FANTASTIC_AURAS`) and glints at the diamonds of his clothes (the belt buckle and the jewel of the hat, measured with `PICK`).
+  // 1.4.1, the user: half as many glints and they come and go at half the speed: twice the life, a quarter of the rate (so that half as many shine at once), the drift as far as before
   66: [
-    { at: [{ joint: "hips", x: 0.092, y: 0.079, z: 0.107 }, { joint: "hips", x: -0.07, y: 0.12, z: 0.1 }, { joint: "head", x: 0.222, y: 0.314, z: 0.055 }, { joint: "hips", x: 0.01, y: 0.45, z: 0.14 }], style: "glint", rate: 7, tints: [[0.6, 0.95, 1], [0.85, 1, 1]], cells: [CELLS.frost_glint, CELLS.cross_glint], size: 0.34, life: 0.7, spread: 0.03, rise: 0.05 },
-    { at: "skin", style: "glint", rate: 8, tints: [[0.6, 0.95, 1], [0.85, 1, 1]], cells: [CELLS.frost_glint, CELLS.cross_glint], size: 0.26, life: 0.8, between: [0.35, 0.75], front: true },
+    { at: [{ joint: "hips", x: 0.092, y: 0.079, z: 0.107 }, { joint: "hips", x: -0.07, y: 0.12, z: 0.1 }, { joint: "head", x: 0.222, y: 0.314, z: 0.055 }, { joint: "hips", x: 0.01, y: 0.45, z: 0.14 }], style: "glint", rate: 1.75, tints: [[0.6, 0.95, 1], [0.85, 1, 1]], cells: [CELLS.frost_glint, CELLS.cross_glint], size: 0.34, life: 1.4, spread: 0.03, rise: 0.025 },
+    { at: "skin", style: "glint", rate: 2, tints: [[0.6, 0.95, 1], [0.85, 1, 1]], cells: [CELLS.frost_glint, CELLS.cross_glint], size: 0.26, life: 1.6, between: [0.35, 0.75], front: true },
   ],
   73: [feetCloud(BLACK)],
   // the Wizard: the stars of his robe blink (measured with `PICK`, counted from his hips and chest)
@@ -156,8 +160,8 @@ export const MONSTER_STRIKES: Readonly<Record<number, readonly Strike[]>> = {
   17: [{ k: "lunge", seconds: 0.8, reach: 0.8, gap: 0.9 }],
   70: [{ k: "lunge", seconds: 0.8, reach: 0.8, gap: 0.9 }],
   74: [{ k: "lunge", seconds: 0.8, reach: 0.8, gap: 0.9 }],
-  // the shield dashes out, turns three times about its own axis (the points of its rim strike) and is back on its cell, all within the time of an attack clip
-  67: [{ k: "lunge", seconds: 1, reach: 0.75, gap: 0.9, spins: 3, hold: 0.56 }],
+  // the Demon Shield dashes out and back like every static monster (1.4.1, the user: no turns about its own axis any more)
+  67: [{ k: "lunge", seconds: 0.8, reach: 0.8, gap: 0.9 }],
   // the mask flies at the party, wraps it in black smoke at the highest point and flies back
   56: [
     { k: "lunge", seconds: 1, reach: 0.95, gap: 0.7, hold: 0.3 },
@@ -179,8 +183,14 @@ export const MONSTER_STRIKES: Readonly<Record<number, readonly Strike[]>> = {
   83: [{ k: "stream", from: { x: 0.686, y: -0.03, z: 1 }, style: "puff", cells: [CELLS.fire_puff_a, CELLS.fire_puff_b, CELLS.flame_cloud_a], tints: [[1, 0.55, 0.12], [1, 0.7, 0.2], [1, 0.4, 0.08]], count: 26, over: 0.6, flight: 0.45, size0: 0.35, size1: 1.4, peak: 0.7, spread: 0.45, delay: 0.1 }],
   // the Howling Idol screams: rings of sound grow out of its mouth and race at the party
   62: [{ k: "stream", from: { x: 0, y: -0.12, z: 0.22 }, style: "ring", cells: [CELLS.ring_soft], tints: [[1, 1, 1]], count: 5, over: 0.8, flight: 0.6, size0: 0.15, size1: 2, peak: 0.5, spread: 0.1, delay: 0.1 }],
-  // the Silver Dragon breathes ice
-  33: [{ k: "stream", from: { x: -0.08, y: 0.14, z: 0.42 }, style: "puff", cells: [CELLS.ice_shard_a, CELLS.ice_shard_b, CELLS.snowflake, CELLS.frost_glint], tints: [[0.7, 0.9, 1], [0.9, 1, 1]], count: 24, over: 0.55, flight: 0.45, size0: 0.15, size1: 0.45, peak: 0.9, spread: 0.4, delay: 0.1 }],
+  // the Silver Dragon breathes ice: snowflakes only, half the size they were (1.4.1, the user)
+  33: [{ k: "stream", from: { x: -0.08, y: 0.14, z: 0.42 }, style: "puff", cells: [CELLS.snowflake], tints: [[0.7, 0.9, 1], [0.9, 1, 1]], count: 24, over: 0.55, flight: 0.45, size0: 0.075, size1: 0.225, peak: 0.9, spread: 0.4, delay: 0.1 }],
 };
+
+/**
+ * 1.4.1 (the user): every static monster of Fantastic Islands (no attack clip) comes at the party and goes back when it strikes, with the lunge of this table unless its own entry of `MONSTER_STRIKES` has one.
+ * It takes less than an attack clip (1.1 s), so that the turn of the monsters never waits for it.
+ */
+export const STATIC_LUNGE: Extract<Strike, { k: "lunge" }> = { k: "lunge", seconds: 0.8, reach: 0.8, gap: 0.9 };
 
 export { CELLS as EMIT_CELLS, GLINTS as EMIT_GLINTS };
