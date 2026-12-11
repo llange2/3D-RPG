@@ -2,7 +2,7 @@
  * Looks at the effects of Fantastic Islands' monsters (1.4.0, `render/monsterEmitters.ts`) in the debug showcase: each monster is put in front of the party (like `check-new-monsters.ts`), and pictures are taken
  * while it stands and, with STRIKE=1, while it strikes (the blow of the game, `MonsterEffects.strike`: attack clip, lunge, clouds, streams).
  *
- * Usage: GAME_URL=http://localhost:<port>/ IDS=26,94 [STRIKE=1] [DIST=3] [SHOTS=4] [GAP=250] [WAIT=1500] [MARK=1] [ENV=flat|floor|full] npx tsx tools/dev/check-fx140.ts <outDir>
+ * Usage: GAME_URL=http://localhost:<port>/ IDS=26,94 [NOFX=1] [STRIKE=1] [DIST=3] [SHOTS=4] [GAP=250] [WAIT=1500] [MARK=1] [ENV=flat|floor|full] npx tsx tools/dev/check-fx140.ts <outDir>
  * MARK=1 puts a small marker at every point of the monster's emitters and strikes (`Spot`), so that a point can be set right. DX moves the monster sideways, DY lifts the camera's view (units).
  * The pictures of one monster are laid side by side in `<outDir>/fx_<id>.png`.
  */
@@ -46,6 +46,10 @@ try {
   await sleep(7000);
   // the hall is dark and its monsters stand in rows that hide each other: clear them and show one at a time in front of the party, the hall lit as by day (BRIGHT=0 leaves it dark)
   await page.evaluate(`(() => { __game.game.internals.monsters.clear(); __game.game.internals.monsters.showcase = true; if (${process.env.BRIGHT !== "0"}) __game.scene.lights.forEach((l) => { l.intensity = Math.max(l.intensity, 1.6); }); })()`);
+  // NOFX=1 stops the effects of the monsters (`MonsterEffects.tick`): what is still to be seen is the model itself
+  if (process.env.NOFX === "1") await page.evaluate(`(() => { __game.game.internals.monsterFx.tick = () => {}; })()`);
+  // EVAL="<js>" runs a script in the page first (an async function body, `__game` at hand): to try a table entry against the old one
+  if (process.env.EVAL) await page.evaluate(`(async () => { ${process.env.EVAL} })()`);
   for (const id of ids) {
     // the monster stands one cell (3 units) in front of the party's eyes, as in the fight (DIST); its floor is the interior's own (`standLift`)
     await page.evaluate(
