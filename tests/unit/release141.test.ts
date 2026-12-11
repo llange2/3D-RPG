@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { EMIT_CELLS, MONSTER_EMITTERS, MONSTER_STRIKES, STATIC_LUNGE } from "../../src/render/monsterEmitters";
-import { MonsterEffects } from "../../src/render/monsterEffects";
+import { MonsterEffects, STATIC_REACH_SHARE } from "../../src/render/monsterEffects";
 
 /** 11. 12. 2026 (release 1.4.1): the changes to the effects of Fantastic Islands' monsters that the user asked for after 1.4.0, and the audit of the installer's tools. */
 describe("release 1.4.1", () => {
@@ -52,7 +52,9 @@ describe("release 1.4.1", () => {
     const monsters = { isStatic: (uid: string) => uid !== "clip", lunge, anchor: () => null, spotWorld: () => null };
     const fx = new MonsterEffects(monsters as never, { rand: () => 0.5, shown: true, spawn: () => {} } as never, () => null, () => true);
     fx.strike("a", 5);
-    expect(lunge).toHaveBeenCalledWith("a", STATIC_LUNGE.seconds, STATIC_LUNGE.reach, STATIC_LUNGE.gap, 0, 0.2);
+    // (a static monster comes only half of the way the table says)
+    expect(lunge).toHaveBeenCalledWith("a", STATIC_LUNGE.seconds, STATIC_LUNGE.reach * STATIC_REACH_SHARE, STATIC_LUNGE.gap, 0, 0.2);
+    expect(STATIC_REACH_SHARE).toBe(0.5);
     // (a monster with a clip plays it instead, and one whose table has a lunge of its own is not sent twice)
     lunge.mockClear();
     fx.strike("clip", 5);

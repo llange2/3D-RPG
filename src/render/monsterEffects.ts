@@ -5,6 +5,8 @@ import type { MonsterRenderer } from "./monsters";
 
 /** Monsters this close to the party (units) work their effects; the others are out of sight. */
 const REACH = 24;
+/** The share of the way a lunge covers when the monster is a static model (the rest of the table is for the animated ones). */
+export const STATIC_REACH_SHARE = 0.5;
 /** How long the record of a blow is kept (seconds): the windows of the emitters lie inside it. */
 const STRIKE_KEEP = 4;
 
@@ -59,7 +61,8 @@ export class MonsterEffects {
   private begin(uid: string, s: Strike): void {
     switch (s.k) {
       case "lunge":
-        this.monsters.lunge(uid, s.seconds, s.reach, s.gap, s.spins ?? 0, s.hold ?? 0.2);
+        // (1.4.1, the user: a static monster, which has no clip to show a blow, comes only half as far as the table says; the animated ones with a lunge keep their way)
+        this.monsters.lunge(uid, s.seconds, this.monsters.isStatic(uid) ? s.reach * STATIC_REACH_SHARE : s.reach, s.gap, s.spins ?? 0, s.hold ?? 0.2);
         break;
       case "envelop":
         this.later(uid, s.after ?? 0, () => this.envelop(uid, s));
