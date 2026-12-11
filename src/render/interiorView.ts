@@ -19,7 +19,7 @@ import { groundTexture, type FlatTileSet } from "./flatGround";
 import { InteriorDoors } from "./interiorDoors";
 import { BROKEN_PIECES, CEILING_RELIEF, floorModelOfTexture, hasGroundModels, hasWallModels, wallModelOfTexture, type Environment } from "./environment";
 import { CEILING_EDGE_VISIBLE, CELL_SIZE, ceilingDropOf, ceilingWindow, ceilingHeightOf, cellCenterX, cellCenterZ, cellX, cellZ, ceilingModelAt, environmentModels, floorModelAt, meshInterior, modelCeilingCells, modelFloorCells, wallHeightOf, type DoorFrame, type TownFace, type WallPanel } from "./interiorMesher";
-import { DOOR_DEPTH, DOOR_FOOT, DOOR_LEAF, FRAME_PERIOD, INFILL_BACK, INFILL_DEPTH, OPENING_CENTER_X, TOWN_BROKEN, TOWN_PIECES, WINDOW_DEPTH, WINDOW_FIT, WINDOW_FORWARD, townWallActive } from "./townWall";
+import { DOOR_DEPTH, DOOR_FOOT, DOOR_LEAF, FRAME_PERIOD, INFILL_BACK, INFILL_DEPTH, OPENING_CENTER_X, TOWN_BROKEN, TOWN_PIECES, TOWN_SINK, WINDOW_DEPTH, WINDOW_FIT, WINDOW_FORWARD, townWallActive } from "./townWall";
 import { DECO_MODELS } from "../data/wall-deco";
 import { OVEN_ITEM } from "./ovenFx";
 import { ALTAR_SCALE, decoSink, shownItem, themedProp, wallHolderDistance, WALL_HUNG } from "./interiorProps";
@@ -99,8 +99,6 @@ const RISE_SKIP: readonly string[] = ["floor", "ceiling", "panels", "walls", "ro
 const TILE_PARITY_LIFT = 0.004;
 /** How far a wall piece stands out of its wall, in world units (the old piece was 0.175 thick: the banners and the gate were set for that). */
 const PANEL_DEPTH = 0.175;
-/** How deep (share of the wall's height) the blocks of a town's half-timbered wall stand in the floor, so that the uneven floor leaves no gap under the bottom beam (1.3.10). */
-const TOWN_SINK = 0.03;
 /** How far a shop's sign is moved towards the street along the wall that carries it, in a town with the half-timbered wall (world units): the windows beside the door fill the middle of that wall. */
 const SIGN_FORWARD = 1.45;
 /**

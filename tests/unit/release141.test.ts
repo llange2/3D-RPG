@@ -72,7 +72,8 @@ describe("release 1.4.1", () => {
 
   it("is the 1.4.1 of the installer", () => {
     const pkg = JSON.parse(readFileSync(new URL("../../installer/package.json", import.meta.url), "utf8")) as { version: string; overrides: Record<string, string> };
-    expect(pkg.version).toBe("1.4.1");
+    // (the installer's version moves on with every release: `release142.test.ts` holds the current one)
+    expect(pkg.version).toMatch(/^1\.4\.\d+$/);
     // (the overrides that take the audit's findings out of the installer's build tools: `npm audit` reports 0 in installer/ and game/)
     expect(Object.keys(pkg.overrides).sort()).toEqual(["@electron/asar", "minimatch", "rimraf", "tar"]);
   });
